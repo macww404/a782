@@ -817,6 +817,39 @@ const minecraftCatalog = createMinecraftCatalog({
   userAgent: UA
 });
 
+// Read-only bot statistics. Only the signed-in owner's own numbers leave the server.
+async function telegramStats(telegramId) {
+  const read = (table, columns, column, value) => supabase.from(table).select(columns)
+    .eq(column, value).abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+  const [bot, account, cosmetic] = await Promise.all([
+    read("bot_data", "data", "id", 1),
+    read("users", "username", "telegram_id", telegramId),
+    read("cosmetic_tokens", "balance", "telegram_id", telegramId)
+  ]);
+  const error = bot.error || account.error || cosmetic.error;
+  if (error) {
+    console.error("Telegram статистикасы:", error.message);
+    fail(503, "telegram_unavailable");
+  }
+  const data = bot.data?.data || {};
+  const list = value => Array.isArray(value) ? value : [];
+  const mine = value => String(value) === telegramId;
+  const activity = data.activity?.[telegramId];
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Aqtau" });
+  const entries = list(data.participants).filter(x => mine(x.userId));
+  return {
+    linked: true,
+    account: account.data?.username || telegramId,
+    activityToday: activity?.date === today ? Number(activity.today) || 0 : 0,
+    activityTotal: Number(activity?.total) || 0,
+    referrals: list(data.referrals).filter(x => mine(x.inviterId) && x.status === "approved").length,
+    contests: entries.length,
+    contestsApproved: entries.filter(x => x.status === "approved").length,
+    contestWins: list(data.winners).filter(x => mine(x.userId)).length,
+    cosmetic: Number(cosmetic.data?.balance) || 0
+  };
+}
+
 async function route(req, url, user, body) {
   const p = url.pathname, m = req.method;
   const need = () => user || fail(401, "login_required");
@@ -836,6 +869,12 @@ async function route(req, url, user, body) {
     } catch {
       fail(503, "translation_failed");
     }
+  }
+  if (m === "GET" && p === "/api/telegram/stats") {
+    const telegramId = need().telegramId;
+    if (!telegramId) return [200, { linked: false }];
+    if (!supabase) fail(503, "telegram_unavailable");
+    return [200, await telegramStats(String(telegramId))];
   }
   // TELEGRAM AUTHORIZATION
   if (m === "POST" && p === "/api/telegram/login") {
@@ -1465,6 +1504,13 @@ const server = http.createServer(async (req, res) => {
       ["/api/mc/search", "/api/mc/versions", "/api/mc/meta", "/api/translate"].includes(url.pathname);
     if (isCatalogRead) {
       const [status, out] = await route(req, url, null);
+      if (!res.destroyed) send(res, status, out);
+      return;
+    }
+
+    // Waiting on Supabase must not hold the database queue either.
+    if (req.method === "GET" && url.pathname === "/api/telegram/stats") {
+      const [status, out] = await route(req, url, userFrom(req));
       if (!res.destroyed) send(res, status, out);
       return;
     }

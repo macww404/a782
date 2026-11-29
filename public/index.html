@@ -3488,6 +3488,7 @@ function maybeVipReveal(){
       <label class="field">${t("bio")}<textarea name="bio" rows="3">${esc(u.bio)}</textarea></label>
       <div class="row"><button class="btn" type="submit">${t("save")}</button><button class="btn ghost" type="button" id="logout">${t("logout")}</button></div>
     </form></section>
+  <section class="glass bl rv"><h3>${tri("Telegram статистикасы","Статистика Telegram","Telegram statistics")}</h3><div id="telegramStats" aria-live="polite"></div></section>
   ${vipStudioUI()}
   ${myLibraryUI()}
   <section class="glass bl rv"><h3>${t("mywins")}</h3>${winsHTML()}</section>
@@ -4320,7 +4321,7 @@ function bindPage(key){
     loadMCMetadata();
     if(MC.hits===null)searchMC();
   }
-  if(key==="store"||(key==="me"&&ME)) loadOrders();
+  if(key==="store"||(key==="me"&&ME)) loadOrders(),loadTelegramStats();
   if(key==="me"&&ME){
     refreshVipProfile();
     if(openStudioAfterRoute){openStudioAfterRoute=false;requestAnimationFrame(focusPremiumStudio)}
@@ -4336,6 +4337,33 @@ async function refreshVipProfile(){
     ME=latest;
     if(before!==after && location.hash==="#me")render(true);
   }catch(e){console.warn("VIP profile refresh:",e.code||e.message)}
+}
+async function loadTelegramStats(){
+  const box=$("#telegramStats"); if(!box||!TOKEN) return;
+  const token=TOKEN;
+  const note=text=>`<p class="mute sm">${text}</p>`;
+  box.innerHTML=note("…");
+  try{
+    const r=await api("GET","/api/telegram/stats");
+    if(token!==TOKEN||!box.isConnected) return;
+    if(!r.linked){
+      box.innerHTML=note(tri("Статистиканы көру үшін Telegram аккаунтыңды байланыстыр.","Привяжи Telegram, чтобы увидеть статистику.","Link Telegram to see your statistics."));
+      return;
+    }
+    const tags=[
+      ["Telegram",r.account],
+      [tri("Бүгінгі белсенділік","Активность сегодня","Activity today"),r.activityToday],
+      [tri("Жалпы белсенділік","Вся активность","Total activity"),r.activityTotal],
+      [tri("Расталған рефералдар","Подтверждённые рефералы","Confirmed referrals"),r.referrals],
+      [tri("Тегін конкурстар","Бесплатные конкурсы","Free contests"),r.contests],
+      [tri("Расталған өтінімдер","Подтверждённые заявки","Approved entries"),r.contestsApproved],
+      [tri("Конкурстағы жеңістер","Победы в конкурсах","Contest wins"),r.contestWins],
+      [tri("Косметикалық токен","Косметические токены","Cosmetic tokens"),r.cosmetic]
+    ];
+    box.innerHTML=`<div class="row">${tags.map(([label,value])=>`<span class="tag">${label} <b>${esc(value)}</b></span>`).join("")}</div>`;
+  }catch(e){
+    if(token===TOKEN&&box.isConnected) box.innerHTML=note(tri("Статистика уақытша қолжетімсіз.","Статистика временно недоступна.","Statistics are temporarily unavailable."));
+  }
 }
 async function loadOrders(){
   const box=$("#ordersBox"); if(!box||!TOKEN) return;
