@@ -5395,6 +5395,32 @@ document.addEventListener("submit",async e=>{
         render(true);
         return;
       }
+      case "telegramLinkForm": {
+        const r = await api(
+          "POST",
+          "/api/telegram/login",
+          {
+            identifier: o.identifier,
+            key: o.key,
+            link: true
+          }
+        );
+
+        clearAdminSession();
+        TOKEN = r.token;
+
+        localStorage.setItem(
+          "a782-token",
+          TOKEN
+        );
+
+        ME = r.user;
+
+        await loadData();
+        render(true);
+
+        return;
+      }
 
       case "telegramAuthForm": {
         const r = await api("POST", "/api/telegram/login", {
