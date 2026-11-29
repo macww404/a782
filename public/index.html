@@ -3340,6 +3340,7 @@ function maybeVipReveal(){
   const timer=setTimeout(()=>layer.remove(),4900);
   layer.addEventListener('click',e=>{if(e.target===layer||e.target.closest('[data-revealclose]')){clearTimeout(timer);layer.remove()}});
 }
+  function pMe(){
   if (!ME) return `
     <header class="ph rv">
       <h1>ibutux ID</h1>
