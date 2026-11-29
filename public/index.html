@@ -3437,7 +3437,6 @@ function maybeVipReveal(){
       </details>
     </section>
     ${footer()}`;
-  ${footer()}`;
   const u=ME, tier=u.vip?premiumTier(u.vip):null;
   const design=tier?premiumDesign(tier):null;
   return `<header class="ph rv profile-heading"><h1>${esc(u.nick)}</h1>${u.vip&&u.vipPrefs?.status?`<span class="tag profile-custom-status">${esc(u.vipPrefs?.statusEmoji||"✦")} ${esc(u.vipPrefs.status)}</span>`:""}${u.vip?`<span class="profile-rank" style="--rank:${vipColor(u.vip)}">${ic('crown')} ${esc(premiumDesign(premiumTier(u.vip)).title)}</span>`:''}</header>
