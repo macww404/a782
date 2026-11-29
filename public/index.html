@@ -5353,11 +5353,53 @@ document.addEventListener("submit",async e=>{
         }
         return;
       }
-      case "authForm":{
-        const reg=AUTH==="reg";
-        const r=await api("POST",reg?"/api/register":"/api/login",reg?{email:o.email,password:o.password,nick:o.nick}:{email:o.email,password:o.password});
-        clearAdminSession();TOKEN=r.token;localStorage.setItem("a782-token",TOKEN);ME=r.user;
-        await loadData();render(true);return;
+            case "telegramLinkForm": {
+        const r = await api("POST", "/api/telegram/login", {
+          identifier: o.identifier,
+          key: o.key,
+          link: true
+        });
+
+        clearAdminSession();
+        TOKEN = r.token;
+        localStorage.setItem("a782-token", TOKEN);
+        ME = r.user;
+
+        await loadData();
+        render(true);
+        return;
+      }
+
+      case "telegramAuthForm": {
+        const r = await api("POST", "/api/telegram/login", {
+          identifier: o.identifier,
+          key: o.key
+        });
+
+        clearAdminSession();
+        TOKEN = r.token;
+        localStorage.setItem("a782-token", TOKEN);
+        ME = r.user;
+
+        await loadData();
+        render(true);
+        return;
+      }
+
+      case "authForm": {
+        const r = await api("POST", "/api/login", {
+          email: o.email,
+          password: o.password
+        });
+
+        clearAdminSession();
+        TOKEN = r.token;
+        localStorage.setItem("a782-token", TOKEN);
+        ME = r.user;
+
+        await loadData();
+        render(true);
+        return;
       }
       case "vipStudioForm":{
         const shortcuts=[...f.querySelectorAll('input[name="shortcuts"]:checked')].map(x=>x.value);
