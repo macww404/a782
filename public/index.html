@@ -3340,17 +3340,102 @@ function maybeVipReveal(){
   const timer=setTimeout(()=>layer.remove(),4900);
   layer.addEventListener('click',e=>{if(e.target===layer||e.target.closest('[data-revealclose]')){clearTimeout(timer);layer.remove()}});
 }
-function pMe(){
-  if(!ME) return `<header class="ph rv"><h1>${t("me_t")}</h1></header>
-  <section class="glass auth rv">
-    <div class="seg"><button class="${AUTH==="login"?"on":""}" data-auth="login">${t("login_b")}</button><button class="${AUTH==="reg"?"on":""}" data-auth="reg">${t("reg_b")}</button></div>
-    <form id="authForm" class="form" style="margin-top:14px">
-      <input name="nick" autocomplete="nickname" placeholder="${esc(t("nick"))}" style="display:${AUTH==="reg"?"block":"none"}">
-      <input name="email" autocomplete="username" type="email" placeholder="${esc(t("email"))}" required>
-      <input name="password" autocomplete="${AUTH==='reg'?'new-password':'current-password'}" type="password" minlength="6" placeholder="${esc(t("pass"))}" required>
-      <button class="btn wide" type="submit">${t("cont")}</button>
-    </form>
+  if (!ME) return `
+    <header class="ph rv">
+      <h1>ibutux ID</h1>
+      <p class="lead">
+        ${tri(
+          "Бір аккаунт. Бір қауымдастық.",
+          "Один аккаунт. Одно сообщество.",
+          "One account. One community."
+        )}
+      </p>
+    </header>
+
+    <section class="glass auth rv">
+      <h2>Telegram</h2>
+
+      <p class="mute sm">
+        ${tri(
+          "Боттан жеке кілт алып, төменге енгіз.",
+          "Получи ключ в боте и введи его ниже.",
+          "Get your login key from the bot."
+        )}
+      </p>
+
+      <form id="telegramAuthForm"
+            class="form"
+            style="margin-top:18px">
+
+        <label class="field">
+          Telegram username / ID
+          <input
+            name="identifier"
+            placeholder="@username"
+            autocomplete="off"
+            required
+          >
+        </label>
+
+        <label class="field">
+          ${tri("Жеке кілт","Личный ключ","Login key")}
+          <input
+            name="key"
+            type="password"
+            placeholder="IBX-..."
+            autocomplete="off"
+            required
+          >
+        </label>
+
+        <button class="btn wide" type="submit">
+          ${tri("Кіру","Войти","Sign in")}
+        </button>
+
+        <a class="btn ghost wide"
+           href="https://t.me/ibutux_bot"
+           target="_blank"
+           rel="noopener noreferrer">
+          ${tri(
+            "Боттан кілт алу",
+            "Получить ключ в боте",
+            "Get key from bot"
+          )}
+        </a>
+
+        <p class="mute sm">
+          ${tri(
+            "Кілт 5 минут жарамды.",
+            "Ключ действует 5 минут.",
+            "The key expires in 5 minutes."
+          )}
+        </p>
+
+      </form>
+
+      <details style="margin-top:24px">
+        <summary>
+          ${tri(
+            "Бұрынғы аккаунтқа кіру",
+            "Войти в старый аккаунт",
+            "Legacy account login"
+          )}
+        </summary>
+
+        <form id="authForm" class="form">
+          <input name="email" type="email"
+                 placeholder="Email" required>
+
+          <input name="password" type="password"
+                 placeholder="Password" required>
+
+          <button class="btn wide" type="submit">
+            ${tri("Кіру","Войти","Sign in")}
+          </button>
+        </form>
+      </details>
     </section>
+    ${footer()}`;
   ${footer()}`;
   const u=ME, tier=u.vip?premiumTier(u.vip):null;
   const design=tier?premiumDesign(tier):null;
