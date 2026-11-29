@@ -8,6 +8,9 @@
     "test": "node --test tests/*.cjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0"
   }
 }
