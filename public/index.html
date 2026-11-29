@@ -3446,6 +3446,32 @@ function maybeVipReveal(){
     <div class="prof-top"><div class="avatar-shell ${u.vip?'avatar-shell-vip':''}"><div class="avatar">${u.avatar?`<img src="${esc(u.avatar)}" alt="">`:ic(u.icon||"user")}</div>${u.vip?`<span class="avatar-crown">${ic('crown')}</span>`:""}</div>
       <div class="row"><span class="tag">${t("tickets")} <b>${u.tickets}</b></span><span class="tag">${t("tokens")} <b>${u.tokens}</b></span><span class="tag">${t("diamonds")} <b>${u.diamonds}</b></span></div></div>
     ${u.vip?`<div class="vip-identity-title"><span>${ic('shield')} ${esc(u.nick)} · ${esc(premiumDesign(premiumTier(u.vip)).title)}</span></div>`:""}
+    <form id="telegramLinkForm" class="form"
+      style="padding:22px">
+
+  <h3>Telegram ID</h3>
+
+  <input name="identifier"
+         placeholder="@username / ID"
+         required>
+
+  <input name="key"
+         type="password"
+         placeholder="IBX-..."
+         required>
+
+  <button class="btn" type="submit">
+    Telegram байланыстыру
+  </button>
+
+  <a href="https://t.me/ibutux_bot"
+     class="btn ghost"
+     target="_blank"
+     rel="noopener noreferrer">
+    Кілт алу
+  </a>
+
+</form>
     <form id="profForm" class="form" style="padding:0 22px 22px">
       <div class="icons">${["user","gem","bolt","cube","trophy","shield","star","swords"].map(k=>`<button type="button" class="ibtn ${!u.avatar&&u.icon===k?"on":""}" data-icon="${k}">${ic(k)}</button>`).join("")}</div>
       <div class="g2">
