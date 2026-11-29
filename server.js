@@ -837,6 +837,112 @@ async function route(req, url, user, body) {
       fail(503, "translation_failed");
     }
   }
+  // TELEGRAM AUTHORIZATION
+  if (m === "POST" && p === "/api/telegram/login") {
+    if (!supabase) fail(503, "telegram_unavailable");
+
+    const identifier = str(body.identifier, 64);
+    const key = str(body.key, 100).toUpperCase();
+
+    if (!identifier || !/^IBX-[A-F0-9]{32}$/.test(key)) {
+      fail(400, "invalid_telegram_key");
+    }
+
+    const keyHash = crypto
+      .createHash("sha256")
+      .update(key)
+      .digest("hex");
+
+    const { data, error } = await supabase.rpc(
+      "redeem_login_key",
+      {
+        p_key_hash: keyHash,
+        p_identifier: identifier
+      }
+    );
+
+    if (error) fail(503, "telegram_unavailable");
+
+    const account = data?.[0];
+
+    if (!account) {
+      fail(401, "invalid_telegram_key");
+    }
+
+    const telegramId = String(account.telegram_id);
+
+    let u = db.users.find(
+      x => String(x.telegramId || "") === telegramId
+    );
+
+    if (body.link === true) {
+      const current = need();
+
+      if (u && u.id !== current.id) {
+        fail(409, "telegram_already_linked");
+      }
+
+      if (
+        current.telegramId &&
+        String(current.telegramId) !== telegramId
+      ) {
+        fail(409, "account_already_linked");
+      }
+
+      current.telegramId = telegramId;
+      u = current;
+    }
+
+    if (!u) {
+      const salt = crypto.randomBytes(16).toString("hex");
+
+      u = {
+        id: uid(),
+        telegramId,
+        email: `${telegramId}@telegram.invalid`,
+        salt,
+        pass: hashPw(
+          crypto.randomBytes(32).toString("hex"),
+          salt
+        ),
+        nick: str(
+          account.display_name || account.username || "Player",
+          24
+        ),
+        mc: "",
+        ff: "",
+        so2: "",
+        tg: "",
+        bio: "",
+        avatar: "",
+        banner: "",
+        icon: "user",
+        tickets: 0,
+        tokens: 0,
+        diamonds: 0,
+        wins: [],
+        codes: {},
+        lastDaily: 0
+      };
+
+      db.users.push(u);
+    }
+
+    u.tg = str(account.username || telegramId, 40);
+
+    const token = crypto
+      .randomBytes(32)
+      .toString("hex");
+
+    db.sessions[token] = u.id;
+
+    saveDB();
+
+    return [200, {
+      token,
+      user: pubUser(u)
+    }];
+  }
 
   if (m === "POST" && p === "/api/register") {
     const b = body;
