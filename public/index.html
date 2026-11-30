@@ -2185,7 +2185,8 @@ html:root[data-theme] .top::after {
   opacity:.8;
 }
 html:root[data-theme] #brand {
-  font:italic 800 clamp(1.45rem,2.2vw,1.95rem)/1 var(--display); letter-spacing:-.055em;
+  font:italic 800 clamp(1.45rem,2.2vw,1.95rem)/1 var(--display); letter-spacing:-.04em;
+  padding:.1em .14em; margin:-.1em -.14em;
   background:linear-gradient(100deg,var(--ink) 20%,var(--acc) 55%,var(--acc2) 75%,var(--acc3));
   background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
 }
@@ -2201,6 +2202,11 @@ html:root[data-theme] #gear { border-left-color:color-mix(in srgb,var(--line) 60
 html:root[data-theme] #gear .icon-btn { border-radius:12px; }
 html:root[data-theme] #gear .icon-btn:hover { background:color-mix(in srgb,var(--acc) 14%,transparent); color:var(--ink); }
 html:root[data-theme] .nav-vip-marker { border-radius:999px; border-color:color-mix(in srgb,var(--vip-accent) 55%,var(--line)); color:var(--vip-accent); box-shadow:0 0 18px -6px var(--vip-accent); }
+@media (max-width:545px) {
+  html:root[data-theme] #gear .nav-vip-marker { width:40px; height:40px; min-height:40px; padding:0; gap:0; flex:none; align-self:center; align-items:center; justify-content:center; }
+  html:root[data-theme] #gear .nav-vip-marker span { display:none; }
+  html:root[data-theme] #gear .nav-vip-marker .ic { margin:0; flex:none; }
+}
 
 /* ------------------------------ HERO ------------------------------ */
 html:root[data-theme] .pg .hero.hero {
@@ -2262,6 +2268,10 @@ html:root[data-theme] .hero-wordmark .title-rise-word {
   background-size:250% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
   filter:drop-shadow(0 10px 40px color-mix(in srgb,var(--acc2) 45%,transparent));
 }
+/* Градиент көлбеу әріптердің шетіне де жетуі үшін */
+html:root[data-theme] .hero-wordmark { letter-spacing:-.015em; padding:.08em .16em; margin:-.08em -.16em .05em; }
+html:root[data-theme] .hero-wordmark .title-rise-word { letter-spacing:-.015em; padding:.08em .16em; margin:-.08em -.16em; }
+@media (max-width:400px) { html:root[data-theme] .pg .hero-wordmark { font-size:3.8rem; } }
 @media (prefers-reduced-motion:no-preference) {
   html:root[data-motion="enhanced"] body:not(.calm) .hero-wordmark { animation:a7-flow 8s linear infinite; }
 }
