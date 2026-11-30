@@ -102,6 +102,12 @@ const M_CATS = ["rpg", "pvp", "tech", "anime", "surv"];
 console.log("Деректер:", REMOTE ? "JSONBin" : "data.json");
 
 const L3 = (kk, ru, en) => ({ kk, ru, en });
+const blackRussiaGame = () => ({
+  id: "blackrussia", name: "Black Russia", icon: "bolt", status: "live", link: "https://t.me/BlackRussia_A782",
+  desc: L3("Black Russia ойыншыларының чаты. Ойындас тап, тәжірибеңмен бөліс!",
+    "Чат игроков Black Russia. Находи напарников и делись опытом!",
+    "A chat for Black Russia players. Find teammates and share tips!")
+});
 const VIP_TIERS = ["VIP-FREE", "VIP-PLUS", "VIP-PRO", "VIP-ULTRA"];
 const VIP_META = {
   "VIP-FREE": { icon: "sparkles", color: "#8be9fd", perks: L3("7 күн ULTRA Studio|500 таңдаулы файл/ойын|9 профиль түсі және 5 жылдам сілтеме", "7 дней ULTRA Studio|До 500 избранных|9 тем и 5 быстрых ссылок", "7 days ULTRA Studio|500 saved items|9 themes and 5 shortcuts") },
@@ -207,7 +213,8 @@ function seed() {
       { id: "roblox", name: "Roblox", icon: "gamepad", status: "live", link: "https://t.me/Roblox_A782",
         desc: L3("Roblox ойыншыларының жеке чаты.", "Отдельный чат игроков Roblox.", "A dedicated Roblox players chat.") },
       { id: "brawl", name: "Brawl Stars", icon: "star", status: "live", link: "https://t.me/BrawlStars_A782",
-        desc: L3("Brawl Stars ойыншыларының жеке чаты.", "Отдельный чат игроков Brawl Stars.", "A dedicated Brawl Stars players chat.") }
+        desc: L3("Brawl Stars ойыншыларының жеке чаты.", "Отдельный чат игроков Brawl Stars.", "A dedicated Brawl Stars players chat.") },
+      blackRussiaGame()
     ],
     vipPlans: [
       { id: "vip-free", tier: "VIP-FREE", name: "VIP-FREE", price: 0, durationDays: 7, active: true },
@@ -288,6 +295,12 @@ function migrate() {
       game.status = template.status;
     }
     db.gameChatLinksMigrated = true;
+  }
+  if (!db.blackRussiaChatAdded) {
+    // Added once: later admin edits and deletion are kept.
+    const game = blackRussiaGame();
+    if (!db.games.some(x => x.id === game.id || x.link === game.link)) db.games.push(game);
+    db.blackRussiaChatAdded = true;
   }
 }
 
