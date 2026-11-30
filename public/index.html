@@ -2166,7 +2166,7 @@ html :focus-visible { outline:2px solid var(--acc); outline-offset:3px; }
 /* ----------------------------- SPLASH ----------------------------- */
 html #splash { background:radial-gradient(80% 60% at 50% 40%,color-mix(in srgb,var(--acc2) 22%,var(--bg)),var(--bg)); }
 html #splash b {
-  font:italic 800 clamp(2rem,6vw,3.4rem)/1 var(--display); letter-spacing:-.05em;
+  font:italic 800 clamp(2rem,6vw,3.4rem)/1 var(--display); letter-spacing:-.01em; padding:.12em .2em;
   background:var(--grad); background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
   animation:a7-flow 2.4s linear infinite;
 }
@@ -5709,13 +5709,13 @@ addEventListener("hashchange",()=>render());
 #fx-intro .ring.r2{animation-delay:.45s;border-color:color-mix(in srgb,var(--acc3) 60%,transparent)}
 @keyframes fx-ring{0%{opacity:.9;transform:scale(.35)}100%{opacity:0;transform:scale(2.1)}}
 #fx-intro .word{display:flex;font:italic 800 clamp(64px,16vw,150px)/1 var(--display,var(--fh,system-ui));
-  letter-spacing:-.06em;perspective:600px}
-#fx-intro .word span{display:inline-block;opacity:0;transform:translateY(55%) rotateX(-85deg);filter:blur(8px);
+  letter-spacing:0;perspective:600px}
+#fx-intro .word span{display:inline-block;padding:.12em .2em;margin:-.12em -.185em;opacity:0;transform:translateY(55%) rotateX(-85deg);filter:blur(8px);
   animation:fx-ch .8s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(.12s + var(--i)*.09s);
   background:linear-gradient(180deg,var(--ink),color-mix(in srgb,var(--acc) 70%,var(--ink)));
   -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 @keyframes fx-ch{to{opacity:1;transform:none;filter:none}}
-#fx-intro .line{width:min(320px,62vw);height:2px;border-radius:2px;transform:scaleX(0);
+#fx-intro .line{width:min(320px,62vw);height:3px;padding:0;border:0;border-radius:2px;transform:scaleX(0);
   background:linear-gradient(90deg,transparent,var(--acc),var(--acc3),transparent);
   animation:fx-line .7s .55s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes fx-line{to{transform:scaleX(1)}}
@@ -5725,6 +5725,12 @@ addEventListener("hashchange",()=>render());
 #fx-intro.out{animation:fx-out .55s cubic-bezier(.6,0,.3,1) forwards}
 @keyframes fx-out{to{opacity:0;transform:scale(1.06);filter:blur(6px);visibility:hidden}}
 
+/* Safari панелінің астынан сайт көрінбеуі үшін */
+@media (prefers-reduced-motion: no-preference){
+  html.fx-intro-on{background:var(--bg)!important}
+  html.fx-intro-on body::before,html.fx-intro-on body::after{display:none!important}
+  html.fx-intro-on body>:not(#fx-intro){opacity:0!important;transition:none!important}
+}
 @media (prefers-reduced-motion: reduce){#fx-intro,#fx-stars,.fx-spark,.fx-flake,.fx-shoot{display:none!important}}
 `;
   document.head.appendChild(style);
@@ -5744,7 +5750,8 @@ addEventListener("hashchange",()=>render());
       <div class="word">${[...big].map((c, i) => `<span style="--i:${i}">${c.replace(/[<>&]/g, "")}</span>`).join("")}</div>
       <div class="line"></div><div class="sub">${sub.replace(/[<>&]/g, "")}</div></div>`;
     document.body.appendChild(el);
-    const done = () => { el.classList.add("out"); setTimeout(() => el.remove(), 600); };
+    document.documentElement.classList.add("fx-intro-on");
+    const done = () => { document.documentElement.classList.remove("fx-intro-on"); el.classList.add("out"); setTimeout(() => el.remove(), 600); };
     const tm = setTimeout(done, 1650);
     el.addEventListener("click", () => { clearTimeout(tm); done(); }, { once: true });
   }
