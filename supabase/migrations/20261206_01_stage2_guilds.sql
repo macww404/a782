@@ -30,22 +30,39 @@ values ('guild-media', 'guild-media', true, 3145728, array['image/png', 'image/j
 on conflict (id) do nothing;
 
 -- ---------- 3. Құқық тексерісі: иесі немесе осы гильдияның басшысы ----------
-create or replace function public.a782_require_manager(p_guild uuid, p_actor uuid, p_actor_kind text)
+create or replace function public.a782_require_manager(p_guild uuid, p_actor uuid, p_actor_kind text, p_op text)
 returns void
 language plpgsql
 set search_path = ''
 as $$
+-- p_op: view (тек көру), reduce (шығару, төмендету, өтінімнен бас тарту), grow (қабылдау, орынбасар ету), edit (профиль, сурет).
+-- Архив: тек view. Тоқтатылған: басшыға тек view және reduce; иесіне бәрі.
+declare
+  v_status text;
 begin
-  if p_actor_kind = 'owner' then
-    return;
+  if p_op is null or p_op not in ('view', 'reduce', 'grow', 'edit') then
+    raise exception 'Әрекет түрі дұрыс емес' using errcode = '22023';
   end if;
-  if p_actor_kind = 'guild_leader' and p_actor is not null and exists (
-    select 1 from public.guild_members m
+  if p_actor_kind is null or p_actor_kind not in ('owner', 'guild_leader') then
+    raise exception 'Рұқсат жоқ: тек осы гильдияның басшысы' using errcode = '42501';
+  end if;
+  if p_actor_kind = 'guild_leader' and (p_actor is null or not exists (
+    select 1 from public.guild_members m join public.accounts a on a.id = m.account_id
      where m.guild_id = p_guild and m.account_id = p_actor and m.role = 'leader' and m.left_at is null
-  ) then
-    return;
+       and a.status = 'active'
+  )) then
+    raise exception 'Рұқсат жоқ: тек осы гильдияның белсенді басшысы' using errcode = '42501';
   end if;
-  raise exception 'Рұқсат жоқ: тек осы гильдияның басшысы' using errcode = '42501';
+  select g.status into v_status from public.guilds g where g.id = p_guild;
+  if not found then
+    raise exception 'Гильдия табылмады' using errcode = 'P0002';
+  end if;
+  if v_status = 'archived' and p_op <> 'view' then
+    raise exception 'Гильдия архивте: өзгертуге болмайды' using errcode = 'P0001';
+  end if;
+  if v_status = 'suspended' and p_actor_kind = 'guild_leader' and p_op not in ('view', 'reduce') then
+    raise exception 'Гильдия тоқтатылған: басшы тек мүшені шығара, төмендете және өтінімнен бас тарта алады' using errcode = 'P0001';
+  end if;
 end;
 $$;
 
@@ -115,6 +132,10 @@ as $$
 declare
   v_account uuid;
 begin
+  -- Архивтегі гильдияға мүше қосылмайды (басшылық ауыстыру да тоқтатылады)
+  if exists (select 1 from public.guilds g where g.id = p_guild and g.status = 'archived') then
+    raise exception 'Гильдия архивте: басшы тағайындауға болмайды' using errcode = 'P0001';
+  end if;
   v_account := public.a782_ensure_account(p_telegram_id, p_name, null);
   if not exists (select 1 from public.guild_members m
                   where m.guild_id = p_guild and m.account_id = v_account and m.left_at is null) then
@@ -187,7 +208,7 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind);
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
   update public.guilds
      set name = btrim(p_name),
          description = coalesce(p_description, ''),
@@ -211,7 +232,15 @@ as $$
 declare
   v_old text;
 begin
-  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind);
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
+  if p_kind is null or p_kind not in ('logo', 'banner') then
+    raise exception 'Сурет түрі дұрыс емес' using errcode = '22023';
+  end if;
+  -- Тек сервер құрған жол: осы гильдияның UUID папкасы, тиісті түр, кездейсоқ атау. Еркін URL қабылданбайды.
+  if p_url is not null and p_url !~ ('^https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/guild-media/guilds/'
+       || p_guild::text || '/' || p_kind || '-[a-f0-9]{16,64}\.(png|jpg|webp)$') then
+    raise exception 'Сурет сілтемесі тек осы гильдияның Storage папкасынан болуы керек' using errcode = '23514';
+  end if;
   if p_kind = 'logo' then
     select logo_url into v_old from public.guilds where id = p_guild and status <> 'archived' for update;
     if not found then raise exception 'Гильдия табылмады' using errcode = 'P0002'; end if;
@@ -291,7 +320,18 @@ begin
   if not found or v_status <> 'pending' then
     raise exception 'Өтінім табылмады немесе бұрын қаралған' using errcode = 'P0002';
   end if;
-  perform public.a782_require_manager(v_guild, p_actor, p_actor_kind);
+  perform public.a782_require_manager(v_guild, p_actor, p_actor_kind,
+    case when p_approve then 'grow' else 'reduce' end);
+  if p_approve then
+    -- Қабылдау сәтінде қайта тексеру: адам белсенді, гильдия белсенді және одақта
+    if not exists (select 1 from public.accounts a where a.id = v_account and a.status = 'active') then
+      raise exception 'Аккаунт бұғатталған' using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.guilds g where g.id = v_guild and g.status = 'active')
+       or not exists (select 1 from public.guild_alliance_memberships am where am.guild_id = v_guild and am.left_at is null) then
+      raise exception 'Гильдия белсенді емес немесе одақта жоқ' using errcode = 'P0001';
+    end if;
+  end if;
   if p_approve then
     insert into public.guild_members (guild_id, account_id, role) values (v_guild, v_account, 'member');
   end if;
@@ -316,7 +356,8 @@ as $$
 declare
   v_role text;
 begin
-  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind);
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind,
+    case when p_action = 'promote' then 'grow' else 'reduce' end);
   select role into v_role from public.guild_members
    where guild_id = p_guild and account_id = p_target and left_at is null for update;
   if v_role is null then
@@ -406,7 +447,7 @@ stable
 set search_path = ''
 as $$
 begin
-  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind);
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'view');
   return jsonb_build_object(
     'members', coalesce((
       select jsonb_agg(jsonb_build_object('account_id', m.account_id, 'name', acc.display_name, 'role', m.role, 'joined_at', m.joined_at)
@@ -442,6 +483,56 @@ as $$
   ) x;
 $$;
 
+-- ---------- 18. 1-кезеңдегі басшылық ауыстыруды қатайту ----------
+-- Бұрынғы логика сақталады; қосылғаны: архив/тоқтатылған гильдия, бұғатталған басшы және жаңа басшы тексерісі.
+-- Қолтаңба өзгермейді, сондықтан құқықтар (тек service_role) сақталады. UNDO 1-кезеңдегі нұсқасын қайтарады.
+create or replace function public.a782_transfer_guild_leadership(
+  p_guild_id uuid, p_new_leader uuid, p_actor uuid, p_actor_kind text, p_reason text
+)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_old uuid;
+  v_status text;
+begin
+  if p_actor_kind not in ('owner', 'guild_leader') then raise exception 'Рұқсат жоқ'; end if;
+  if p_reason is null or length(btrim(p_reason)) < 3 then raise exception 'Себебін жазыңыз'; end if;
+  -- Бір гильдияда екі ауыстыру қатар жүрмеуі үшін гильдия жолын бұғаттаймыз
+  select status into v_status from public.guilds where id = p_guild_id for update;
+  if not found then raise exception 'Гильдия табылмады'; end if;
+  if v_status = 'archived' then raise exception 'Гильдия архивте: басшылықты ауыстыруға болмайды'; end if;
+  if v_status = 'suspended' and p_actor_kind = 'guild_leader' then
+    raise exception 'Гильдия тоқтатылған: басшылықты тек иесі ауыстырады';
+  end if;
+  if p_actor_kind = 'guild_leader' and not exists (
+    select 1 from public.accounts a where a.id = p_actor and a.status = 'active') then
+    raise exception 'Бұғатталған басшы басшылықты ауыстыра алмайды' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.accounts a where a.id = p_new_leader and a.status = 'active') then
+    raise exception 'Бұғатталған адамға басшылық берілмейді' using errcode = '42501';
+  end if;
+  select account_id into v_old from public.guild_members
+   where guild_id = p_guild_id and role = 'leader' and left_at is null;
+  if p_actor_kind = 'guild_leader' and v_old is distinct from p_actor then
+    raise exception 'Басшылықты тек қазіргі басшы бере алады';
+  end if;
+  if v_old = p_new_leader then raise exception 'Бұл адам қазірдің өзінде басшы'; end if;
+  if not exists (select 1 from public.guild_members
+                  where guild_id = p_guild_id and account_id = p_new_leader and left_at is null) then
+    raise exception 'Жаңа басшы гильдияның белсенді мүшесі емес';
+  end if;
+  update public.guild_members set role = 'deputy'
+   where guild_id = p_guild_id and role = 'leader' and left_at is null;
+  update public.guild_members set role = 'leader'
+   where guild_id = p_guild_id and account_id = p_new_leader and left_at is null;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'guild.leadership_transferred', 'guild', p_guild_id::text,
+          jsonb_build_object('from', v_old, 'to', p_new_leader, 'reason', btrim(p_reason)));
+end;
+$$;
+
 -- ---------- Қауіпсіздік ----------
 alter table public.games enable row level security;
 revoke all on table public.games from anon, authenticated, service_role;
@@ -451,7 +542,7 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'public.a782_require_manager(uuid, uuid, text)',
+    'public.a782_require_manager(uuid, uuid, text, text)',
     'public.a782_ensure_account(bigint, text, text)',
     'public.a782_create_guild(uuid, text, text, text, text, text, text, bigint, text, text)',
     'public.a782_admin_set_leader(uuid, uuid, bigint, text, text)',
@@ -466,7 +557,8 @@ begin
     'public.a782_guild_catalog()',
     'public.a782_guild_profile(text, uuid)',
     'public.a782_guild_manage_view(uuid, text, uuid)',
-    'public.a782_admin_guild_list()'
+    'public.a782_admin_guild_list()',
+    'public.a782_transfer_guild_leadership(uuid, uuid, uuid, text, text)'
   ] loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);

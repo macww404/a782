@@ -28,7 +28,42 @@ drop function if exists public.a782_set_guild_status(uuid, uuid, text, text, tim
 drop function if exists public.a782_admin_set_leader(uuid, uuid, bigint, text, text);
 drop function if exists public.a782_create_guild(uuid, text, text, text, text, text, text, bigint, text, text);
 drop function if exists public.a782_ensure_account(bigint, text, text);
-drop function if exists public.a782_require_manager(uuid, uuid, text);
+-- 1-кезеңдегі басшылық ауыстыру функциясын бастапқы күйіне қайтару (қолтаңба мен құқықтар өзгермейді)
+create or replace function public.a782_transfer_guild_leadership(
+  p_guild_id uuid, p_new_leader uuid, p_actor uuid, p_actor_kind text, p_reason text
+)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_old uuid;
+begin
+  if p_actor_kind not in ('owner', 'guild_leader') then raise exception 'Рұқсат жоқ'; end if;
+  if p_reason is null or length(btrim(p_reason)) < 3 then raise exception 'Себебін жазыңыз'; end if;
+  -- Бір гильдияда екі ауыстыру қатар жүрмеуі үшін гильдия жолын бұғаттаймыз
+  perform 1 from public.guilds where id = p_guild_id for update;
+  if not found then raise exception 'Гильдия табылмады'; end if;
+  select account_id into v_old from public.guild_members
+   where guild_id = p_guild_id and role = 'leader' and left_at is null;
+  if p_actor_kind = 'guild_leader' and v_old is distinct from p_actor then
+    raise exception 'Басшылықты тек қазіргі басшы бере алады';
+  end if;
+  if v_old = p_new_leader then raise exception 'Бұл адам қазірдің өзінде басшы'; end if;
+  if not exists (select 1 from public.guild_members
+                  where guild_id = p_guild_id and account_id = p_new_leader and left_at is null) then
+    raise exception 'Жаңа басшы гильдияның белсенді мүшесі емес';
+  end if;
+  update public.guild_members set role = 'deputy'
+   where guild_id = p_guild_id and role = 'leader' and left_at is null;
+  update public.guild_members set role = 'leader'
+   where guild_id = p_guild_id and account_id = p_new_leader and left_at is null;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'guild.leadership_transferred', 'guild', p_guild_id::text,
+          jsonb_build_object('from', v_old, 'to', p_new_leader, 'reason', btrim(p_reason)));
+end;
+$$;
+drop function if exists public.a782_require_manager(uuid, uuid, text, text);
 alter table public.tournaments drop constraint if exists tournaments_game_registry_fkey;
 alter table public.guilds drop constraint if exists guilds_game_registry_fkey;
 drop table if exists public.games;
