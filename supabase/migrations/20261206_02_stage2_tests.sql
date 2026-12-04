@@ -1,0 +1,268 @@
+-- =====================================================================
+-- A782 — 2-кезең: ТЕСТТЕР (тек DRY_RUN ішінде; соңында әдейі қате — ештеңе сақталмайды)
+-- Тест Telegram ID-лері: 999999990000001…009. Басында базада жоқ екені тексеріледі.
+-- =====================================================================
+create temp table t_results (n serial, name text, ok boolean, detail text) on commit drop;
+
+-- Орындалуы керек әрекет
+create function pg_temp.ok(p_name text, p_sql text) returns void language plpgsql as $f$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    insert into t_results (name, ok, detail) values (p_name, false, sqlstate || ' ' || sqlerrm);
+    return;
+  end;
+  insert into t_results (name, ok) values (p_name, true);
+end $f$;
+
+-- Тоқтатылуы керек әрекет (күтілген қате коды)
+create function pg_temp.fails(p_name text, p_sql text, p_state text) returns void language plpgsql as $f$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    insert into t_results (name, ok, detail) values (p_name, sqlstate = p_state,
+      case when sqlstate = p_state then null else 'күтілген ' || p_state || ', келді ' || sqlstate || ' ' || sqlerrm end);
+    return;
+  end;
+  insert into t_results (name, ok, detail) values (p_name, false, 'тоқтатылмады — шектеу жұмыс істемеді');
+end $f$;
+
+-- Шарт ақиқат болуы керек
+create function pg_temp.is_true(p_name text, p_condition text) returns void language plpgsql as $f$
+declare v boolean;
+begin
+  execute 'select (' || p_condition || ')' into v;
+  insert into t_results (name, ok, detail) values (p_name, coalesce(v, false), case when coalesce(v, false) then null else 'шарт орындалмады' end);
+end $f$;
+
+-- Рұқсатсыз рөл бұл әрекетті орындай алмауы керек
+create function pg_temp.denied(p_name text, p_role text, p_sql text) returns void language plpgsql as $f$
+declare v_ok boolean; v_detail text;
+begin
+  begin
+    begin
+      perform set_config('role', p_role, true);
+    exception when others then
+      raise exception using errcode = 'A7821', message = 'рөлге ауыса алмады: ' || sqlerrm;
+    end;
+    execute p_sql;
+    raise exception using errcode = 'A7820', message = 'рұқсатсыз орындалды';
+  exception
+    when insufficient_privilege then v_ok := true;
+    when sqlstate 'A7820' then v_ok := false; v_detail := sqlerrm;
+    when sqlstate 'A7821' then v_ok := false; v_detail := sqlerrm;
+    when others then v_ok := false; v_detail := sqlstate || ' ' || sqlerrm;
+  end;
+  insert into t_results (name, ok, detail) values (p_name, v_ok, v_detail);
+end $f$;
+
+-- Транзакция соңындағы (commit) тексерістерді дәл қазір іске қосу
+create function pg_temp.ok_now(p_name text, p_sql text) returns void language plpgsql as $f$
+begin
+  begin
+    execute p_sql;
+    set constraints all immediate;
+    set constraints all deferred;
+  exception when others then
+    insert into t_results (name, ok, detail) values (p_name, false, sqlstate || ' ' || sqlerrm);
+    return;
+  end;
+  insert into t_results (name, ok) values (p_name, true);
+end $f$;
+
+create function pg_temp.fails_now(p_name text, p_sql text, p_state text) returns void language plpgsql as $f$
+begin
+  begin
+    execute p_sql;
+    set constraints all immediate;
+  exception when others then
+    set constraints all deferred;
+    insert into t_results (name, ok, detail) values (p_name, sqlstate = p_state,
+      case when sqlstate = p_state then null else 'күтілген ' || p_state || ', келді ' || sqlstate || ' ' || sqlerrm end);
+    return;
+  end;
+  set constraints all deferred;
+  insert into t_results (name, ok, detail) values (p_name, false, 'тоқтатылмады — шектеу жұмыс істемеді');
+end $f$;
+
+-- Рұқсаты бар рөл әрекетті орындай алуы керек (нәтиже кері қайтарылады)
+create function pg_temp.as_role(p_name text, p_role text, p_sql text) returns void language plpgsql as $f$
+declare v_ok boolean; v_detail text;
+begin
+  begin
+    begin
+      perform set_config('role', p_role, true);
+    exception when others then
+      raise exception using errcode = 'A7821', message = 'рөлге ауыса алмады: ' || sqlerrm;
+    end;
+    execute p_sql;
+    raise exception using errcode = 'A7822', message = 'ok';
+  exception
+    when sqlstate 'A7822' then v_ok := true;
+    when others then v_ok := false; v_detail := sqlstate || ' ' || sqlerrm;
+  end;
+  insert into t_results (name, ok, detail) values (p_name, v_ok, v_detail);
+end $f$;
+
+-- Бір рөлдің атынан бірнеше қадам + commit сәтіндегі тексерістер; күтілген нәтиже: ok немесе қате коды
+create function pg_temp.as_role_steps(p_name text, p_role text, p_steps text[], p_expect text default 'ok') returns void language plpgsql as $f$
+declare v_state text; v_msg text; q text;
+begin
+  begin
+    begin
+      perform set_config('role', p_role, true);
+    exception when others then
+      raise exception using errcode = 'A7821', message = 'рөлге ауыса алмады: ' || sqlerrm;
+    end;
+    foreach q in array p_steps loop execute q; end loop;
+    set constraints all immediate;
+    raise exception using errcode = 'A7822', message = 'ok';
+  exception when others then
+    v_state := sqlstate; v_msg := sqlerrm;
+  end;
+  set constraints all deferred;
+  insert into t_results (name, ok, detail) values (p_name,
+    (p_expect = 'ok' and v_state = 'A7822') or (p_expect <> 'ok' and v_state = p_expect),
+    case when (p_expect = 'ok' and v_state = 'A7822') or (p_expect <> 'ok' and v_state = p_expect) then null
+         else 'күтілген ' || p_expect || ', келді ' || v_state || ' ' || v_msg end);
+end $f$;
+
+-- Қысқа көмекшілер
+create function pg_temp.acc(n int) returns uuid language sql as $f$ select id from public.accounts where telegram_id = 999999990000000 + n $f$;
+create function pg_temp.gid(p text) returns uuid language sql as $f$ select id from public.guilds where slug = p $f$;
+create function pg_temp.app(n int, p text) returns uuid language sql as $f$
+  select a.id from public.guild_applications a where a.account_id = pg_temp.acc(n) and a.guild_id = pg_temp.gid(p) order by a.created_at desc limit 1 $f$;
+
+select pg_temp.is_true('0. Тест Telegram ID-лері базада жоқ', $$not exists (select 1 from public.accounts where telegram_id between 999999990000001 and 999999990000009)$$);
+select pg_temp.ok('0. Тест ойындары', $$insert into public.games (slug, name) values ('test-ff', 'Test FF'), ('test-so', 'Test SO')$$);
+select pg_temp.fails('0. Бір ойын екі рет (үлкен-кіші әріп) қосылмайды', $$insert into public.games (slug, name) values ('test-ff2', 'test ff')$$, '23505');
+
+-- 1. Атомарлық құру
+select pg_temp.fails('1а. Тізімде жоқ ойынмен гильдия құрылмайды', $$select public.a782_create_guild(null, 'test-x', 'Test X', 'Unknown', '', '', '', 999999990000001, 'Leader One', '')$$, '23503');
+select pg_temp.is_true('1б. Сәтсіз құрудан кейін ештеңе қалмады (аккаунт та)', $$not exists (select 1 from public.guilds where slug = 'test-x') and pg_temp.acc(1) is null$$);
+select pg_temp.ok('1в. Гильдия + басшы + одақ + тарих бір транзакцияда', $$select public.a782_create_guild(null, 'test-g1', 'Test G1', 'Test FF', 'Сипаттама', 'https://t.me/test_g1', '#E11D48', 999999990000001, 'Leader One', 'Тест')$$);
+select pg_temp.is_true('1г. Құрылғаны: одақта, басшы бар, тарихқа жазылды', $$
+  exists (select 1 from public.guild_alliance_memberships where guild_id = pg_temp.gid('test-g1') and left_at is null)
+  and (select role from public.guild_members where guild_id = pg_temp.gid('test-g1') and account_id = pg_temp.acc(1) and left_at is null) = 'leader'
+  and exists (select 1 from public.audit_log where action = 'guild.created' and entity_id = pg_temp.gid('test-g1')::text)$$);
+select pg_temp.ok_now('1д. Commit тексерісі өтеді', $$select 1$$);
+select pg_temp.ok('1е. G2 (Test FF) және G3 (Test SO)', $$select public.a782_create_guild(null, 'test-g2', 'Test G2', 'Test FF', '', '', '', 999999990000002, 'Leader Two', ''),
+  public.a782_create_guild(null, 'test-g3', 'Test G3', 'Test SO', '', '', '', 999999990000003, 'Leader Three', '')$$);
+select pg_temp.fails('1ж. Бір ойында екі гильдияға басшы болуға болмайды', $$select public.a782_create_guild(null, 'test-g4', 'Test G4', 'Test FF', '', '', '', 999999990000001, 'Leader One', '')$$, '23505');
+select pg_temp.is_true('1з. Сәтсіз құрудан G4 қалмады', $$not exists (select 1 from public.guilds where slug = 'test-g4')$$);
+select pg_temp.fails('1и. Қате slug', $$select public.a782_create_guild(null, 'Bad Slug!', 'Test Bad', 'Test FF', '', '', '', 999999990000008, 'X', '')$$, '23514');
+select pg_temp.fails('1к. Теріс Telegram ID қабылданбайды', $$select public.a782_ensure_account(-5, 'X', null)$$, '22023');
+
+-- 2. Профиль және сурет
+select pg_temp.ok('2а. Басшы өз гильдиясын өзгертеді', $$select public.a782_update_guild_profile(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'Test G1 Pro', 'Жаңа', 'https://t.me/test_g1', '#0EA5E9')$$);
+select pg_temp.fails('2б. Басқа гильдияның басшысы өзгерте алмайды', $$select public.a782_update_guild_profile(pg_temp.acc(2), 'guild_leader', pg_temp.gid('test-g1'), 'Hack', '', '', '')$$, '42501');
+select pg_temp.fails('2в. Белгісіз рөл өзгерте алмайды', $$select public.a782_update_guild_profile(pg_temp.acc(1), 'bot', pg_temp.gid('test-g1'), 'Hack', '', '', '')$$, '42501');
+select pg_temp.fails('2г. Түс тек #RRGGBB', $$select public.a782_update_guild_profile(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'Test G1 Pro', '', '', 'red')$$, '23514');
+select pg_temp.ok('2д. Иесі кез келген гильдияны өзгертеді', $$select public.a782_update_guild_profile(null, 'owner', pg_temp.gid('test-g2'), 'Test G2 Pro', '', '', '#22C55E')$$);
+select pg_temp.ok('2е. Басшы логотип орнатады', $$select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/1/logo-a.png')$$);
+select pg_temp.is_true('2ж. Ауыстырғанда бұрынғы сілтеме қайтарылады (ескі файлды өшіру үшін)', $$(select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://example.supabase.co/x/logo-b.png')) like '%logo-a.png'$$);
+select pg_temp.fails('2з. Басқа басшы суретті өзгерте алмайды', $$select public.a782_set_guild_media(pg_temp.acc(2), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'https://example.com/b.png')$$, '42501');
+select pg_temp.fails('2и. http сілтеме қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'http://example.com/b.png')$$, '23514');
+select pg_temp.fails('2к. Белгісіз сурет түрі', $$select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'avatar', 'https://example.com/b.png')$$, '22023');
+
+-- 3. Өтінімдер
+select pg_temp.ok('3. Ойыншылар (4, 5, 7)', $$select public.a782_ensure_account(999999990000004, 'Player Four', null), public.a782_ensure_account(999999990000005, 'Player Five', null), public.a782_ensure_account(999999990000007, 'Player Seven', null)$$);
+select pg_temp.ok('3а. Өтінім жіберу', $$select public.a782_apply_to_guild(pg_temp.acc(4), pg_temp.gid('test-g1'), 'Сәлем')$$);
+select pg_temp.fails('3б. Қайталанған өтінім', $$select public.a782_apply_to_guild(pg_temp.acc(4), pg_temp.gid('test-g1'), 'Тағы')$$, '23505');
+select pg_temp.fails('3в. Басқа гильдияның басшысы өтінімді қарай алмайды', $$select public.a782_decide_application(pg_temp.acc(2), 'guild_leader', pg_temp.app(4, 'test-g1'), true)$$, '42501');
+select pg_temp.ok('3г. Басшы қабылдады', $$select public.a782_decide_application(pg_temp.acc(1), 'guild_leader', pg_temp.app(4, 'test-g1'), true)$$);
+select pg_temp.is_true('3д. Мүше болды, өтінім approved', $$exists (select 1 from public.guild_members where guild_id = pg_temp.gid('test-g1') and account_id = pg_temp.acc(4) and role = 'member' and left_at is null)
+  and (select status from public.guild_applications where id = pg_temp.app(4, 'test-g1')) = 'approved'$$);
+select pg_temp.fails('3е. Қаралған өтінімді қайта қарауға болмайды', $$select public.a782_decide_application(pg_temp.acc(1), 'guild_leader', pg_temp.app(4, 'test-g1'), false)$$, 'P0002');
+select pg_temp.fails('3ж. Бір ойында екінші гильдияға өтінім берілмейді', $$select public.a782_apply_to_guild(pg_temp.acc(4), pg_temp.gid('test-g2'), '')$$, '23505');
+select pg_temp.ok('3з. Басқа ойындағы гильдияға өтінім', $$select public.a782_apply_to_guild(pg_temp.acc(4), pg_temp.gid('test-g3'), '')$$);
+select pg_temp.fails('3и. Бөтен адам өтінімді қайтарып ала алмайды', $$select public.a782_withdraw_application(pg_temp.acc(5), pg_temp.app(4, 'test-g3'))$$, 'P0002');
+select pg_temp.ok('3к. Өзі қайтарып алады', $$select public.a782_withdraw_application(pg_temp.acc(4), pg_temp.app(4, 'test-g3'))$$);
+select pg_temp.ok('3л. 5 өтінім берді', $$select public.a782_apply_to_guild(pg_temp.acc(5), pg_temp.gid('test-g1'), '')$$);
+select pg_temp.ok('3л2. Басшы қабылдамады', $$select public.a782_decide_application(pg_temp.acc(1), 'guild_leader', pg_temp.app(5, 'test-g1'), false)$$);
+select pg_temp.is_true('3м. Қабылданбаған адам мүше болмады', $$not exists (select 1 from public.guild_members where account_id = pg_temp.acc(5))$$);
+select pg_temp.ok('3н. Бұғатталған аккаунт', $$update public.accounts set status = 'blocked' where id = pg_temp.acc(7)$$);
+select pg_temp.fails('3о. Бұғатталған аккаунт өтінім бере алмайды', $$select public.a782_apply_to_guild(pg_temp.acc(7), pg_temp.gid('test-g1'), '')$$, '42501');
+
+-- 4. Мүшелерді басқару
+select pg_temp.ok('4а. Орынбасар тағайындау', $$select public.a782_manage_member(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), pg_temp.acc(4), 'promote', 'Тест')$$);
+select pg_temp.fails('4б. Орынбасар профильді өзгерте алмайды', $$select public.a782_update_guild_profile(pg_temp.acc(4), 'guild_leader', pg_temp.gid('test-g1'), 'Hack', '', '', '')$$, '42501');
+select pg_temp.fails('4в. Орынбасар мүшелерді басқара алмайды', $$select public.a782_manage_member(pg_temp.acc(4), 'guild_leader', pg_temp.gid('test-g1'), pg_temp.acc(4), 'demote', '')$$, '42501');
+select pg_temp.fails('4г. Басшыны шығаруға болмайды', $$select public.a782_manage_member(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), pg_temp.acc(1), 'remove', '')$$, 'P0001');
+select pg_temp.fails('4д. Басқа гильдияның басшысы мүшені шығара алмайды', $$select public.a782_manage_member(pg_temp.acc(2), 'guild_leader', pg_temp.gid('test-g1'), pg_temp.acc(4), 'remove', '')$$, '42501');
+select pg_temp.fails('4е. Мүше емес адамды басқаруға болмайды', $$select public.a782_manage_member(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), pg_temp.acc(5), 'promote', '')$$, 'P0002');
+select pg_temp.ok('4ж. Орынбасарды қайта мүше ету', $$select public.a782_manage_member(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), pg_temp.acc(4), 'demote', '')$$);
+select pg_temp.ok('4з. Мүшені шығару', $$select public.a782_manage_member(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), pg_temp.acc(4), 'remove', 'Тест')$$);
+select pg_temp.is_true('4и. Шыққан мүше тарихта қалды', $$exists (select 1 from public.guild_members where guild_id = pg_temp.gid('test-g1') and account_id = pg_temp.acc(4) and left_at is not null)$$);
+
+-- 5. Басшылық
+select pg_temp.ok('5а. 5 қайта өтінім берді', $$select public.a782_apply_to_guild(pg_temp.acc(5), pg_temp.gid('test-g1'), '')$$);
+select pg_temp.ok('5а2. Басшы қабылдады', $$select public.a782_decide_application(pg_temp.acc(1), 'guild_leader', pg_temp.app(5, 'test-g1'), true)$$);
+select pg_temp.ok('5б. Басшы басшылықты мүшеге береді', $$select public.a782_transfer_guild_leadership(pg_temp.gid('test-g1'), pg_temp.acc(5), pg_temp.acc(1), 'guild_leader', 'Тест: ауыстыру')$$);
+select pg_temp.is_true('5в. Жаңа басшы 5, бұрынғы басшы орынбасар', $$(select role from public.guild_members where guild_id = pg_temp.gid('test-g1') and account_id = pg_temp.acc(5) and left_at is null) = 'leader'
+  and (select role from public.guild_members where guild_id = pg_temp.gid('test-g1') and account_id = pg_temp.acc(1) and left_at is null) = 'deputy'$$);
+select pg_temp.fails('5г. Бұрынғы басшы енді профильді өзгерте алмайды', $$select public.a782_update_guild_profile(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'Hack', '', '', '')$$, '42501');
+select pg_temp.ok('5д. Иесі Telegram ID арқылы мүше емес адамды басшы етеді', $$select public.a782_admin_set_leader(null, pg_temp.gid('test-g1'), 999999990000006, 'Leader Six', 'Тест: иесі')$$);
+select pg_temp.is_true('5е. 6 — басшы, 5 — орынбасар, басшы біреу', $$(select role from public.guild_members where guild_id = pg_temp.gid('test-g1') and account_id = pg_temp.acc(6) and left_at is null) = 'leader'
+  and (select role from public.guild_members where guild_id = pg_temp.gid('test-g1') and account_id = pg_temp.acc(5) and left_at is null) = 'deputy'
+  and (select count(*) from public.guild_members where guild_id = pg_temp.gid('test-g1') and role = 'leader' and left_at is null) = 1$$);
+select pg_temp.ok_now('5ж. Commit тексерісі өтеді', $$select 1$$);
+select pg_temp.fails('5з. Басқа ойын гильдиясының басшысын бұл ойында басшы етуге болмайды (бір ойын — бір гильдия)', $$select public.a782_admin_set_leader(null, pg_temp.gid('test-g2'), 999999990000006, 'Leader Six', 'Тест')$$, '23505');
+
+-- 6. Мәртебе және одақ
+select pg_temp.fails('6а. Себепсіз тоқтату', $$select public.a782_set_guild_status(null, pg_temp.gid('test-g2'), 'suspended', '', null)$$, '23514');
+select pg_temp.fails('6б. Белгісіз мәртебе', $$select public.a782_set_guild_status(null, pg_temp.gid('test-g2'), 'deleted', 'x', null)$$, '22023');
+select pg_temp.ok('6в. Тоқтату (себеп, мерзім)', $$select public.a782_set_guild_status(null, pg_temp.gid('test-g2'), 'suspended', 'Тест себеп', now() + interval '7 days')$$);
+select pg_temp.ok('6г. Жасыру', $$select public.a782_set_guild_status(null, pg_temp.gid('test-g3'), 'hidden', '', null)$$);
+select pg_temp.fails('6д. Тоқтатылған гильдияға өтінім берілмейді', $$select public.a782_apply_to_guild(pg_temp.acc(4), pg_temp.gid('test-g2'), '')$$, 'P0001');
+select pg_temp.is_true('6е. Каталогта G1 мен тоқтатылған G2 бар, жасырын G3 жоқ', $$(select array_agg(x->>'slug' order by x->>'slug') from jsonb_array_elements(public.a782_guild_catalog()) x where x->>'slug' like 'test-%') = array['test-g1', 'test-g2']$$);
+select pg_temp.is_true('6ж. Жасырын гильдияның профилі ашылмайды', $$public.a782_guild_profile('test-g3') is null$$);
+select pg_temp.is_true('6з. Профильде мүшелер, басшы, viewer бар', $$(select jsonb_array_length(p->'members') = 3 and p->'members'->0->>'role' = 'leader' and p->'viewer'->>'role' = 'deputy'
+  from (select public.a782_guild_profile('test-g1', pg_temp.acc(5)) p) s)$$);
+select pg_temp.is_true('6и. Ашық профиль мен каталогта Telegram ID жоқ', $$position('99999999000000' in public.a782_guild_profile('test-g1')::text) = 0
+  and position('99999999000000' in public.a782_guild_catalog()::text) = 0$$);
+select pg_temp.is_true('6к. Иесінің тізімінде басшының Telegram ID-і бар', $$position('999999990000006' in public.a782_admin_guild_list()::text) > 0$$);
+select pg_temp.fails('6л. Себепсіз одақтан шығару', $$select public.a782_set_alliance(null, pg_temp.gid('test-g1'), false, '')$$, '23514');
+select pg_temp.ok('6м. Одақтан шығару', $$select public.a782_set_alliance(null, pg_temp.gid('test-g1'), false, 'Тест шығу')$$);
+select pg_temp.is_true('6н. Шыққан гильдия каталогта жоқ', $$not exists (select 1 from jsonb_array_elements(public.a782_guild_catalog()) x where x->>'slug' = 'test-g1')$$);
+select pg_temp.fails('6о. Одақтан тыс гильдияға өтінім берілмейді', $$select public.a782_apply_to_guild(pg_temp.acc(4), pg_temp.gid('test-g1'), '')$$, 'P0001');
+select pg_temp.ok('6п. Қайта қабылдау', $$select public.a782_set_alliance(null, pg_temp.gid('test-g1'), true, 'Қайта')$$);
+select pg_temp.fails('6р. Екі рет қабылдауға болмайды', $$select public.a782_set_alliance(null, pg_temp.gid('test-g1'), true, '')$$, '23505');
+select pg_temp.is_true('6с. Одақ тарихында 2 жазба', $$(select count(*) from public.guild_alliance_memberships where guild_id = pg_temp.gid('test-g1')) = 2$$);
+select pg_temp.fails_now('6т. Иесі де басшыны жай шығара алмайды (алдымен ауыстыру керек)', $$select public.a782_manage_member(null, 'owner', pg_temp.gid('test-g2'), pg_temp.acc(2), 'remove', '')$$, 'P0001');
+
+-- 7. Басқару деректері және тарих
+select pg_temp.fails('7а. Басқа басшы басқару деректерін көре алмайды', $$select public.a782_guild_manage_view(pg_temp.acc(2), 'guild_leader', pg_temp.gid('test-g1'))$$, '42501');
+select pg_temp.is_true('7б. Басшы мүшелер мен өтінімдерді көреді', $$(select jsonb_array_length(v->'members') = 3 and v ? 'applications' from (select public.a782_guild_manage_view(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1')) v) s)$$);
+select pg_temp.is_true('7в. Әрекеттер тарихы толық жазылды', $$(select count(distinct action) from public.audit_log where entity_id in (pg_temp.gid('test-g1')::text, pg_temp.gid('test-g2')::text, pg_temp.gid('test-g3')::text)) >= 10$$);
+
+-- 8. Рұқсатсыз кіру және сервер құқығы
+select pg_temp.denied('8а. anon ойындарды оқи алмайды', 'anon', $$select count(*) from public.games$$);
+select pg_temp.denied('8б. anon гильдия құра алмайды', 'anon', $$select public.a782_create_guild(null, 'h', 'Hack', 'Test FF', '', '', '', 1, 'h', '')$$);
+select pg_temp.denied('8в. authenticated каталогты шақыра алмайды', 'authenticated', $$select public.a782_guild_catalog()$$);
+select pg_temp.denied('8г. authenticated өтінім бере алмайды', 'authenticated', $$select public.a782_apply_to_guild(null, null, '')$$);
+select pg_temp.denied('8д. anon басқару деректерін ала алмайды', 'anon', $$select public.a782_guild_manage_view(null, 'owner', null)$$);
+select pg_temp.denied('8е. anon иесінің тізімін ала алмайды', 'anon', $$select public.a782_admin_guild_list()$$);
+select pg_temp.as_role('8ж. service_role каталогты оқиды', 'service_role', $$select public.a782_guild_catalog()$$);
+select pg_temp.as_role('8з. service_role гильдия құрады', 'service_role', $$select public.a782_create_guild(null, 'test-g9', 'Test G9', 'Test SO', '', '', '', 999999990000009, 'Leader Nine', '')$$);
+select pg_temp.as_role('8и. service_role ойын қосады', 'service_role', $$insert into public.games (slug, name) values ('test-x2', 'Test X2')$$);
+select pg_temp.is_true('8к. games кестесінде RLS қосулы', $$(select relrowsecurity from pg_class where oid = 'public.games'::regclass)$$);
+select pg_temp.is_true('8л. guild-media: ашық, 3 МБ, тек PNG/JPEG/WebP', $$exists (select 1 from storage.buckets where id = 'guild-media' and public and file_size_limit = 3145728
+  and allowed_mime_types @> array['image/png', 'image/jpeg', 'image/webp'] and cardinality(allowed_mime_types) = 3)$$);
+select pg_temp.denied('8м. anon Storage-қа файл жаза алмайды', 'anon', $$insert into storage.objects (bucket_id, name) values ('guild-media', 'guilds/hack/logo.png')$$);
+select pg_temp.denied('8н. authenticated Storage-қа файл жаза алмайды', 'authenticated', $$insert into storage.objects (bucket_id, name) values ('guild-media', 'guilds/hack/banner.png')$$);
+
+-- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
+do $$
+declare v_total int; v_passed int; v_failed text;
+begin
+  select count(*), count(*) filter (where ok) into v_total, v_passed from t_results;
+  select string_agg(name || ' → ' || coalesce(detail, ''), ' | ' order by n) into v_failed from t_results where not ok;
+  if v_passed = v_total then
+    raise exception 'DRY_RUN НӘТИЖЕСІ: ✅ %/% тест өтті. Ештеңе сақталмады — бұл хабар әдейі шығарылады.', v_passed, v_total;
+  else
+    raise exception 'DRY_RUN НӘТИЖЕСІ: ❌ %/% өтті. Өтпегендері: %', v_passed, v_total, v_failed;
+  end if;
+end $$;

@@ -1,0 +1,476 @@
+-- =====================================================================
+-- A782 DIGITAL — 2-кезең: гильдия жүйесі (SQL)
+-- ---------------------------------------------------------------------
+-- * Жаңа: games кестесі, guild-media Storage bucket, гильдия басқару функциялары.
+-- * 1-кезеңнің кестелеріне тек екі сыртқы кілт қосылады (guilds.game, tournaments.game → games.name).
+-- * Бұрынғы 5 кестеге тимейді. Бірде-бір гильдия немесе ойын жазылмайды.
+-- * Барлық функция: search_path бекітілген, тек service_role (сервер) шақыра алады.
+-- * Әр басқару әрекеті — бір функция = бір транзакция, әрекет audit_log-қа жазылады.
+-- =====================================================================
+
+begin;
+
+-- ---------- 1. Ойындардың бірыңғай тізімі ----------
+create table public.games (
+  slug        text primary key check (slug ~ '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'),
+  name        text not null unique check (length(name) between 1 and 60 and name = btrim(name)),
+  status      text not null default 'active' check (status in ('active', 'archived')),
+  created_at  timestamptz not null default now()
+);
+create unique index games_name_lower_key on public.games (lower(name));
+
+alter table public.guilds
+  add constraint guilds_game_registry_fkey foreign key (game) references public.games (name) on update cascade on delete restrict;
+alter table public.tournaments
+  add constraint tournaments_game_registry_fkey foreign key (game) references public.games (name) on update cascade on delete restrict;
+
+-- ---------- 2. Суреттер қоймасы: оқу ашық, жазу тек сервер арқылы ----------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('guild-media', 'guild-media', true, 3145728, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do nothing;
+
+-- ---------- 3. Құқық тексерісі: иесі немесе осы гильдияның басшысы ----------
+create or replace function public.a782_require_manager(p_guild uuid, p_actor uuid, p_actor_kind text)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if p_actor_kind = 'owner' then
+    return;
+  end if;
+  if p_actor_kind = 'guild_leader' and p_actor is not null and exists (
+    select 1 from public.guild_members m
+     where m.guild_id = p_guild and m.account_id = p_actor and m.role = 'leader' and m.left_at is null
+  ) then
+    return;
+  end if;
+  raise exception 'Рұқсат жоқ: тек осы гильдияның басшысы' using errcode = '42501';
+end;
+$$;
+
+-- ---------- 4. Telegram ID бойынша аккаунт (бар болса — сол) ----------
+create or replace function public.a782_ensure_account(p_telegram_id bigint, p_display_name text, p_legacy_site_id text default null)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_status text;
+begin
+  if p_telegram_id is null or p_telegram_id <= 0 then
+    raise exception 'Telegram ID дұрыс емес' using errcode = '22023';
+  end if;
+  insert into public.accounts (telegram_id, display_name, legacy_site_id)
+  values (p_telegram_id, left(coalesce(nullif(btrim(p_display_name), ''), 'Player'), 40), p_legacy_site_id)
+  on conflict (telegram_id) do update
+     set display_name   = excluded.display_name,
+         legacy_site_id = coalesce(public.accounts.legacy_site_id, excluded.legacy_site_id)
+  returning id, status into v_id, v_status;
+  if v_status <> 'active' then
+    raise exception 'Аккаунт бұғатталған' using errcode = '42501';
+  end if;
+  return v_id;
+end;
+$$;
+
+-- ---------- 5. Иесі: гильдия + басшы + одаққа қабылдау (бір транзакция) ----------
+create or replace function public.a782_create_guild(
+  p_actor uuid, p_slug text, p_name text, p_game text, p_description text, p_telegram_url text,
+  p_accent_color text, p_leader_telegram_id bigint, p_leader_name text, p_note text
+)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_guild uuid;
+  v_leader uuid;
+begin
+  if not exists (select 1 from public.games g where g.name = p_game and g.status = 'active') then
+    raise exception 'Ойын тізімде жоқ' using errcode = '23503';
+  end if;
+  v_leader := public.a782_ensure_account(p_leader_telegram_id, p_leader_name, null);
+  insert into public.guilds (slug, name, game, description, telegram_url, accent_color, created_by)
+  values (p_slug, btrim(p_name), p_game, coalesce(p_description, ''), nullif(btrim(p_telegram_url), ''),
+          nullif(btrim(p_accent_color), ''), p_actor)
+  returning id into v_guild;
+  insert into public.guild_alliance_memberships (guild_id, join_note, recorded_by)
+  values (v_guild, coalesce(btrim(p_note), ''), p_actor);
+  insert into public.guild_members (guild_id, account_id, role) values (v_guild, v_leader, 'leader');
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'guild.created', 'guild', v_guild::text,
+          jsonb_build_object('name', btrim(p_name), 'game', p_game, 'leader', v_leader));
+  return v_guild;
+end;
+$$;
+
+-- ---------- 6. Иесі: Telegram ID бойынша басшы тағайындау/ауыстыру ----------
+create or replace function public.a782_admin_set_leader(p_actor uuid, p_guild uuid, p_telegram_id bigint, p_name text, p_reason text)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_account uuid;
+begin
+  v_account := public.a782_ensure_account(p_telegram_id, p_name, null);
+  if not exists (select 1 from public.guild_members m
+                  where m.guild_id = p_guild and m.account_id = v_account and m.left_at is null) then
+    insert into public.guild_members (guild_id, account_id, role) values (p_guild, v_account, 'member');
+  end if;
+  perform public.a782_transfer_guild_leadership(p_guild, v_account, p_actor, 'owner', p_reason);
+  return v_account;
+end;
+$$;
+
+-- ---------- 7. Иесі: мәртебе (белсенді / тоқтатылған / жасырын / мұрағат) ----------
+create or replace function public.a782_set_guild_status(p_actor uuid, p_guild uuid, p_status text, p_reason text, p_until timestamptz)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if p_status is null or p_status not in ('active', 'suspended', 'hidden', 'archived') then
+    raise exception 'Мәртебе дұрыс емес' using errcode = '22023';
+  end if;
+  update public.guilds
+     set status = p_status,
+         suspended_reason = case when p_status = 'suspended' then nullif(btrim(p_reason), '') end,
+         suspended_until  = case when p_status = 'suspended' then p_until end
+   where id = p_guild;
+  if not found then
+    raise exception 'Гильдия табылмады' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'guild.status_changed', 'guild', p_guild::text,
+          jsonb_build_object('status', p_status, 'reason', nullif(btrim(p_reason), ''), 'until', p_until));
+end;
+$$;
+
+-- ---------- 8. Иесі: одаққа қабылдау / одақтан шығару (тарих сақталады) ----------
+create or replace function public.a782_set_alliance(p_actor uuid, p_guild uuid, p_member boolean, p_reason text)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform 1 from public.guilds where id = p_guild for update;
+  if not found then
+    raise exception 'Гильдия табылмады' using errcode = 'P0002';
+  end if;
+  if p_member then
+    insert into public.guild_alliance_memberships (guild_id, join_note, recorded_by)
+    values (p_guild, coalesce(btrim(p_reason), ''), p_actor);
+  else
+    update public.guild_alliance_memberships
+       set left_at = now(), leave_reason = nullif(btrim(p_reason), '')
+     where guild_id = p_guild and left_at is null;
+    if not found then
+      raise exception 'Гильдия одақта жоқ' using errcode = 'P0002';
+    end if;
+  end if;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', case when p_member then 'guild.alliance_joined' else 'guild.alliance_left' end,
+          'guild', p_guild::text, jsonb_build_object('reason', nullif(btrim(p_reason), '')));
+end;
+$$;
+
+-- ---------- 9. Басшы/иесі: профильді өзгерту ----------
+create or replace function public.a782_update_guild_profile(
+  p_actor uuid, p_actor_kind text, p_guild uuid, p_name text, p_description text,
+  p_telegram_url text, p_accent_color text
+)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind);
+  update public.guilds
+     set name = btrim(p_name),
+         description = coalesce(p_description, ''),
+         telegram_url = nullif(btrim(p_telegram_url), ''),
+         accent_color = nullif(btrim(p_accent_color), '')
+   where id = p_guild and status <> 'archived';
+  if not found then
+    raise exception 'Гильдия табылмады' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'guild.profile_updated', 'guild', p_guild::text, jsonb_build_object('name', btrim(p_name)));
+end;
+$$;
+
+-- ---------- 10. Басшы/иесі: логотип не баннер (бұрынғы сілтемені қайтарады — сервер ескі файлды өшіреді) ----------
+create or replace function public.a782_set_guild_media(p_actor uuid, p_actor_kind text, p_guild uuid, p_kind text, p_url text)
+returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_old text;
+begin
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind);
+  if p_kind = 'logo' then
+    select logo_url into v_old from public.guilds where id = p_guild and status <> 'archived' for update;
+    if not found then raise exception 'Гильдия табылмады' using errcode = 'P0002'; end if;
+    update public.guilds set logo_url = p_url where id = p_guild;
+  elsif p_kind = 'banner' then
+    select banner_url into v_old from public.guilds where id = p_guild and status <> 'archived' for update;
+    if not found then raise exception 'Гильдия табылмады' using errcode = 'P0002'; end if;
+    update public.guilds set banner_url = p_url where id = p_guild;
+  else
+    raise exception 'Сурет түрі дұрыс емес' using errcode = '22023';
+  end if;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'guild.media_updated', 'guild', p_guild::text, jsonb_build_object('kind', p_kind));
+  return v_old;
+end;
+$$;
+
+-- ---------- 11. Пайдаланушы: гильдияға өтінім беру / қайтарып алу ----------
+create or replace function public.a782_apply_to_guild(p_account uuid, p_guild uuid, p_message text)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_game text;
+  v_id uuid;
+begin
+  if not exists (select 1 from public.accounts a where a.id = p_account and a.status = 'active') then
+    raise exception 'Аккаунт табылмады немесе бұғатталған' using errcode = '42501';
+  end if;
+  select g.game into v_game
+    from public.guilds g
+   where g.id = p_guild and g.status = 'active'
+     and exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null);
+  if v_game is null then
+    raise exception 'Гильдия қазір өтінім қабылдамайды' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.guild_members m
+              where m.account_id = p_account and m.left_at is null and lower(btrim(m.game)) = lower(btrim(v_game))) then
+    raise exception 'Сіз бұл ойында гильдияның мүшесісіз' using errcode = '23505';
+  end if;
+  insert into public.guild_applications (guild_id, account_id, message)
+  values (p_guild, p_account, left(coalesce(btrim(p_message), ''), 500))
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function public.a782_withdraw_application(p_account uuid, p_application uuid)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  update public.guild_applications
+     set status = 'withdrawn', decided_at = now(), decided_by = p_account
+   where id = p_application and account_id = p_account and status = 'pending';
+  if not found then
+    raise exception 'Өтінім табылмады' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+-- ---------- 12. Басшы/иесі: өтінімді қабылдау не қабылдамау ----------
+create or replace function public.a782_decide_application(p_actor uuid, p_actor_kind text, p_application uuid, p_approve boolean)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_guild uuid;
+  v_account uuid;
+  v_status text;
+begin
+  select guild_id, account_id, status into v_guild, v_account, v_status
+    from public.guild_applications where id = p_application for update;
+  if not found or v_status <> 'pending' then
+    raise exception 'Өтінім табылмады немесе бұрын қаралған' using errcode = 'P0002';
+  end if;
+  perform public.a782_require_manager(v_guild, p_actor, p_actor_kind);
+  if p_approve then
+    insert into public.guild_members (guild_id, account_id, role) values (v_guild, v_account, 'member');
+  end if;
+  update public.guild_applications
+     set status = case when p_approve then 'approved' else 'rejected' end,
+         decided_at = now(), decided_by = p_actor
+   where id = p_application;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, case when p_approve then 'guild.application_approved' else 'guild.application_rejected' end,
+          'guild', v_guild::text, jsonb_build_object('account', v_account));
+end;
+$$;
+
+-- ---------- 13. Басшы/иесі: орынбасар тағайындау/алу, мүшені шығару ----------
+create or replace function public.a782_manage_member(
+  p_actor uuid, p_actor_kind text, p_guild uuid, p_target uuid, p_action text, p_reason text
+)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_role text;
+begin
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind);
+  select role into v_role from public.guild_members
+   where guild_id = p_guild and account_id = p_target and left_at is null for update;
+  if v_role is null then
+    raise exception 'Мүше табылмады' using errcode = 'P0002';
+  end if;
+  if v_role = 'leader' then
+    raise exception 'Басшыны бұл әрекетпен өзгертуге болмайды: басшылықты беріңіз' using errcode = 'P0001';
+  end if;
+  if p_action = 'promote' and v_role = 'member' then
+    update public.guild_members set role = 'deputy' where guild_id = p_guild and account_id = p_target and left_at is null;
+  elsif p_action = 'demote' and v_role = 'deputy' then
+    update public.guild_members set role = 'member' where guild_id = p_guild and account_id = p_target and left_at is null;
+  elsif p_action = 'remove' then
+    update public.guild_members set left_at = now() where guild_id = p_guild and account_id = p_target and left_at is null;
+  else
+    raise exception 'Әрекет дұрыс емес' using errcode = '22023';
+  end if;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'guild.member_' || p_action, 'guild', p_guild::text,
+          jsonb_build_object('account', p_target, 'reason', nullif(btrim(p_reason), '')));
+end;
+$$;
+
+-- ---------- 14. Оқу: ашық каталог ----------
+create or replace function public.a782_guild_catalog()
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.points desc, x.name), '[]'::jsonb)
+  from (
+    select g.id, g.slug, g.name, g.game, g.logo_url, g.banner_url, g.accent_color, g.status,
+           (select count(*) from public.guild_members m where m.guild_id = g.id and m.left_at is null) as member_count,
+           (select coalesce(sum(e.points), 0) from public.rating_events e where e.guild_id = g.id) as points
+      from public.guilds g
+     where g.status in ('active', 'suspended')
+       and exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null)
+  ) x;
+$$;
+
+-- ---------- 15. Оқу: ашық профиль (Telegram ID көрсетілмейді) ----------
+create or replace function public.a782_guild_profile(p_slug text, p_viewer uuid default null)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'id', g.id, 'slug', g.slug, 'name', g.name, 'game', g.game, 'description', g.description,
+    'logo_url', g.logo_url, 'banner_url', g.banner_url, 'accent_color', g.accent_color,
+    'telegram_url', g.telegram_url, 'status', g.status,
+    'suspended_reason', g.suspended_reason, 'suspended_until', g.suspended_until,
+    'in_alliance', exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null),
+    'joined_alliance_at', (select min(a.joined_at) from public.guild_alliance_memberships a where a.guild_id = g.id),
+    'points', (select coalesce(sum(e.points), 0) from public.rating_events e where e.guild_id = g.id),
+    'members', coalesce((
+      select jsonb_agg(jsonb_build_object('name', acc.display_name, 'role', m.role, 'joined_at', m.joined_at)
+                       order by case m.role when 'leader' then 0 when 'deputy' then 1 else 2 end, m.joined_at)
+        from public.guild_members m join public.accounts acc on acc.id = m.account_id
+       where m.guild_id = g.id and m.left_at is null), '[]'::jsonb),
+    'tournaments', coalesce((
+      select jsonb_agg(jsonb_build_object('title', t.title, 'slug', t.slug, 'starts_at', t.starts_at,
+                                          'status', t.status, 'place', res.place) order by t.starts_at desc)
+        from public.tournament_registrations r
+        join public.tournaments t on t.id = r.tournament_id
+        left join public.tournament_results res on res.tournament_id = r.tournament_id and res.guild_id = r.guild_id
+       where r.guild_id = g.id and r.status = 'approved'), '[]'::jsonb),
+    'viewer', case when p_viewer is null then null else jsonb_build_object(
+      'role', (select m.role from public.guild_members m
+                where m.guild_id = g.id and m.account_id = p_viewer and m.left_at is null),
+      'pending_application', (select a.id from public.guild_applications a
+                               where a.guild_id = g.id and a.account_id = p_viewer and a.status = 'pending'),
+      'in_other_guild_same_game', exists (select 1 from public.guild_members m
+                                           where m.account_id = p_viewer and m.left_at is null and m.guild_id <> g.id
+                                             and lower(btrim(m.game)) = lower(btrim(g.game)))) end
+  )
+  from public.guilds g
+  where g.slug = p_slug and g.status in ('active', 'suspended');
+$$;
+
+-- ---------- 16. Оқу: басқару деректері (тек басшы/иесі) ----------
+create or replace function public.a782_guild_manage_view(p_actor uuid, p_actor_kind text, p_guild uuid)
+returns jsonb
+language plpgsql
+stable
+set search_path = ''
+as $$
+begin
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind);
+  return jsonb_build_object(
+    'members', coalesce((
+      select jsonb_agg(jsonb_build_object('account_id', m.account_id, 'name', acc.display_name, 'role', m.role, 'joined_at', m.joined_at)
+                       order by case m.role when 'leader' then 0 when 'deputy' then 1 else 2 end, m.joined_at)
+        from public.guild_members m join public.accounts acc on acc.id = m.account_id
+       where m.guild_id = p_guild and m.left_at is null), '[]'::jsonb),
+    'applications', coalesce((
+      select jsonb_agg(jsonb_build_object('id', a.id, 'name', acc.display_name, 'message', a.message, 'created_at', a.created_at)
+                       order by a.created_at)
+        from public.guild_applications a join public.accounts acc on acc.id = a.account_id
+       where a.guild_id = p_guild and a.status = 'pending'), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- ---------- 17. Оқу: иесінің тізімі (барлық гильдия, басшының Telegram ID-імен) ----------
+create or replace function public.a782_admin_guild_list()
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb)
+  from (
+    select g.id, g.slug, g.name, g.game, g.status, g.suspended_reason, g.suspended_until, g.created_at,
+           exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null) as in_alliance,
+           (select count(*) from public.guild_members m where m.guild_id = g.id and m.left_at is null) as member_count,
+           (select coalesce(sum(e.points), 0) from public.rating_events e where e.guild_id = g.id) as points,
+           (select jsonb_build_object('name', acc.display_name, 'telegram_id', acc.telegram_id::text)
+              from public.guild_members m join public.accounts acc on acc.id = m.account_id
+             where m.guild_id = g.id and m.role = 'leader' and m.left_at is null) as leader
+      from public.guilds g
+  ) x;
+$$;
+
+-- ---------- Қауіпсіздік ----------
+alter table public.games enable row level security;
+revoke all on table public.games from anon, authenticated, service_role;
+grant select, insert, update, delete on table public.games to service_role;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.a782_require_manager(uuid, uuid, text)',
+    'public.a782_ensure_account(bigint, text, text)',
+    'public.a782_create_guild(uuid, text, text, text, text, text, text, bigint, text, text)',
+    'public.a782_admin_set_leader(uuid, uuid, bigint, text, text)',
+    'public.a782_set_guild_status(uuid, uuid, text, text, timestamptz)',
+    'public.a782_set_alliance(uuid, uuid, boolean, text)',
+    'public.a782_update_guild_profile(uuid, text, uuid, text, text, text, text)',
+    'public.a782_set_guild_media(uuid, text, uuid, text, text)',
+    'public.a782_apply_to_guild(uuid, uuid, text)',
+    'public.a782_withdraw_application(uuid, uuid)',
+    'public.a782_decide_application(uuid, text, uuid, boolean)',
+    'public.a782_manage_member(uuid, text, uuid, uuid, text, text)',
+    'public.a782_guild_catalog()',
+    'public.a782_guild_profile(text, uuid)',
+    'public.a782_guild_manage_view(uuid, text, uuid)',
+    'public.a782_admin_guild_list()'
+  ] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
+
+commit;
