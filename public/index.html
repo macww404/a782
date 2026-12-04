@@ -2819,6 +2819,8 @@ for(const [code,labels] of Object.entries({
  chances_total:['Шанстар қосындысы 100% болуы керек.','Сумма шансов должна быть 100%.','Probabilities must total 100%.'],
  chances_changed:['Шанстар өзгерген. Бетті жаңартып, қайта енгізіңіз.','Шансы изменились. Обновите страницу.','Probabilities changed. Refresh before saving.'],
  spin_busy:['Айналдыру аяқталғанша күтіңіз.','Дождитесь завершения вращения.','Wait for the current spin to finish.'],
+ too_many:['Әрекет тым көп болды. 15 минуттан кейін қайталаңыз.','Слишком много попыток. Повторите через 15 минут.','Too many attempts. Try again in 15 minutes.'],
+ weak_passphrase:['Құпия сөз кемінде 12 таңба болуы керек.','Пароль должен быть не короче 12 символов.','The passphrase must be at least 12 characters.'],
  storage_failed:['Сақтау расталмады. Кейін қайта басыңыз: сол сұраныс тексеріледі.','Сохранение не подтверждено. Повторите позже: будет проверен тот же запрос.','Save not confirmed. Retry later; the same request will be checked.'],
  translation_failed:['Аударма дайын болмады. Мәтін формада қалды. Қайта сақтаңыз немесе аудармасын енгізіңіз.','Перевод не готов. Текст остался в форме. Повторите сохранение или введите перевод.','Translation unavailable. Your draft is still here. Retry saving or enter the translations.'],
  invalid_schedule_row:['Әр жолға күн, уақыт және тақырып жазыңыз.','Укажите день, время и тему в каждой строке.','Enter a day, time and topic on each line.'],
@@ -3939,7 +3941,8 @@ function adminJump(){
     ["adminWheel",tri("Рулетка","Рулетка","Reel")],
     ["adminSite",tri("Сайт пен стрим","Сайт и стрим","Site and stream")],
     ["adminContent",tri("Контент","Контент","Content")],
-    ["adminCoupons",t("coupon")],["adminVip","Premium"],["adminUsers",tri("Қолданушылар","Пользователи","Users")]
+    ["adminCoupons",t("coupon")],["adminVip","Premium"],["adminUsers",tri("Қолданушылар","Пользователи","Users")],
+    ["adminBackup",tri("Сақтық көшірме","Резервная копия","Backup")]
   ];
   return `<nav class="admin-jump" aria-label="${t("admt")}">${links.map(([id,label])=>
     `<button type="button" class="btn ghost sm" data-admin-jump="${id}">${label}</button>`).join("")}</nav>`;
@@ -4207,6 +4210,13 @@ function pAdmin(){
     ${vipAdminForm()}</section>
   <section class="glass rv bl admin-section" id="adminUsers"><h3>${t("sec_b")}</h3><div id="usersBox"></div></section>
   <section class="glass rv bl"><h3>${t("sec_o")}</h3><div id="ordersAdm"></div></section>
+  <section class="glass rv bl admin-section" id="adminBackup"><h3>${tri("Сақтық көшірме","Резервная копия","Backup")}</h3>
+    <p class="mute sm">${tri("Сайттың барлық дерегі сіз енгізген құпия сөзбен шифрланады. Кіру сессиялары көшірмеге кірмейді. Құпия сөзді жоғалтсаңыз, көшірмені ашу мүмкін болмайды.","Все данные сайта шифруются вашим паролем. Сессии входа не сохраняются. Без пароля копию не открыть.","All site data is encrypted with your passphrase. Login sessions are not included. Without the passphrase the backup cannot be opened.")}</p>
+    <form id="backupForm" class="form" autocomplete="off"><div class="g2">
+      <label class="field">${tri("Құпия сөз (кемінде 12 таңба)","Пароль (не менее 12 символов)","Passphrase (12+ characters)")}<input name="passphrase" type="password" minlength="12" maxlength="200" required autocomplete="new-password"></label>
+      <label class="field">${tri("Құпия сөзді қайталаңыз","Повторите пароль","Repeat passphrase")}<input name="passphrase2" type="password" minlength="12" maxlength="200" required autocomplete="new-password"></label>
+    </div><button class="btn" type="submit">${ic("dl")} ${tri("Көшірмені жүктеу","Скачать копию","Download backup")}</button></form>
+  </section>
   ${footer()}`;
 }
 function fillForm(form,obj){
@@ -5538,6 +5548,22 @@ document.addEventListener("submit",async e=>{
         await api("PUT","/api/admin/site",{...o,avatar:editedImage(f,"avatar",D.owner.avatar),banner:editedImage(f,"banner",D.owner.banner)},true);
         await loadData();toast(t("saved"));render(true);return
         }finally{delete f.dataset.busy;submit.disabled=false}
+      }
+      case "backupForm":{
+        if(o.passphrase!==o.passphrase2){toast(tri("Құпия сөздер сәйкес емес","Пароли не совпадают","Passphrases do not match"),true);return}
+        const button=f.querySelector('[type="submit"]');button.disabled=true;
+        try{
+          const r=await api("POST","/api/admin/backup",{passphrase:o.passphrase},true);
+          const blob=new Blob([JSON.stringify(r.file)],{type:"application/json"});
+          const link=document.createElement("a");
+          link.href=URL.createObjectURL(blob);
+          link.download=`a782-backup-${r.file.createdAt.slice(0,10)}.json`;
+          document.body.appendChild(link);link.click();link.remove();
+          setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+          f.reset();
+          toast(tri(`Көшірме дайын: ${r.summary.users} қолданушы`,`Копия готова: ${r.summary.users} пользователей`,`Backup ready: ${r.summary.users} users`));
+        }finally{button.disabled=false}
+        return;
       }
       case "fGame":case "fGw":case "fPr":case "fMp":{
         try{await submitAdminForm(f)}catch(err){adminFormError(f,tri("Сақтау қатесі: ","Ошибка сохранения: ","Save error: ")+(err.code||err.message||"unknown"));console.error("A782 admin submit error",err)}return;

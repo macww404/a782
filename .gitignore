@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+data.json
+data.json.tmp
+jsonbin.json
+*.backup.json
+a782-backup-*.json
+jsonbin-before-restore-*.json
+backups/
+.DS_Store

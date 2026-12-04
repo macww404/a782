@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test tests/*.cjs"
+    "test": "node --test --test-concurrency=1 tests/*.test.cjs"
   },
   "engines": {
     "node": "22.x"

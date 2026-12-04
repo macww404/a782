@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
+const backup = require("./lib/backup");
 
 const supabase =
   process.env.SUPABASE_URL &&
@@ -28,7 +29,8 @@ const ADMIN_PIN = process.env.ADMIN_PIN || crypto.randomBytes(3).toString("hex")
 // Configure ONLY in Render Environment. Fail closed when no owner email is configured.
 const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
 const isOwnerAccount = u => !!(u && ADMIN_EMAIL && /^[^\s@]+@gmail\.com$/.test(ADMIN_EMAIL) && String(u.email || "").trim().toLowerCase() === ADMIN_EMAIL);
-const DEMO_PAY = process.env.DEMO_PAY !== "0";
+// Demo төлем тек әдейі қосылса істейді (DEMO_PAY=1). Әдепкіде өшірулі.
+const DEMO_PAY = process.env.DEMO_PAY === "1";
 const JB_ID = process.env.JSONBIN_ID, JB_KEY = process.env.JSONBIN_KEY;
 const REMOTE = !!(JB_ID && JB_KEY);
 const UA = "A782DIGITAL/3.0 (+https://t.me/Asxm_A782)";
@@ -296,6 +298,7 @@ function migrate() {
     }
     db.gameChatLinksMigrated = true;
   }
+  migrateSessions();
   if (!db.blackRussiaChatAdded) {
     // Added once: later admin edits and deletion are kept.
     const game = blackRussiaGame();
@@ -519,12 +522,69 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function userFrom(req) {
-  const h = req.headers.authorization || "";
-  const tok = h.startsWith("Bearer ") ? h.slice(7) : "";
-  const id = tok && db.sessions[tok];
-  return id ? db.users.find(u => u.id === id) || null : null;
+// КІРУ СЕССИЯЛАРЫ
+// Базада токеннің өзі емес, тек SHA-256 хэші сақталады: дерек тарап кетсе де,
+// одан кіруге болмайды. Әр сессия 90 күннен кейін өшеді.
+const SESSION_TTL = 90 * 864e5;
+const MAX_SESSIONS_PER_USER = 20;
+const sessionKey = token => "h:" + crypto.createHash("sha256").update(String(token)).digest("hex");
+const bearer = req => {
+  const h = String(req.headers.authorization || "");
+  return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+};
+
+// Ескі (ашық мәтінмен сақталған) сессиялар хэшке ауыстырылады, адамдар шығып кетпейді
+function migrateSessions() {
+  if (!db.sessions || typeof db.sessions !== "object" || Array.isArray(db.sessions)) db.sessions = {};
+  const now = Date.now();
+  for (const [key, value] of Object.entries(db.sessions)) {
+    if (key.startsWith("h:")) continue;
+    delete db.sessions[key];
+    if (typeof value === "string" && value) db.sessions[sessionKey(key)] = { uid: value, exp: now + SESSION_TTL };
+  }
 }
+
+function createSession(user) {
+  const now = Date.now();
+  const mine = [];
+  for (const [key, s] of Object.entries(db.sessions)) {
+    if (!s || s.exp <= now) delete db.sessions[key];
+    else if (s.uid === user.id) mine.push([key, s.exp]);
+  }
+  mine.sort((a, b) => a[1] - b[1]);
+  while (mine.length >= MAX_SESSIONS_PER_USER) delete db.sessions[mine.shift()[0]];
+  const token = crypto.randomBytes(32).toString("hex");
+  db.sessions[sessionKey(token)] = { uid: user.id, exp: now + SESSION_TTL };
+  return token;
+}
+
+function userFrom(req) {
+  const tok = bearer(req);
+  if (!/^[a-f0-9]{64}$/.test(tok)) return null;
+  const s = db.sessions[sessionKey(tok)];
+  if (!s || typeof s !== "object" || !(s.exp > Date.now())) return null;
+  return db.users.find(u => u.id === s.uid) || null;
+}
+
+// СҰРАНЫС ШЕГІ (құпиясөзді таңдап көруге және жаппай тіркелуге қарсы)
+function clientIp(req) {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return forwarded || req.socket.remoteAddress || "unknown";
+}
+const limits = new Map();
+function limitEntry(key, windowMs) {
+  const now = Date.now();
+  let e = limits.get(key);
+  if (!e || now - e.t > windowMs) {
+    e = { n: 0, t: now };
+    limits.set(key, e);
+    if (limits.size > 20000) for (const [k, v] of limits) if (now - v.t > 36e5) limits.delete(k);
+  }
+  return e;
+}
+const tooMany = (key, max, windowMs) => limitEntry(key, windowMs).n >= max;
+const count = (key, windowMs) => { limitEntry(key, windowMs).n++; };
+const LOGIN_WINDOW = 15 * 60e3;
 const adminTokens = new Map();
 function isAdmin(req) {
   const tok = req.headers["x-admin-token"];
@@ -896,7 +956,11 @@ async function route(req, url, user, body) {
     const identifier = str(body.identifier, 64);
     const key = str(body.key, 100).toUpperCase();
 
+    const tgKey = "tg-login-ip:" + clientIp(req);
+    if (tooMany(tgKey, 20, LOGIN_WINDOW)) fail(429, "too_many");
+
     if (!identifier || !/^IBX-[A-F0-9]{32}$/.test(key)) {
+      count(tgKey, LOGIN_WINDOW);
       fail(400, "invalid_telegram_key");
     }
 
@@ -918,6 +982,7 @@ async function route(req, url, user, body) {
     const account = data?.[0];
 
     if (!account) {
+      count(tgKey, LOGIN_WINDOW);
       fail(401, "invalid_telegram_key");
     }
 
@@ -982,11 +1047,7 @@ async function route(req, url, user, body) {
 
     u.tg = str(account.username || telegramId, 40);
 
-    const token = crypto
-      .randomBytes(32)
-      .toString("hex");
-
-    db.sessions[token] = u.id;
+    const token = createSession(u);
 
     saveDB();
 
@@ -997,6 +1058,9 @@ async function route(req, url, user, body) {
   }
 
   if (m === "POST" && p === "/api/register") {
+    const regKey = "register-ip:" + clientIp(req);
+    if (tooMany(regKey, 10, 36e5) || tooMany("register-all", 200, 36e5)) fail(429, "too_many");
+    count(regKey, 36e5); count("register-all", 36e5);
     const b = body;
     const email = str(b.email, 120).toLowerCase(), pw = String(b.password || ""), nick = str(b.nick, 24);
     if (!/^\S+@\S+\.\S+$/.test(email) || pw.length < 6 || !nick) fail(400, "invalid");
@@ -1009,24 +1073,25 @@ async function route(req, url, user, body) {
       avatar: "", banner: "", icon: "user", tickets: 3, tokens: 0, diamonds: 0, wins: [], codes: {}, lastDaily: 0
     };
     db.users.push(u);
-    const token = crypto.randomBytes(32).toString("hex");
-    db.sessions[token] = u.id;
+    const token = createSession(u);
     saveDB();
     return [200, { token, user: pubUser(u) }];
   }
   if (m === "POST" && p === "/api/login") {
     const b = body;
-    const u = db.users.find(x => x.email === str(b.email, 120).toLowerCase());
-    if (!u) fail(401, "bad_login");
-    const ok = crypto.timingSafeEqual(Buffer.from(hashPw(String(b.password || ""), u.salt), "hex"), Buffer.from(u.pass, "hex"));
-    if (!ok) fail(401, "bad_login");
-    const token = crypto.randomBytes(32).toString("hex");
-    db.sessions[token] = u.id;
+    const email = str(b.email, 120).toLowerCase();
+    const ipKey = "login-ip:" + clientIp(req), mailKey = "login-mail:" + email;
+    if (tooMany(ipKey, 30, LOGIN_WINDOW) || tooMany(mailKey, 10, LOGIN_WINDOW)) fail(429, "too_many");
+    const u = db.users.find(x => x.email === email);
+    const ok = !!u && typeof u.salt === "string" && typeof u.pass === "string" && u.pass.length === 128 &&
+      crypto.timingSafeEqual(Buffer.from(hashPw(String(b.password || "").slice(0, 200), u.salt), "hex"), Buffer.from(u.pass, "hex"));
+    if (!ok) { count(ipKey, LOGIN_WINDOW); count(mailKey, LOGIN_WINDOW); fail(401, "bad_login"); }
+    const token = createSession(u);
     saveDB();
     return [200, { token, user: pubUser(u) }];
   }
   if (m === "POST" && p === "/api/logout") {
-    delete db.sessions[(req.headers.authorization || "").slice(7)];
+    delete db.sessions[sessionKey(bearer(req))];
     saveDB();
     return [200, { ok: true }];
   }
@@ -1210,7 +1275,7 @@ async function route(req, url, user, body) {
 
   if (m === "POST" && p === "/api/admin/login") {
     if (!isOwnerAccount(user)) fail(403, "admin_required");
-    const ip = req.socket.remoteAddress;
+    const ip = clientIp(req);
     const hit = pinHits.get(ip) || { n: 0, t: Date.now() };
     if (Date.now() - hit.t > 15 * 60e3) { hit.n = 0; hit.t = Date.now(); }
     if (hit.n >= 10) fail(429, "too_many");
@@ -1230,6 +1295,20 @@ async function route(req, url, user, body) {
 }
 
 async function adminRoute(req, m, p, body) {
+  // Толық сақтық көшірме: тек иесі, тек PIN-нен кейін, тек шифрланған түрде
+  if (m === "POST" && p === "/api/admin/backup") {
+    const key = "backup:" + clientIp(req);
+    if (tooMany(key, 5, 36e5)) fail(429, "too_many");
+    count(key, 36e5);
+    try {
+      backup.checkPassphrase(body.passphrase);
+    } catch {
+      fail(400, "weak_passphrase");
+    }
+    const file = backup.createBackup(db, body.passphrase);
+    console.log("Сақтық көшірме жасалды:", file.createdAt);
+    return [200, { file, summary: backup.summarize(db) }];
+  }
   if (m === "PUT" && p === "/api/admin/appearance") {
     const appearance = appearanceConfig(body);
     db.owner.name = normalizeBrand(body.name || db.owner.name);
@@ -1509,6 +1588,9 @@ function serveSite(req, pathname, res) {
 
 const server = http.createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Strict-Transport-Security", "max-age=15552000");
   const url = new URL(req.url, "http://localhost");
   if (!url.pathname.startsWith("/api/")) return serveSite(req, url.pathname, res);
   try {

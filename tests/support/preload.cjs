@@ -1,0 +1,44 @@
+// Тесттерде нақты Supabase, JSONBin және интернет қолданылмайды.
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const Module = require("module");
+const dir = process.env.STUB_DIR;
+
+const keys = new Map(["A", "B", "C", "D"].map((ch, i) => [
+  crypto.createHash("sha256").update("IBX-" + ch.repeat(32)).digest("hex"),
+  { telegram_id: String(111 * (i + 1)), username: "@user" + (i + 1), display_name: "Player" + (i + 1) }
+]));
+const rpc = async (name, args) => {
+  if (name !== "redeem_login_key") return { data: null, error: { message: "unknown" } };
+  const account = keys.get(args.p_key_hash);
+  keys.delete(args.p_key_hash);
+  return { data: account ? [account] : [], error: null };
+};
+const query = table => {
+  const q = { select: () => q, eq: () => q, abortSignal: () => q,
+    maybeSingle: async () => ({ data: table === "bot_data" ? { data: { activity: {}, referrals: [], participants: [], winners: [] } } : null, error: null }) };
+  return q;
+};
+const load = Module._load;
+Module._load = function (name, ...rest) {
+  if (name === "@supabase/supabase-js") return { createClient: () => ({ rpc, from: query }) };
+  return load.call(this, name, ...rest);
+};
+
+const realFetch = globalThis.fetch;
+const bin = () => path.join(dir, "jsonbin.json");
+globalThis.fetch = async (url, options = {}) => {
+  const u = String(url);
+  if (u.startsWith("http://127.0.0.1") || u.startsWith("http://localhost")) return realFetch(url, options);
+  if (u.includes("api.jsonbin.io")) {
+    if (fs.existsSync(path.join(dir, "jsonbin-fail"))) throw new TypeError("fetch failed");
+    if ((options.method || "GET") === "PUT") {
+      fs.writeFileSync(bin(), options.body);
+      return new Response("{}", { status: 200 });
+    }
+    return new Response(JSON.stringify({ record: JSON.parse(fs.readFileSync(bin(), "utf8")) }), { status: 200 });
+  }
+  return new Response("{}", { status: 503 });
+};
