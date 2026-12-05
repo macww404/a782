@@ -348,6 +348,8 @@ begin
     and exists (select 1 from public.guilds g
                 where right(g.logo_url, length(c.object_path) + 1) = '/' || c.object_path
                    or right(g.banner_url, length(c.object_path) + 1) = '/' || c.object_path);
+  update public.guild_media_cleanup c set state = 'failed', last_error = coalesce(c.last_error, 'lease expired')
+   where c.state = 'pending' and c.attempts >= 12 and c.next_attempt_at <= now();
   with due as (
     select c.id from public.guild_media_cleanup c
     where c.state = 'pending' and c.next_attempt_at <= now()
@@ -382,7 +384,7 @@ begin
     set last_error = left(coalesce(p_error, 'unknown'), 300),
         next_attempt_at = now() + least(make_interval(mins => power(2, least(attempts, 11))::int), interval '24 hours'),
         state = case when attempts >= 12 then 'failed' else 'pending' end
-    where id = p_id;
+    where id = p_id and state = 'pending' and next_attempt_at > now();
   end if;
 end;
 $$;
@@ -410,6 +412,9 @@ begin
     if left(p_url, length(v_prefix)) <> v_prefix
        or substr(p_url, length(v_prefix) + 1) !~ ('^guilds/' || p_guild::text || '/' || p_kind || '-[a-f0-9]{16,64}\.(png|jpg|webp)$') then
       raise exception 'Сурет сілтемесі тек осы гильдияның Storage папкасынан болуы керек' using errcode = '23514';
+    end if;
+    if exists (select 1 from public.guild_media_cleanup c where right(p_url, length(c.object_path) + 1) = '/' || c.object_path) then
+      raise exception 'Бұл файл өшіру кезегінде, жаңасын жүктеңіз' using errcode = '23514';
     end if;
   end if;
   if p_kind = 'logo' then
@@ -1125,6 +1130,12 @@ select pg_temp.is_true('11т. Сәтті өшірілген жазба кезе�
 update public.guild_media_cleanup set attempts = 12 where id = ((select v from t_claim)->2->>'id')::bigint;
 select pg_temp.ok('11у. 12-сәтсіздік тіркеледі', $$select public.a782_media_cleanup_result(((select v from t_claim)->2->>'id')::bigint, false, 'x')$$);
 select pg_temp.is_true('11ф. 12 сәтсіздіктен кейін failed (шексіз қайталанбайды)', $$(select state from public.guild_media_cleanup where id = ((select v from t_claim)->2->>'id')::bigint) = 'failed'$$);
+select pg_temp.fails('11ф1. Өшіру кезегіндегі файлды қайта тіркеуге болмайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/' || (select object_path from public.guild_media_cleanup where id = ((select v from t_claim)->0->>'id')::bigint))$$, '23514');
+update public.guild_media_cleanup set attempts = 12, next_attempt_at = now() - interval '1 minute' where id = ((select v from t_claim)->0->>'id')::bigint;
+select pg_temp.ok('11ф2а. Claim', $$select public.a782_media_cleanup_claim(100)$$);
+select pg_temp.is_true('11ф2. Жұмысшы құласа да 12 талпыныстан кейін failed (claim кезінде)', $$(select state from public.guild_media_cleanup where id = ((select v from t_claim)->0->>'id')::bigint) = 'failed'$$);
+select pg_temp.ok('11ф3. Мерзімі өткен жұмысшының нәтижесі еленбейді', $$select public.a782_media_cleanup_result(((select v from t_claim)->0->>'id')::bigint, false, 'кеш')$$);
+select pg_temp.is_true('11ф4. Ескі нәтиже жазбаны өзгертпеді', $$(select last_error from public.guild_media_cleanup where id = ((select v from t_claim)->0->>'id')::bigint) <> 'кеш'$$);
 select pg_temp.fails('11х. Шек 100-ден аспайды', $$select public.a782_media_cleanup_claim(1000)$$, '22023');
 select pg_temp.denied('11ц. anon кезекті оқи алмайды', 'anon', $$select * from public.guild_media_cleanup$$);
 select pg_temp.denied('11ч. authenticated баптауды оқи алмайды', 'authenticated', $$select * from public.a782_settings$$);

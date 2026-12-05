@@ -73,8 +73,22 @@ create table public.rating_formulas (
 );
 create unique index rating_formulas_one_approved_key on public.rating_formulas (game) where status = 'approved';
 
+create table public.tournament_awards (
+  tournament_id uuid primary key,
+  game          text not null,
+  formula_id    bigint not null,
+  events        integer not null check (events >= 0),
+  awarded_by    uuid references public.accounts (id) on delete restrict,
+  awarded_at    timestamptz not null default now(),
+  foreign key (tournament_id, game) references public.tournaments (id, game) on update cascade on delete restrict,
+  foreign key (formula_id, game) references public.rating_formulas (id, game) on update cascade on delete restrict
+);
+
 alter table public.rating_events add column game text, add column formula_id bigint;
+lock table public.rating_events in access exclusive mode;
+alter table public.rating_events disable trigger rating_events_append_only;
 update public.rating_events e set game = g.game from public.guilds g where g.id = e.guild_id;
+alter table public.rating_events enable trigger rating_events_append_only;
 do $$
 begin
   if exists (select 1 from public.rating_events e join public.tournaments t on t.id = e.tournament_id where t.game <> e.game) then
@@ -87,6 +101,26 @@ alter table public.rating_events
   add constraint rating_events_tournament_game_fkey foreign key (tournament_id, game) references public.tournaments (id, game) on update cascade on delete restrict,
   add constraint rating_events_formula_game_fkey foreign key (formula_id, game) references public.rating_formulas (id, game) on update cascade on delete restrict;
 create index rating_events_game_idx on public.rating_events (game, created_at);
+
+-- Матчтар: гильдия мен турнир бір ойында (composite FK)
+create table public.tournament_matches (
+  id             uuid primary key default gen_random_uuid(),
+  tournament_id  uuid not null,
+  game           text not null,
+  guild_a        uuid not null,
+  guild_b        uuid not null,
+  score_a        integer not null check (score_a between 0 and 999),
+  score_b        integer not null check (score_b between 0 and 999),
+  round          text not null default '' check (length(round) <= 60),
+  recorded_by    uuid references public.accounts (id) on delete restrict,
+  recorded_at    timestamptz not null default now(),
+  check (guild_a <> guild_b),
+  foreign key (tournament_id, game) references public.tournaments (id, game) on update cascade on delete restrict,
+  foreign key (guild_a, game) references public.guilds (id, game) on update cascade on delete restrict,
+  foreign key (guild_b, game) references public.guilds (id, game) on update cascade on delete restrict
+);
+create index tournament_matches_tournament_idx on public.tournament_matches (tournament_id, recorded_at);
+create index tournament_matches_game_idx on public.tournament_matches (game);
 
 -- Формула пішімі (бекітуге дейін өзгермейтін нұсқа): орын кестесі + қатысу ұпайы + ең аз гильдия саны
 create or replace function public.a782_rating_config_valid(p jsonb)
@@ -109,7 +143,9 @@ as $$
     and (p->>'participation')::numeric = floor((p->>'participation')::numeric)
     and jsonb_typeof(p->'min_guilds') = 'number' and (p->>'min_guilds')::numeric between 2 and 256
     and (p->>'min_guilds')::numeric = floor((p->>'min_guilds')::numeric)
-    and (select count(*) from jsonb_object_keys(p)) = 4, false)
+    and (not (p ? 'match_win') or (jsonb_typeof(p->'match_win') = 'number' and (p->>'match_win')::numeric between 0 and 1000
+         and (p->>'match_win')::numeric = floor((p->>'match_win')::numeric)))
+    and not exists (select 1 from jsonb_object_keys(p) k where k not in ('type', 'places', 'participation', 'min_guilds', 'match_win')), false)
 $$;
 alter table public.rating_formulas add constraint rating_formulas_config_valid check (public.a782_rating_config_valid(config));
 
@@ -217,7 +253,8 @@ begin
     raise exception 'Мәртебені % → % өзгертуге болмайды (аяқтау тек нәтиже енгізу арқылы)', v_status, coalesce(p_status, '∅') using errcode = 'P0001';
   end if;
   if p_status = 'ongoing' then
-    if (select count(*) from public.tournament_registrations where tournament_id = p_id and status = 'approved') < 2 then
+    if (select count(*) from public.tournament_registrations r join public.guilds g on g.id = r.guild_id
+         where r.tournament_id = p_id and r.status = 'approved' and g.status = 'active') < 2 then
       raise exception 'Бастау үшін кемінде 2 қабылданған гильдия керек' using errcode = 'P0001';
     end if;
     update public.tournament_registrations set status = 'rejected', decided_at = now(), decided_by = p_actor
@@ -277,6 +314,7 @@ begin
   select guild_id into v_guild from public.tournament_registrations where id = p_registration;
   if not found then raise exception 'Тіркеу табылмады' using errcode = 'P0002'; end if;
   perform public.a782_require_manager(v_guild, p_actor, p_actor_kind, 'reduce');
+  perform 1 from public.tournaments t join public.tournament_registrations r on r.tournament_id = t.id where r.id = p_registration for update of t;
   select r.tournament_id into v_tournament from public.tournament_registrations r join public.tournaments t on t.id = r.tournament_id
    where r.id = p_registration and r.status in ('pending', 'approved') and t.status = 'registration' for update of r;
   if not found then raise exception 'Тіркеуді қазір қайтарып алуға болмайды' using errcode = 'P0001'; end if;
@@ -304,8 +342,8 @@ begin
   select guild_id into r from public.tournament_registrations where id = p_registration;
   if not found then raise exception 'Тіркеу табылмады' using errcode = 'P0002'; end if;
   perform public.a782_require_manager(r.guild_id, p_actor, p_actor_kind, 'edit');
+  select * into t from public.tournaments where id = (select tournament_id from public.tournament_registrations where id = p_registration) for update;
   select * into r from public.tournament_registrations where id = p_registration for update;
-  select * into t from public.tournaments where id = r.tournament_id for share;
   if r.status not in ('pending', 'approved') or t.status <> 'registration' then
     raise exception 'Құрамды тек тіркеу кезінде өзгертуге болады' using errcode = 'P0001';
   end if;
@@ -336,7 +374,7 @@ begin
 end;
 $$;
 
--- ---------- 10. Иесі: тіркеуді қабылдау / қабылдамау (орын саны турнир құлпымен тексеріледі) ----------
+-- ---------- 10. Иесі: тіркеуді қабылдау / қабылдамау (орын саны турнир құлпымен тексеріледі; құрам міндетті емес — ойыншы саны ережеде) ----------
 create or replace function public.a782_admin_decide_registration(p_actor uuid, p_registration uuid, p_approve boolean)
 returns void
 language plpgsql
@@ -362,17 +400,116 @@ begin
     if t.max_guilds is not null and (select count(*) from public.tournament_registrations where tournament_id = t.id and status = 'approved') >= t.max_guilds then
       raise exception 'Орын қалмады' using errcode = 'P0001';
     end if;
-    if (select count(*) from public.tournament_roster tr join public.accounts a on a.id = tr.account_id
-         where tr.registration_id = p_registration and tr.removed_at is null and tr.slot = 'main' and a.status = 'active') < t.roster_min then
-      raise exception 'Негізгі құрам толық емес (кемінде %)', t.roster_min using errcode = 'P0001';
-    end if;
   end if;
   update public.tournament_registrations set status = case when p_approve then 'approved' else 'rejected' end,
          decided_at = now(), decided_by = p_actor where id = p_registration;
+  if not p_approve then
+    update public.tournament_roster set removed_at = now() where registration_id = p_registration and removed_at is null;
+  end if;
   insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
   values (p_actor, 'owner', case when p_approve then 'tournament.registration_approved' else 'tournament.registration_rejected' end,
           'tournament', t.id::text, jsonb_build_object('registration', p_registration, 'guild', r.guild_id));
 end;
+$$;
+
+-- ---------- 10а. Иесі: гильдияны тізімнен тікелей қосу (бірден қабылданған; құрам міндетті емес) ----------
+create or replace function public.a782_admin_add_guild(p_actor uuid, p_tournament uuid, p_guild uuid)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  t record;
+  v_game text;
+  v_leader uuid;
+  v_id uuid;
+begin
+  select g.game into v_game from public.guilds g where g.id = p_guild and g.status = 'active';
+  if not found then raise exception 'Тек белсенді гильдия қосылады' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.guild_alliance_memberships a where a.guild_id = p_guild and a.left_at is null) then
+    raise exception 'Гильдия A782 одағында емес' using errcode = 'P0001';
+  end if;
+  select * into t from public.tournaments where id = p_tournament for update;
+  if not found then raise exception 'Турнир табылмады' using errcode = 'P0002'; end if;
+  if t.game <> v_game then raise exception 'Гильдия мен турнирдің ойыны әртүрлі' using errcode = '23514'; end if;
+  if t.status not in ('draft', 'registration') then raise exception 'Гильдияны тек басталмаған турнирге қосуға болады' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.tournament_registrations where tournament_id = t.id and guild_id = p_guild and status in ('pending', 'approved')) then
+    raise exception 'Гильдия бұл турнирде бұрыннан бар (өтінімді қабылдаңыз)' using errcode = '23505';
+  end if;
+  if t.max_guilds is not null and (select count(*) from public.tournament_registrations where tournament_id = t.id and status = 'approved') >= t.max_guilds then
+    raise exception 'Орын қалмады' using errcode = 'P0001';
+  end if;
+  select m.account_id into v_leader from public.guild_members m where m.guild_id = p_guild and m.role = 'leader' and m.left_at is null;
+  if v_leader is null then raise exception 'Гильдияның басшысы жоқ' using errcode = 'P0001'; end if;
+  insert into public.tournament_registrations (tournament_id, guild_id, game, registered_by, status, decided_at, decided_by)
+  values (p_tournament, p_guild, v_game, coalesce(p_actor, v_leader), 'approved', now(), p_actor)
+  returning id into v_id;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.guild_added', 'tournament', p_tournament::text, jsonb_build_object('guild', p_guild, 'registration', v_id));
+  return v_id;
+end;
+$$;
+
+-- ---------- 10б. Иесі: матч нәтижесі (гильдияға есептеледі; тек осы турнирге қабылданған, осы ойынның гильдиялары) ----------
+create or replace function public.a782_admin_record_match(p_actor uuid, p_tournament uuid, p_guild_a uuid, p_guild_b uuid, p_score_a integer, p_score_b integer, p_round text)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  t record;
+  v_id uuid;
+begin
+  if p_guild_a is null or p_guild_b is null or p_guild_a = p_guild_b then raise exception 'Екі түрлі гильдия керек' using errcode = '22023'; end if;
+  if p_score_a is null or p_score_b is null or p_score_a not between 0 and 999 or p_score_b not between 0 and 999 then
+    raise exception 'Есеп 0–999' using errcode = '22023';
+  end if;
+  select * into t from public.tournaments where id = p_tournament for update;
+  if not found then raise exception 'Турнир табылмады' using errcode = 'P0002'; end if;
+  if t.status <> 'ongoing' then raise exception 'Матч тек жүріп жатқан турнирге енгізіледі' using errcode = 'P0001'; end if;
+  if (select count(*) from public.tournament_registrations r where r.tournament_id = p_tournament and r.status = 'approved' and r.guild_id in (p_guild_a, p_guild_b)) <> 2 then
+    raise exception 'Екі гильдия да осы турнирге қабылданған болуы керек' using errcode = '23514';
+  end if;
+  insert into public.tournament_matches (tournament_id, game, guild_a, guild_b, score_a, score_b, round, recorded_by)
+  values (p_tournament, t.game, p_guild_a, p_guild_b, p_score_a, p_score_b, left(btrim(coalesce(p_round, '')), 60), p_actor)
+  returning id into v_id;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.match', 'tournament', p_tournament::text,
+          jsonb_build_object('match', v_id, 'a', p_guild_a, 'b', p_guild_b, 'score', p_score_a || ':' || p_score_b));
+  return v_id;
+end;
+$$;
+
+create or replace function public.a782_admin_delete_match(p_actor uuid, p_match uuid)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_t uuid;
+begin
+  select tournament_id into v_t from public.tournament_matches where id = p_match;
+  if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
+  perform 1 from public.tournaments where id = v_t and status = 'ongoing' for update;
+  if not found then raise exception 'Аяқталған турнирдің матчын өзгертуге болмайды' using errcode = 'P0001'; end if;
+  delete from public.tournament_matches where id = p_match;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.match_deleted', 'tournament', v_t::text, jsonb_build_object('match', p_match));
+end;
+$$;
+
+-- Гильдияның матч статистикасы (тек бір ойын ішінде): жеңіс / тең / жеңіліс
+create or replace function public.a782_guild_match_stats(p_game text)
+returns table (guild_id uuid, matches bigint, wins bigint, draws bigint, losses bigint)
+language sql
+stable
+set search_path = ''
+as $$
+  select x.g, count(*), count(*) filter (where x.my > x.op), count(*) filter (where x.my = x.op), count(*) filter (where x.my < x.op)
+    from (select guild_a as g, score_a as my, score_b as op from public.tournament_matches where game = p_game
+          union all
+          select guild_b, score_b, score_a from public.tournament_matches where game = p_game) x
+   group by x.g
 $$;
 
 -- ---------- 11. Иесі: нәтиже енгізу → турнир аяқталады. Ұпай БЕРІЛМЕЙДІ (формула бөлек бекітіледі) ----------
@@ -474,7 +611,8 @@ begin
   if t.status <> 'finished' then raise exception 'Ұпай тек аяқталған турнирге беріледі' using errcode = 'P0001'; end if;
   select * into f from public.rating_formulas where game = t.game and status = 'approved';
   if not found then raise exception 'Бұл ойынның рейтинг формуласы әлі бекітілмеген' using errcode = 'P0001'; end if;
-  if exists (select 1 from public.rating_events where tournament_id = p_tournament) then
+  if exists (select 1 from public.tournament_awards where tournament_id = p_tournament)
+     or exists (select 1 from public.rating_events where tournament_id = p_tournament) then
     raise exception 'Бұл турнирдің ұпайы бұрын берілген' using errcode = 'P0001';
   end if;
   if (select count(*) from public.tournament_registrations where tournament_id = p_tournament and status = 'approved') < (f.config->>'min_guilds')::int then
@@ -494,8 +632,17 @@ begin
       from public.tournament_registrations r where r.tournament_id = p_tournament and r.status = 'approved';
     get diagnostics v_k = row_count; v_n := v_n + v_k;
   end if;
+  if coalesce((f.config->>'match_win')::int, 0) > 0 then
+    insert into public.rating_events (guild_id, game, kind, points, tournament_id, formula_id, reason, created_by)
+    select w.g, t.game, 'verified_activity', w.n * (f.config->>'match_win')::int, p_tournament, f.id,
+           'Матч жеңістері: ' || w.n || ' — ' || left(t.title, 200) || ' (формула v' || f.version || ')', p_actor
+      from (select case when score_a > score_b then guild_a else guild_b end as g, count(*) as n
+              from public.tournament_matches where tournament_id = p_tournament and score_a <> score_b group by 1) w;
+    get diagnostics v_k = row_count; v_n := v_n + v_k;
+  end if;
   insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
   values (p_actor, 'owner', 'rating.awarded', 'tournament', p_tournament::text, jsonb_build_object('events', v_n, 'formula', f.id));
+  insert into public.tournament_awards (tournament_id, game, formula_id, events, awarded_by) values (p_tournament, t.game, f.id, v_n, p_actor);
   return v_n;
 end;
 $$;
@@ -531,8 +678,9 @@ begin
     select coalesce(jsonb_agg(to_jsonb(x) order by x.points desc, x.name), '[]'::jsonb) from (
       select g.id, g.slug, g.name, g.game, g.logo_url, g.banner_url, g.accent_color, g.status,
              (select count(*) from public.guild_members m where m.guild_id = g.id and m.left_at is null) as member_count,
-             (select coalesce(sum(e.points), 0) from public.rating_events e where e.guild_id = g.id and e.game = v_game) as points
-        from public.guilds g
+             (select coalesce(sum(e.points), 0) from public.rating_events e where e.guild_id = g.id and e.game = v_game) as points,
+             coalesce(st.wins, 0) as wins, coalesce(st.draws, 0) as draws, coalesce(st.losses, 0) as losses
+        from public.guilds g left join public.a782_guild_match_stats(v_game) st on st.guild_id = g.id
        where g.game = v_game and g.status in ('active', 'suspended')
          and exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null)) x));
 end;
@@ -563,6 +711,8 @@ begin
       ), prev_pts as (
         select e.guild_id, sum(e.points) as points from public.rating_events e join eligible g on g.id = e.guild_id
          where e.game = v_game and e.created_at <= now() - interval '7 days' group by e.guild_id
+      ), st as (
+        select * from public.a782_guild_match_stats(v_game)
       ), ranked as (
         select n.*, rank() over (order by n.points desc) as rnk from now_pts n where n.points <> 0
       ), prev_ranked as (
@@ -571,9 +721,11 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object(
                'rank', r.rnk, 'prev_rank', pr.rnk, 'change', pr.rnk - r.rnk,
                'id', g.id, 'slug', g.slug, 'name', g.name, 'logo_url', g.logo_url, 'accent_color', g.accent_color,
-               'points', r.points, 'tournaments', r.tournaments
+               'points', r.points, 'tournaments', r.tournaments,
+               'wins', coalesce(st.wins, 0), 'draws', coalesce(st.draws, 0), 'losses', coalesce(st.losses, 0)
              ) order by r.rnk, g.name), '[]'::jsonb)
-        from ranked r join eligible g on g.id = r.guild_id left join prev_ranked pr on pr.guild_id = r.guild_id));
+        from ranked r join eligible g on g.id = r.guild_id left join prev_ranked pr on pr.guild_id = r.guild_id
+        left join st on st.guild_id = r.guild_id));
 end;
 $$;
 
@@ -639,7 +791,15 @@ begin
                 where r.tournament_id = t.id and r.status = 'approved'),
     'results', (select coalesce(jsonb_agg(jsonb_build_object('place', r.place, 'id', g.id, 'slug', g.slug, 'name', g.name, 'logo_url', g.logo_url) order by r.place), '[]'::jsonb)
                   from public.tournament_results r join public.guilds g on g.id = r.guild_id where r.tournament_id = t.id),
-    'rating_awarded', exists (select 1 from public.rating_events e where e.tournament_id = t.id),
+    'rating_awarded', exists (select 1 from public.tournament_awards a where a.tournament_id = t.id),
+    'matches', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'round', m.round, 'score_a', m.score_a, 'score_b', m.score_b,
+                   'a', jsonb_build_object('slug', ga.slug, 'name', ga.name), 'b', jsonb_build_object('slug', gb.slug, 'name', gb.name)) order by m.recorded_at), '[]'::jsonb)
+                  from public.tournament_matches m join public.guilds ga on ga.id = m.guild_a join public.guilds gb on gb.id = m.guild_b where m.tournament_id = t.id),
+    'standings', (select coalesce(jsonb_agg(jsonb_build_object('slug', g.slug, 'name', g.name, 'wins', s.w, 'draws', s.d, 'losses', s.l) order by s.w desc, s.d desc, s.l, g.name), '[]'::jsonb)
+                    from (select x.g, count(*) filter (where x.my > x.op) w, count(*) filter (where x.my = x.op) d, count(*) filter (where x.my < x.op) l
+                            from (select guild_a g, score_a my, score_b op from public.tournament_matches where tournament_id = t.id
+                                  union all select guild_b, score_b, score_a from public.tournament_matches where tournament_id = t.id) x group by x.g) s
+                    join public.guilds g on g.id = s.g),
     'my', v_my);
 end;
 $$;
@@ -660,15 +820,21 @@ begin
         'registration_opens_at', t.registration_opens_at, 'registration_closes_at', t.registration_closes_at,
         'max_guilds', t.max_guilds, 'roster_min', t.roster_min, 'roster_max', t.roster_max, 'substitutes_max', t.substitutes_max,
         'description', t.description, 'rules', t.rules, 'prizes', t.prizes,
-        'rating_awarded', exists (select 1 from public.rating_events e where e.tournament_id = t.id),
+        'rating_awarded', exists (select 1 from public.tournament_awards a where a.tournament_id = t.id),
         'registrations', (select coalesce(jsonb_agg(jsonb_build_object(
               'id', r.id, 'status', r.status, 'guild', jsonb_build_object('id', g.id, 'slug', g.slug, 'name', g.name),
               'main', (select count(*) from public.tournament_roster tr where tr.registration_id = r.id and tr.removed_at is null and tr.slot = 'main'),
               'subs', (select count(*) from public.tournament_roster tr where tr.registration_id = r.id and tr.removed_at is null and tr.slot = 'substitute'),
               'place', (select x.place from public.tournament_results x where x.tournament_id = t.id and x.guild_id = g.id))
             order by r.created_at), '[]'::jsonb)
-          from public.tournament_registrations r join public.guilds g on g.id = r.guild_id where r.tournament_id = t.id))
+          from public.tournament_registrations r join public.guilds g on g.id = r.guild_id where r.tournament_id = t.id),
+        'matches', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'round', m.round, 'score_a', m.score_a, 'score_b', m.score_b,
+                       'a', ga.name, 'b', gb.name) order by m.recorded_at), '[]'::jsonb)
+                      from public.tournament_matches m join public.guilds ga on ga.id = m.guild_a join public.guilds gb on gb.id = m.guild_b where m.tournament_id = t.id))
       order by t.starts_at desc), '[]'::jsonb) from public.tournaments t where t.game = v_game),
+    'guilds', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name) order by g.name), '[]'::jsonb)
+                 from public.guilds g where g.game = v_game and g.status = 'active'
+                  and exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null)),
     'formulas', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'version', f.version, 'status', f.status, 'config', f.config,
                     'note', f.note, 'created_at', f.created_at, 'approved_at', f.approved_at) order by f.version desc), '[]'::jsonb)
                    from public.rating_formulas f where f.game = v_game));
@@ -679,6 +845,12 @@ $$;
 alter table public.rating_formulas enable row level security;
 revoke all on table public.rating_formulas from anon, authenticated, service_role;
 grant select, insert, update on table public.rating_formulas to service_role;
+alter table public.tournament_awards enable row level security;
+revoke all on table public.tournament_awards from anon, authenticated, service_role;
+grant select on table public.tournament_awards to service_role;
+alter table public.tournament_matches enable row level security;
+revoke all on table public.tournament_matches from anon, authenticated, service_role;
+grant select, insert, delete on table public.tournament_matches to service_role;
 
 do $$
 declare f text;
@@ -694,6 +866,10 @@ begin
     'public.a782_withdraw_registration(uuid, text, uuid)',
     'public.a782_set_roster(uuid, text, uuid, uuid[], uuid[])',
     'public.a782_admin_decide_registration(uuid, uuid, boolean)',
+    'public.a782_admin_add_guild(uuid, uuid, uuid)',
+    'public.a782_admin_record_match(uuid, uuid, uuid, uuid, integer, integer, text)',
+    'public.a782_admin_delete_match(uuid, uuid)',
+    'public.a782_guild_match_stats(text)',
     'public.a782_admin_record_results(uuid, uuid, jsonb)',
     'public.a782_admin_save_rating_formula(uuid, text, jsonb, text)',
     'public.a782_admin_approve_rating_formula(uuid, bigint)',

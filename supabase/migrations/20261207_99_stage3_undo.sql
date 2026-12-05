@@ -1,5 +1,6 @@
 -- A782 — 3-кезеңді кері қайтару. Формула не берілген ұпай болса — тоқтайды (деректер жоғалмайды).
 begin;
+lock table public.rating_formulas, public.tournaments in exclusive mode;
 do $$
 declare n bigint;
 begin
@@ -8,6 +9,11 @@ begin
   end if;
   select count(*) into n from public.rating_formulas;
   if n > 0 then raise exception 'Рейтинг формулалары бар (%). Кері қайтару тоқтатылды.', n; end if;
+  lock table public.tournament_matches, public.tournament_awards in exclusive mode;
+  select count(*) into n from public.tournament_awards;
+  if n > 0 then raise exception 'Ұпай берілген турнирлер бар (%). Кері қайтару тоқтатылды.', n; end if;
+  select count(*) into n from public.tournament_matches;
+  if n > 0 then raise exception 'Матч нәтижелері бар (%). Кері қайтару тоқтатылды.', n; end if;
   select count(*) into n from public.tournaments where roster_min <> 1 or roster_max <> 5 or substitutes_max <> 2;
   if n > 0 then raise exception 'Құрам баптаулары өзгертілген турнирлер бар (%). Кері қайтару тоқтатылды.', n; end if;
 end $$;
@@ -23,6 +29,10 @@ drop function if exists public.a782_admin_approve_rating_formula(uuid, bigint);
 drop function if exists public.a782_admin_save_rating_formula(uuid, text, jsonb, text);
 drop function if exists public.a782_admin_record_results(uuid, uuid, jsonb);
 drop function if exists public.a782_admin_decide_registration(uuid, uuid, boolean);
+drop function if exists public.a782_guild_match_stats(text);
+drop function if exists public.a782_admin_delete_match(uuid, uuid);
+drop function if exists public.a782_admin_record_match(uuid, uuid, uuid, uuid, integer, integer, text);
+drop function if exists public.a782_admin_add_guild(uuid, uuid, uuid);
 drop function if exists public.a782_set_roster(uuid, text, uuid, uuid[], uuid[]);
 drop function if exists public.a782_withdraw_registration(uuid, text, uuid);
 drop function if exists public.a782_register_guild(uuid, text, uuid, uuid);
@@ -53,6 +63,8 @@ alter table public.tournaments
   drop column if exists substitutes_max,
   drop column if exists roster_max,
   drop column if exists roster_min;
+drop table if exists public.tournament_matches;
+drop table if exists public.tournament_awards;
 drop table if exists public.rating_formulas;
 drop function if exists public.a782_rating_config_valid(jsonb);
 commit;

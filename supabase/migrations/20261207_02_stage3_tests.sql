@@ -195,12 +195,13 @@ select pg_temp.ok('Г9. Гильдиядан шыққан 105 құрамнан �
 select pg_temp.is_true('Г10. 105 құрамда жоқ', $$not exists (select 1 from public.tournament_roster where account_id = pg_temp.acc(105) and removed_at is null)$$);
 
 -- Д. Иесінің шешімі және орын саны
-select pg_temp.fails('Д1. Құрамы жоқ гильдия қабылданбайды', $$select public.a782_admin_decide_registration(null, pg_temp.reg('test3-cup', 'test3-f2'), true)$$, 'P0001');
+select pg_temp.ok('Д1. Құрамсыз F2 қабылданады (құрам міндетті емес)', $$select public.a782_admin_decide_registration(null, pg_temp.reg('test3-cup', 'test3-f2'), true)$$);
 select pg_temp.ok('Д2. F1 қабылданады', $$select public.a782_admin_decide_registration(null, pg_temp.reg('test3-cup', 'test3-f1'), true)$$);
-select pg_temp.ok('Д3. F2, F3 құрамдары', $$select public.a782_set_roster(pg_temp.acc(102), 'guild_leader', pg_temp.reg('test3-cup', 'test3-f2'), array[pg_temp.acc(102), pg_temp.acc(106)], '{}'),
-  public.a782_set_roster(pg_temp.acc(107), 'guild_leader', pg_temp.reg('test3-cup', 'test3-f3'), array[pg_temp.acc(107), pg_temp.acc(108)], '{}')$$);
-select pg_temp.ok('Д4. F2 қабылданады', $$select public.a782_admin_decide_registration(null, pg_temp.reg('test3-cup', 'test3-f2'), true)$$);
+select pg_temp.ok('Д3. F3 құрамы (міндетті емес, бірақ сақталады)', $$select public.a782_set_roster(pg_temp.acc(107), 'guild_leader', pg_temp.reg('test3-cup', 'test3-f3'), array[pg_temp.acc(107), pg_temp.acc(108)], '{}')$$);
+select pg_temp.is_true('Д4. F2 құрамсыз қабылданған', $$(select status from public.tournament_registrations where id = pg_temp.reg('test3-cup', 'test3-f2')) = 'approved' and not exists (select 1 from public.tournament_roster where registration_id = pg_temp.reg('test3-cup', 'test3-f2') and removed_at is null)$$);
 select pg_temp.fails('Д5. Орын қалмаса (max 2) F3 қабылданбайды', $$select public.a782_admin_decide_registration(null, pg_temp.reg('test3-cup', 'test3-f3'), true)$$, 'P0001');
+select pg_temp.ok('Д5а. Иесі F3-ті қабылдамайды', $$select public.a782_admin_decide_registration(null, pg_temp.reg('test3-cup', 'test3-f3'), false)$$);
+select pg_temp.is_true('Д5б. Қабылданбаған F3 құрамы босатылды', $$not exists (select 1 from public.tournament_roster where registration_id = pg_temp.reg('test3-cup', 'test3-f3') and removed_at is null)$$);
 select pg_temp.fails('Д6. Шектен аз max_guilds қойылмайды', $$select public.a782_admin_save_tournament(null, pg_temp.tid('test3-cup'), 'test3-cup', 'Test3 Cup', 'test3-ff', '', '', '', 1, 2, 3, 1, null, null, now() + interval '1 day', null)$$, 'P0001');
 
 -- Е. Басталу және нәтиже
@@ -221,6 +222,7 @@ select pg_temp.is_true('Е12. Нәтиже енгізу ұпай бермейд�
 select pg_temp.fails('Ж1. Формуласыз ұпай берілмейді', $$select public.a782_admin_award_tournament_rating(null, pg_temp.tid('test3-cup'))$$, 'P0001');
 select pg_temp.fails('Ж2. Өсетін орын кестесі қабылданбайды', $$select public.a782_admin_save_rating_formula(null, 'test3-ff', '{"type":"placement_table","places":[10,20],"participation":1,"min_guilds":2}', '')$$, '23514');
 select pg_temp.fails('Ж3. Артық кілт қабылданбайды', $$select public.a782_admin_save_rating_formula(null, 'test3-ff', '{"type":"placement_table","places":[20,10],"participation":1,"min_guilds":2,"bonus":5}', '')$$, '23514');
+select pg_temp.fails('Ж3а. match_win шектен тыс', $$select public.a782_admin_save_rating_formula(null, 'test3-ff', '{"type":"placement_table","places":[20,10],"participation":1,"min_guilds":2,"match_win":1001}', '')$$, '23514');
 select pg_temp.fails('Ж4. Бөлшек ұпай қабылданбайды', $$select public.a782_admin_save_rating_formula(null, 'test3-ff', '{"type":"placement_table","places":[20.5,10],"participation":1,"min_guilds":2}', '')$$, '23514');
 select pg_temp.ok('Ж5. Жоба нұсқасы сақталады (v1)', $$select public.a782_admin_save_rating_formula(null, 'test3-ff', '{"type":"placement_table","places":[100,60],"participation":10,"min_guilds":2}', 'Тест')$$);
 select pg_temp.fails('Ж6. Жоба нұсқасымен ұпай берілмейді', $$select public.a782_admin_award_tournament_rating(null, pg_temp.tid('test3-cup'))$$, 'P0001');
@@ -254,6 +256,41 @@ select pg_temp.denied('И5. anon рейтинг функциясын шақыр�
 select pg_temp.denied('И6. authenticated формулаларды оқи алмайды', 'authenticated', $$select * from public.rating_formulas$$);
 select pg_temp.denied('И7. authenticated турнир құра алмайды', 'authenticated', $$select public.a782_admin_save_tournament(null, null, 'test3-z', 'Test3 Z', 'test3-ff', '', '', '', null, 1, 5, 2, null, null, now() + interval '1 day', null)$$);
 select pg_temp.is_true('И8. Барлық жазу әрекеттері журналда', $$(select count(*) from public.audit_log where entity_type in ('tournament', 'rating_formula') and entity_id in (pg_temp.tid('test3-cup')::text, (select id::text from public.rating_formulas where game = 'Test3 FF' and version = 1))) >= 10$$);
+
+-- К. Иесі гильдияны тізімнен қосады, матчтар гильдияға есептеледі
+select pg_temp.ok('К1. Екінші турнир (max 2)', $$select public.a782_admin_save_tournament(null, null, 'test3-cup2', 'Test3 Cup 2', 'test3-ff', '', 'Ойыншы саны: 2–3', '', 2, 1, 5, 2, null, null, now() + interval '2 days', null)$$);
+select pg_temp.ok('К1а. Тіркеуді ашу', $$select public.a782_admin_set_tournament_status(null, pg_temp.tid('test3-cup2'), 'registration')$$);
+select pg_temp.fails('К2. Басқа ойынның гильдиясы қосылмайды', $$select public.a782_admin_add_guild(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-s1'))$$, '23514');
+select pg_temp.ok('К3. F1 және F2 тікелей қосылады', $$select public.a782_admin_add_guild(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f1')), public.a782_admin_add_guild(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f2'))$$);
+select pg_temp.fails('К4. Қайта қосу', $$select public.a782_admin_add_guild(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f1'))$$, '23505');
+select pg_temp.fails('К5. Орын қалмаса F3 қосылмайды', $$select public.a782_admin_add_guild(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f3'))$$, 'P0001');
+select pg_temp.is_true('К6. Қосылғандар бірден қабылданған', $$(select count(*) from public.tournament_registrations where tournament_id = pg_temp.tid('test3-cup2') and status = 'approved') = 2$$);
+select pg_temp.fails('К7. Басталмаған турнирге матч енгізілмейді', $$select public.a782_admin_record_match(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f1'), pg_temp.gid('test3-f2'), 1, 0, '')$$, 'P0001');
+select pg_temp.ok('К8. Турнир басталады (құрамсыз)', $$select public.a782_admin_set_tournament_status(null, pg_temp.tid('test3-cup2'), 'ongoing')$$);
+select pg_temp.fails('К9. Басталған турнирге гильдия қосылмайды', $$select public.a782_admin_add_guild(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f3'))$$, 'P0001');
+select pg_temp.fails('К10. Басқа ойынның гильдиясымен матч', $$select public.a782_admin_record_match(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f1'), pg_temp.gid('test3-s1'), 1, 0, '')$$, '23514');
+select pg_temp.fails('К11. Турнирге қабылданбаған гильдиямен матч', $$select public.a782_admin_record_match(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f1'), pg_temp.gid('test3-f3'), 1, 0, '')$$, '23514');
+select pg_temp.fails('К12. Гильдия өзімен ойнамайды', $$select public.a782_admin_record_match(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f1'), pg_temp.gid('test3-f1'), 1, 0, '')$$, '22023');
+select pg_temp.fails('К13. Тікелей енгізуде басқа ойын FK-мен тоқтатылады', $$insert into public.tournament_matches (tournament_id, game, guild_a, guild_b, score_a, score_b) values (pg_temp.tid('test3-cup2'), 'Test3 FF', pg_temp.gid('test3-f1'), pg_temp.gid('test3-s1'), 1, 0)$$, '23503');
+select pg_temp.ok('К14. Матчтар: F1 3:1 F2, F2 2:2 F1, F2 5:0 F1', $$select public.a782_admin_record_match(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f1'), pg_temp.gid('test3-f2'), 3, 1, '1-тур'),
+  public.a782_admin_record_match(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f2'), pg_temp.gid('test3-f1'), 2, 2, '2-тур'),
+  public.a782_admin_record_match(null, pg_temp.tid('test3-cup2'), pg_temp.gid('test3-f2'), pg_temp.gid('test3-f1'), 5, 0, 'қате')$$);
+select pg_temp.ok('К15. Қате матч өшіріледі', $$select public.a782_admin_delete_match(null, (select id from public.tournament_matches where round = 'қате'))$$);
+select pg_temp.is_true('К16. Турнир кестесі: F1 1-1-0, F2 0-1-1', $$(select string_agg((e->>'slug') || ':' || (e->>'wins') || '-' || (e->>'draws') || '-' || (e->>'losses'), ',') from jsonb_array_elements(public.a782_tournament_detail('test3-cup2', null)->'standings') e) = 'test3-f1:1-1-0,test3-f2:0-1-1'
+  and jsonb_array_length(public.a782_tournament_detail('test3-cup2', null)->'matches') = 2$$);
+select pg_temp.is_true('К17. Рейтинг пен каталогта жеңіс/тең/жеңіліс (тек осы ойын)', $$(select (e->>'wins') || '-' || (e->>'draws') || '-' || (e->>'losses') from jsonb_array_elements(public.a782_game_rating('test3-ff')->'entries') e where e->>'slug' = 'test3-f1') = '1-1-0'
+  and (select g->>'losses' from jsonb_array_elements(public.a782_game_guilds('test3-ff')->'guilds') g where g->>'slug' = 'test3-f2') = '1'
+  and (select g->>'wins' from jsonb_array_elements(public.a782_game_guilds('test3-so')->'guilds') g where g->>'slug' = 'test3-s1') = '0'$$);
+select pg_temp.is_true('К18. Иесінің панелі: матчтар және қосуға болатын гильдиялар (тек осы ойын)', $$jsonb_array_length((select t from jsonb_array_elements(public.a782_admin_tournaments('test3-ff')->'tournaments') t where t->>'slug' = 'test3-cup2')->'matches') = 2
+  and position('test3-s1' in (public.a782_admin_tournaments('test3-ff')->'guilds')::text) = 0 and jsonb_array_length(public.a782_admin_tournaments('test3-ff')->'guilds') = 3$$);
+select pg_temp.ok('К19. Нәтиже: F1 — 1, F2 — 2', $$select public.a782_admin_record_results(null, pg_temp.tid('test3-cup2'), jsonb_build_array(jsonb_build_object('guild_id', pg_temp.gid('test3-f1'), 'place', 1), jsonb_build_object('guild_id', pg_temp.gid('test3-f2'), 'place', 2)))$$);
+select pg_temp.fails('К20. Аяқталған турнирдің матчы өшірілмейді', $$select public.a782_admin_delete_match(null, (select id from public.tournament_matches where round = '1-тур'))$$, 'P0001');
+select pg_temp.ok('К21. v3 формула match_win: 15 бекітіледі', $$select public.a782_admin_approve_rating_formula(null, public.a782_admin_save_rating_formula(null, 'test3-ff', '{"type":"placement_table","places":[30,20],"participation":0,"min_guilds":2,"match_win":15}', ''))$$);
+select pg_temp.is_true('К22. Ұпай: 2 орын + 1 жеңіс оқиғасы', $$public.a782_admin_award_tournament_rating(null, pg_temp.tid('test3-cup2')) = 3$$);
+select pg_temp.is_true('К23. Жеңіс ұпайы F1-ге (15), марапат жазылды', $$(select sum(points) from public.rating_events where tournament_id = pg_temp.tid('test3-cup2') and kind = 'verified_activity' and guild_id = pg_temp.gid('test3-f1')) = 15
+  and (select events from public.tournament_awards where tournament_id = pg_temp.tid('test3-cup2')) = 3$$);
+select pg_temp.fails('К24. Қайта марапатталмайды', $$select public.a782_admin_award_tournament_rating(null, pg_temp.tid('test3-cup2'))$$, 'P0001');
+select pg_temp.denied('К25. authenticated матч енгізе алмайды', 'authenticated', $$select public.a782_admin_record_match(null, null, null, null, 1, 0, '')$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$
