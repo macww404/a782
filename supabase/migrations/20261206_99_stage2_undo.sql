@@ -4,6 +4,10 @@ begin;
 do $$
 declare n bigint;
 begin
+  -- 2-кезең қолданылмаған болса (мысалы, миграция бар bucket-ке байланысты тоқтаған), UNDO ештеңеге тимейді
+  if to_regclass('public.games') is null then
+    raise exception '2-кезең қолданылмаған (games кестесі жоқ). UNDO қажет емес: ештеңе өзгертілмеді';
+  end if;
   select count(*) into n from public.guilds;
   if n > 0 then raise exception 'Гильдиялар бар (%). Кері қайтару тоқтатылды.', n; end if;
   if to_regclass('public.games') is not null then

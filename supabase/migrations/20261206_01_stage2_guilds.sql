@@ -21,8 +21,14 @@ create unique index games_name_lower_key on public.games (lower(name));
 
 -- Базада гильдия/турнир бұрыннан болса, FK құлатпауы үшін олардың ойындары тізімге алдымен енгізіледі.
 -- Атаулар әріп өлшемі бойынша қайталанса, миграция тоқтайды (қолмен біріздендіру керек).
+do $$
+begin
+  if exists (select 1 from public.guilds where game <> btrim(game)) or exists (select 1 from public.tournaments where game <> btrim(game)) then
+    raise exception 'Ойын атауында артық бос орын бар: алдымен біріздендіріңіз' using errcode = '23514';
+  end if;
+end $$;
 insert into public.games (slug, name)
-select coalesce(nullif(btrim(regexp_replace(lower(g.game), '[^a-z0-9]+', '-', 'g'), '-'), ''), 'game')
+select coalesce(nullif(btrim(left(regexp_replace(lower(g.game), '[^a-z0-9]+', '-', 'g'), 30), '-'), ''), 'game')
          || '-' || substr(md5(g.game), 1, 6), g.game
   from (select game from public.guilds union select game from public.tournaments) g;
 
@@ -62,7 +68,7 @@ begin
   -- Тұрақты рет: алдымен гильдия жолы, содан кейін аккаунт. Өзгертетін әрекеттер гильдия жолын FOR UPDATE ұстайды,
   -- сондықтан басшылық ауыстыру, тоқтату, одақтан шығару осы әрекетпен қатар жүре алмайды.
   if p_op = 'view' then
-    select g.status into v_status from public.guilds g where g.id = p_guild for share;
+    select g.status into v_status from public.guilds g where g.id = p_guild;  -- тек оқу: құлыпсыз (read-only RPC)
   else
     select g.status into v_status from public.guilds g where g.id = p_guild for update;
   end if;
@@ -70,8 +76,12 @@ begin
     raise exception 'Гильдия табылмады' using errcode = 'P0002';
   end if;
   if p_actor_kind = 'guild_leader' then
-    -- Аккаунт жолы FOR SHARE: бұғаттау (UPDATE accounts) осы транзакция біткенше күтеді
-    perform 1 from public.accounts a where a.id = p_actor and a.status = 'active' for share;
+    -- Аккаунт жолы FOR SHARE: бұғаттау (UPDATE accounts) осы транзакция біткенше күтеді. view-де құлыпсыз.
+    if p_op = 'view' then
+      perform 1 from public.accounts a where a.id = p_actor and a.status = 'active';
+    else
+      perform 1 from public.accounts a where a.id = p_actor and a.status = 'active' for share;
+    end if;
     if p_actor is null or not found or not exists (
       select 1 from public.guild_members m
        where m.guild_id = p_guild and m.account_id = p_actor and m.role = 'leader' and m.left_at is null
@@ -127,7 +137,8 @@ declare
   v_guild uuid;
   v_leader uuid;
 begin
-  if not exists (select 1 from public.games g where g.name = p_game and g.status = 'active') then
+  perform 1 from public.games g where g.name = p_game and g.status = 'active' for share;
+  if not found then
     raise exception 'Ойын тізімде жоқ' using errcode = '23503';
   end if;
   v_leader := public.a782_ensure_account(p_leader_telegram_id, p_leader_name, null);
@@ -154,6 +165,9 @@ as $$
 declare
   v_account uuid;
 begin
+  -- Құлып реті: алдымен гильдия жолы, содан кейін аккаунт (deadlock болмауы үшін)
+  perform 1 from public.guilds g where g.id = p_guild for update;
+  if not found then raise exception 'Гильдия табылмады' using errcode = 'P0002'; end if;
   -- Архивтегі гильдияға мүше қосылмайды (басшылық ауыстыру да тоқтатылады)
   if exists (select 1 from public.guilds g where g.id = p_guild and g.status = 'archived') then
     raise exception 'Гильдия архивте: басшы тағайындауға болмайды' using errcode = 'P0001';
@@ -298,13 +312,20 @@ declare
   v_game text;
   v_id uuid;
 begin
-  if not exists (select 1 from public.accounts a where a.id = p_account and a.status = 'active') then
-    raise exception 'Аккаунт табылмады немесе бұғатталған' using errcode = '42501';
-  end if;
+  -- Құлып реті: гильдия → аккаунт (басқару әрекеттерімен бірдей)
   select g.game into v_game
     from public.guilds g
    where g.id = p_guild and g.status = 'active'
-     and exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null);
+     and exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null)
+     for share of g;
+  if v_game is not null then
+    perform 1 from public.accounts a where a.id = p_account and a.status = 'active' for share;
+    if not found then
+      raise exception 'Аккаунт табылмады немесе бұғатталған' using errcode = '42501';
+    end if;
+  elsif not exists (select 1 from public.accounts a where a.id = p_account and a.status = 'active') then
+    raise exception 'Аккаунт табылмады немесе бұғатталған' using errcode = '42501';
+  end if;
   if v_game is null then
     raise exception 'Гильдия қазір өтінім қабылдамайды' using errcode = 'P0001';
   end if;
@@ -540,6 +561,8 @@ begin
   if v_status = 'suspended' and p_actor_kind = 'guild_leader' then
     raise exception 'Гильдия тоқтатылған: басшылықты тек иесі ауыстырады';
   end if;
+  -- Гильдиядан кейін екі аккаунт тұрақты (UUID) ретпен құлыпталады: бұғаттау осы ауыстырумен қатар жүрмейді
+  perform 1 from public.accounts a where a.id in (p_actor, p_new_leader) order by a.id for share;
   if p_actor_kind = 'guild_leader' and not exists (
     select 1 from public.accounts a where a.id = p_actor and a.status = 'active') then
     raise exception 'Бұғатталған басшы басшылықты ауыстыра алмайды' using errcode = '42501';

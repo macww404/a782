@@ -30,6 +30,13 @@ out=$($P -d $DB -v ON_ERROR_STOP=1 -f ${MIG:-stage2/20261206_01_stage2_guilds.sq
 if echo "$out" | grep -q "бұрыннан бар" && [ "$(q "select to_regclass('public.games') is null")" = t ]; then ok "B. Бар bucket-те миграция тоқтады, ештеңе сақталмады"; else bad "B. Бар bucket тексерілмеді"; fi
 drop
 
+# H: 2-кезең қолданылмаған (мысалы, B жағдайы) → UNDO тоқтайды, бұрыннан бар bucket өшпейді
+newdb h
+q "insert into storage.buckets (id, name, public) values ('guild-media', 'guild-media', false)" >/dev/null
+out=$($P -d $DB -v ON_ERROR_STOP=1 -f stage2/20261206_99_stage2_undo.sql 2>&1)
+if echo "$out" | grep -q "қолданылмаған" && [ "$(q "select count(*) from storage.buckets")" = 1 ]; then ok "H. Қолданылмаған дерекқорда UNDO бөтен bucket-ке тимеді"; else bad "H. $out"; fi
+drop
+
 # C–E: ортақ дерек
 newdb c
 $P -d $DB -v ON_ERROR_STOP=1 -f ${MIG:-stage2/20261206_01_stage2_guilds.sql} >/dev/null 2>&1
@@ -54,5 +61,14 @@ q "update public.accounts set status = 'active' where id = '$M'" >/dev/null
 ( q "begin; select public.a782_set_guild_status(null, '$G', 'suspended', 'Тест', null); select pg_sleep(2); commit;" >/dev/null ) &
 sleep 0.5; out=$(q "select public.a782_decide_application('$M', 'guild_leader', (select id from public.guild_applications where account_id = '$A' and status = 'pending'), true)"); wait
 if echo "$out" | grep -q "тоқтатылған" && [ "$(q "select count(*) from public.guild_members where account_id = '$A'")" = 0 ]; then ok "E. Тоқтату кезінде өтінім қабылданбады"; else bad "E. Тоқтатылған гильдия мүше қабылдады: $out"; fi
+
+# F: PostgREST STABLE функцияларды read-only транзакцияда орындайды — басқару көрінісі сонда да істеуі керек
+out=$(q "begin read only; select public.a782_guild_manage_view('$M', 'guild_leader', '$G') is not null; commit;")
+if echo "$out" | grep -q "^t$"; then ok "F. Басқару көрінісі read-only транзакцияда істейді"; else bad "F. read-only қатесі: $out"; fi
+# G: басшылық берілетін адам сол сәтте бұғатталып жатыр → ауыстыру өтпеуі керек
+q "select public.a782_set_guild_status(null, '$G', 'active', '', null)" >/dev/null
+( q "begin; update public.accounts set status = 'blocked' where id = '$L'; select pg_sleep(2); commit;" >/dev/null ) &
+sleep 0.5; out=$(q "select public.a782_transfer_guild_leadership('$G', '$L', '$M', 'guild_leader', 'Тест қатар')"); wait
+if echo "$out" | grep -q "Бұғатталған адамға" && [ "$(q "select role from public.guild_members where guild_id = '$G' and account_id = '$M' and left_at is null")" = leader ]; then ok "G. Бұғатталып жатқан адамға басшылық берілмеді"; else bad "G. $out"; fi
 drop
 echo "Нәтиже: $pass өтті, $fail өтпеді"
