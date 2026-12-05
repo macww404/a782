@@ -65,15 +65,25 @@ begin
 end;
 $$;
 
--- Басшы ауысқанда / шыққанда оның құқық жазбасы өшеді (қайта тағайындалса, Owner жаңадан таңдайды)
+-- Басшы ауысқанда Owner шектеуі жаңа басшыға көшеді (шектеу гильдия басшылығына тиесілі; Owner кез келген уақытта өзгертеді)
 create function public.a782_leader_perms_reset()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+  v_src uuid;
 begin
-  if old.role = 'leader' and (new.role <> 'leader' or new.left_at is not null) then
-    delete from public.guild_leader_permissions where guild_id = old.guild_id and account_id = old.account_id;
+  -- Шектеу адамға емес, гильдия басшылығына тиесілі: басшылық ауысқанда жаңа басшыға көшеді
+  -- (балама аккаунтқа беру арқылы Owner шектеуін айналып өтуге болмайды). Owner кейін өзгерте алады.
+  -- Ескі басшының жазбасы оның басшы емес кезінде ешқандай құқық бермейді (a782_leader_can басшы рөлін тексереді).
+  if new.role = 'leader' and new.left_at is null and (old.role <> 'leader' or old.left_at is not null) then
+    select account_id into v_src from public.guild_leader_permissions
+     where guild_id = new.guild_id order by updated_at desc, account_id limit 1;
+    if v_src is not null then
+      delete from public.guild_leader_permissions where guild_id = new.guild_id and account_id <> v_src;
+      update public.guild_leader_permissions set account_id = new.account_id where guild_id = new.guild_id and account_id = v_src;
+    end if;
   end if;
   return new;
 end;
@@ -331,7 +341,7 @@ begin
   if p_guild_a is null or p_guild_b is null or p_guild_a = p_guild_b then raise exception 'Екі түрлі гильдия керек' using errcode = '22023'; end if;
   select * into t from public.tournaments where id = p_tournament for update;
   if not found then raise exception 'Турнир табылмады' using errcode = 'P0002'; end if;
-  if t.status not in ('registration', 'ongoing') then raise exception 'Торды тек тіркеу не жүріп жатқан турнирде құруға болады' using errcode = 'P0001'; end if;
+  if t.status <> 'ongoing' then raise exception 'Матчты тек жүріп жатқан турнирде құруға болады' using errcode = 'P0001'; end if;
   if (select count(*) from public.tournament_registrations r where r.tournament_id = p_tournament and r.status = 'approved' and r.guild_id in (p_guild_a, p_guild_b)) <> 2 then
     raise exception 'Екі гильдия да осы турнирге қабылданған болуы керек' using errcode = '23514';
   end if;
@@ -398,11 +408,13 @@ as $$
 declare
   f record;
   v_title text;
+  v_status text;
 begin
   if p_at is null then raise exception 'Уақыт керек' using errcode = '22023'; end if;
   select tournament_id into f from public.tournament_fixtures where id = p_fixture;
   if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
-  select title into v_title from public.tournaments where id = f.tournament_id for update;
+  select title, status into v_title, v_status from public.tournaments where id = f.tournament_id for update;
+  if v_status <> 'ongoing' then raise exception 'Уақытты тек жүріп жатқан турнирде өзгертуге болады' using errcode = 'P0001'; end if;
   select * into f from public.tournament_fixtures where id = p_fixture for update;
   if f.status <> 'scheduled' then raise exception 'Тек жоспарланған матчтың уақыты өзгереді' using errcode = 'P0001'; end if;
   update public.tournament_fixtures set scheduled_at = p_at, reminded_at = null where id = p_fixture;
@@ -454,8 +466,13 @@ begin
   if p_actor_kind <> 'guild_leader' then raise exception 'Өтінімді тек гильдия басшысы жібереді' using errcode = '42501'; end if;
   perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
   perform public.a782_require_perm(p_guild, p_actor, p_actor_kind, 'reschedule');
-  select * into f from public.tournament_fixtures where id = p_fixture for update;
+  -- Құлыптау реті барлық жерде бірдей: турнир → матч → өтінім
+  select tournament_id into f from public.tournament_fixtures where id = p_fixture;
   if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
+  if (select status from public.tournaments where id = f.tournament_id for update) <> 'ongoing' then
+    raise exception 'Өтінім тек жүріп жатқан турнирде жіберіледі' using errcode = 'P0001';
+  end if;
+  select * into f from public.tournament_fixtures where id = p_fixture for update;
   if p_guild not in (f.guild_a, f.guild_b) then raise exception 'Бұл матч сіздің гильдияңыздікі емес' using errcode = '42501'; end if;
   if f.status <> 'scheduled' then raise exception 'Тек жоспарланған матч' using errcode = 'P0001'; end if;
   if p_at is null or p_at <= now() then raise exception 'Болашақ уақыт керек' using errcode = '22023'; end if;
@@ -476,7 +493,12 @@ declare
   r record;
 begin
   select * into r from public.fixture_time_requests where id = p_request;
-  if not found or r.status <> 'pending' then raise exception 'Өтінім табылмады не қаралған' using errcode = 'P0002'; end if;
+  if not found then raise exception 'Өтінім табылмады не қаралған' using errcode = 'P0002'; end if;
+  -- Құлыптау реті: турнир → матч → өтінім (қатар шешім/түзетумен тығырық болмайды), сосын күйі қайта тексеріледі
+  perform 1 from public.tournaments where id = (select tournament_id from public.tournament_fixtures where id = r.fixture_id) for update;
+  perform 1 from public.tournament_fixtures where id = r.fixture_id for update;
+  select * into r from public.fixture_time_requests where id = p_request for update;
+  if r.status <> 'pending' then raise exception 'Өтінім табылмады не қаралған' using errcode = 'P0002'; end if;
   if p_approve then
     perform public.a782_admin_reschedule_fixture(p_actor, r.fixture_id, r.proposed_at); -- басқа өтінімдер 'closed'
     update public.fixture_time_requests set status = 'approved', decided_at = now(), decided_by = p_actor where id = p_request;
@@ -532,6 +554,65 @@ begin
     end if;
   end if;
   return v_match;
+end;
+$$;
+
+-- Owner: расталған матч нәтижесін түзету. Жаңа матч жазылып, ескісі өшеді (W/D/L өздігінен қайта есептеледі).
+-- Плей-оффта жеңімпаз ауысса: келесі тур матчы әлі ойналмаған болса ғана, сондағы орын жаңа жеңімпазға беріледі.
+create function public.a782_admin_correct_fixture(p_actor uuid, p_fixture uuid, p_score_a integer, p_score_b integer, p_reason text)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  f record;
+  m record;
+  t record;
+  v_size int;
+  v_old_win uuid;
+  v_new_win uuid;
+  nx record;
+  v_new uuid;
+begin
+  if p_reason is null or length(btrim(p_reason)) < 3 then raise exception 'Түзету себебін жазыңыз' using errcode = '22023'; end if;
+  select tournament_id into f from public.tournament_fixtures where id = p_fixture;
+  if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
+  select * into t from public.tournaments where id = f.tournament_id for update;
+  if t.status <> 'ongoing' then raise exception 'Нәтижені тек жүріп жатқан турнирде түзетуге болады' using errcode = 'P0001'; end if;
+  select * into f from public.tournament_fixtures where id = p_fixture for update;
+  if f.status <> 'confirmed' then raise exception 'Тек расталған матч түзетіледі' using errcode = 'P0001'; end if;
+  select * into m from public.tournament_matches where id = f.match_id;
+  if m.score_a = p_score_a and m.score_b = p_score_b then raise exception 'Нәтиже өзгермеген' using errcode = '22023'; end if;
+  if f.bracket_round is not null then
+    if p_score_a is not distinct from p_score_b then raise exception 'Плей-офф матчында тең нәтиже болмайды' using errcode = '22023'; end if;
+    v_old_win := case when m.score_a > m.score_b then f.guild_a else f.guild_b end;
+    v_new_win := case when p_score_a > p_score_b then f.guild_a else f.guild_b end;
+    if v_old_win <> v_new_win then
+      select size into v_size from public.tournament_brackets where tournament_id = f.tournament_id;
+      select * into nx from public.tournament_fixtures
+       where tournament_id = f.tournament_id and bracket_round = f.bracket_round + 1 and bracket_slot = f.bracket_slot / 2 and status <> 'cancelled' for update;
+      if found then
+        if nx.status = 'confirmed' then
+          raise exception 'Келесі тур матчы расталған: алдымен соның нәтижесін түзетіңіз' using errcode = 'P0001';
+        end if;
+        if f.bracket_slot % 2 = 0 then update public.tournament_fixtures set guild_a = v_new_win where id = nx.id;
+        else update public.tournament_fixtures set guild_b = v_new_win where id = nx.id; end if;
+        update public.fixture_reports set status = 'rejected', decided_at = now(), decided_by = p_actor where fixture_id = nx.id and status = 'pending';
+        update public.fixture_time_requests set status = 'closed', decided_at = now(), decided_by = p_actor where fixture_id = nx.id and status = 'pending';
+        perform public.a782_notify_leader(v_new_win, 'fixture.new', jsonb_build_object('tournament', t.title,
+                  'opponent', (select name from public.guilds where id = case when f.bracket_slot % 2 = 0 then nx.guild_b else nx.guild_a end), 'at', nx.scheduled_at, 'round', nx.round));
+      end if;
+    end if;
+  end if;
+  v_new := public.a782_admin_record_match(p_actor, f.tournament_id, f.guild_a, f.guild_b, p_score_a, p_score_b, f.round);
+  update public.tournament_fixtures set match_id = v_new where id = p_fixture;
+  delete from public.tournament_matches where id = m.id;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.fixture_corrected', 'tournament', f.tournament_id::text,
+          jsonb_build_object('fixture', p_fixture, 'old', m.score_a || ':' || m.score_b, 'new', p_score_a || ':' || p_score_b, 'reason', btrim(p_reason)));
+  perform public.a782_notify_leader(g, 'fixture.result', jsonb_build_object('tournament', t.title, 'score', p_score_a || ':' || p_score_b, 'round', f.round))
+     from unnest(array[f.guild_a, f.guild_b]) g;
+  return v_new;
 end;
 $$;
 
@@ -940,7 +1021,8 @@ begin
     'public.a782_tournament_fixtures(text, uuid)',
     'public.a782_admin_fixtures(uuid)',
     'public.a782_bracket_round_name(integer, integer)',
-    'public.a782_admin_create_bracket(uuid, uuid, uuid[], timestamptz, integer)'
+    'public.a782_admin_create_bracket(uuid, uuid, uuid[], timestamptz, integer)',
+    'public.a782_admin_correct_fixture(uuid, uuid, integer, integer, text)'
   ] loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';
     execute 'grant execute on function ' || f || ' to service_role';

@@ -619,7 +619,7 @@ as $$
         from public.tournament_registrations r
         join public.tournaments t on t.id = r.tournament_id
         left join public.tournament_results res on res.tournament_id = r.tournament_id and res.guild_id = r.guild_id
-       where r.guild_id = g.id and r.status = 'approved'), '[]'::jsonb),
+       where r.guild_id = g.id and r.status = 'approved' and t.status <> 'draft'), '[]'::jsonb),  -- жоба турнир жария емес
     'viewer', case when p_viewer is null then null else jsonb_build_object(
       'role', (select m.role from public.guild_members m
                 where m.guild_id = g.id and m.account_id = p_viewer and m.left_at is null),
@@ -691,7 +691,7 @@ declare
   v_old uuid;
   v_status text;
 begin
-  if p_actor_kind not in ('owner', 'guild_leader') then raise exception 'Рұқсат жоқ'; end if;
+  if p_actor_kind not in ('owner', 'guild_leader') then raise exception 'Рұқсат жоқ' using errcode = '42501'; end if;
   if p_reason is null or length(btrim(p_reason)) < 3 then raise exception 'Себебін жазыңыз'; end if;
   -- Бір гильдияда екі ауыстыру қатар жүрмеуі үшін гильдия жолын бұғаттаймыз
   select status into v_status from public.guilds where id = p_guild_id for update;
@@ -712,7 +712,7 @@ begin
   select account_id into v_old from public.guild_members
    where guild_id = p_guild_id and role = 'leader' and left_at is null;
   if p_actor_kind = 'guild_leader' and v_old is distinct from p_actor then
-    raise exception 'Басшылықты тек қазіргі басшы бере алады';
+    raise exception 'Басшылықты тек қазіргі басшы бере алады' using errcode = '42501';
   end if;
   if v_old = p_new_leader then raise exception 'Бұл адам қазірдің өзінде басшы'; end if;
   if not exists (select 1 from public.guild_members

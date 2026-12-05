@@ -6,7 +6,7 @@ const crypto = require("crypto");
 const Module = require("module");
 const dir = process.env.STUB_DIR;
 
-const keys = new Map(["A", "B", "C", "D"].map((ch, i) => [
+const keys = new Map(["A", "B", "C", "D", "E"].map((ch, i) => [
   crypto.createHash("sha256").update("IBX-" + ch.repeat(32)).digest("hex"),
   { telegram_id: String(111 * (i + 1)), username: "@user" + (i + 1), display_name: "Player" + (i + 1) }
 ]));

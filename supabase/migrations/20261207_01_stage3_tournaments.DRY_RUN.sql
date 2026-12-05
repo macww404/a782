@@ -848,7 +848,7 @@ revoke all on table public.rating_formulas from anon, authenticated, service_rol
 grant select, insert, update on table public.rating_formulas to service_role;
 alter table public.tournament_awards enable row level security;
 revoke all on table public.tournament_awards from anon, authenticated, service_role;
-grant select on table public.tournament_awards to service_role;
+grant select, insert on table public.tournament_awards to service_role; -- ұпай беру функциясы жазады
 alter table public.tournament_matches enable row level security;
 revoke all on table public.tournament_matches from anon, authenticated, service_role;
 grant select, insert, delete on table public.tournament_matches to service_role;

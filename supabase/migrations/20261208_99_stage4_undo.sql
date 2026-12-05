@@ -270,6 +270,7 @@ end;
 $$;
 
 drop trigger if exists guild_members_leader_perms_reset on public.guild_members;
+drop function if exists public.a782_admin_correct_fixture(uuid, uuid, integer, integer, text);
 drop function if exists public.a782_admin_create_bracket(uuid, uuid, uuid[], timestamptz, integer);
 drop function if exists public.a782_bracket_round_name(integer, integer);
 drop function if exists public.a782_admin_fixtures(uuid);

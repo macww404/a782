@@ -53,7 +53,8 @@ test("басшы ауысқанда ескі басшының сессиясы �
   assert.equal((await s.call("GET", `/api/guilds/${ffa}/manage`, undefined, A)).status, 403, "ескі сессия");
   assert.equal((await s.call("PUT", `/api/guilds/${ffa}/profile`, { name: "ROLE-A", description: "x" }, A)).status, 403);
   const v = (await s.call("GET", `/api/guilds/${ffa}/manage`, undefined, C)).body;
-  assert.equal(v.permissions.perms.length, 11, "жаңа басшы — Owner баптағанша әдепкі құқық, ескі шектеу ауыспайды");
+  assert.deepEqual(v.permissions.perms, ["match_reports", "tournaments"], "шектеу гильдия басшылығымен бірге ауысады (балама аккаунтпен айналып өту жоқ)");
+  assert.equal((await s.call("PUT", `/api/guilds/${ffa}/profile`, { name: "ROLE-A", description: "y" }, C)).status, 403, "жаңа басшыда да сипаттама құқығы жоқ");
   const mine = (await s.call("GET", "/api/guilds/mine", undefined, C)).body.guilds;
   assert.ok(mine.some(g => g.slug === "role-a" && g.role === "leader"), "«Менің гильдиям» бірден жаңарды");
 });
@@ -110,4 +111,14 @@ test("плей-офф торы: тек Owner құрады, жеңімпаз ке
   const fin = fx.find(f => f.br === 2);
   assert.deepEqual([fin.bs, fin.round, fin.a.slug, fin.b.slug, fin.at], [0, "Финал", "role-b", "role-c", null]);
   assert.equal((await s.call("PUT", `/api/admin/tournaments/fixtures/${fin.id}/time`, { at: "2031-02-02T15:00:00Z" }, admin)).status, 200, "Owner финал уақытын қояды");
+});
+
+test("расталған нәтижені түзету: тек Owner, себеп міндетті, журналда", opts, async () => {
+  const fin = (await s.call("GET", "/api/tournaments/role-po")).body.tournament.fixtures.find(f => f.br === 1 && f.bs === 0);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fin.id}/correct`, { scoreA: 2, scoreB: 0, reason: "қате" }, B)).status, 403, "басшы түзете алмайды");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fin.id}/correct`, { scoreA: 2, scoreB: 0 }, admin)).status, 400, "себепсіз");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fin.id}/correct`, { scoreA: 1, scoreB: 3, reason: "скриншот бойынша" }, admin)).status, 200, "жеңімпаз өзгермейді, тек есеп");
+  const f2 = (await s.call("GET", "/api/tournaments/role-po")).body.tournament.fixtures.find(f => f.id === fin.id);
+  assert.deepEqual([f2.score_a, f2.score_b], [1, 3]);
+  assert.equal(sql(`select count(*) from public.audit_log where action = 'tournament.fixture_corrected'`).out, "1");
 });

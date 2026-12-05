@@ -1,3 +1,4 @@
+// Тесттерге арналған Supabase клиенті. RPC production-дағыдай service_role атынан шақырылады (құқық жетіспесе 42501).
 // Тесттерге арналған Supabase клиенті: a782_* RPC және гильдия кестелері ЖЕРГІЛІКТІ PostgreSQL-де нақты орындалады
 // (psql арқылы), Storage жадта сақталып, тексеру үшін STUB_DIR/storage.json-ға жазылады. Желі қолданылмайды.
 "use strict";
@@ -89,7 +90,7 @@ function create(fallback) {
   return {
     async rpc(name, args) {
       if (!name.startsWith("a782_")) return fallback.rpc(name, args);
-      const call = `select (public.${name}(${Object.entries(args || {}).map(([k, v]) => `${k} => ${lit(v)}`).join(", ")}))::text`;
+      const call = `set role service_role; select (public.${name}(${Object.entries(args || {}).map(([k, v]) => `${k} => ${lit(v)}`).join(", ")}))::text`;
       const r = sql(call);
       return r.error ? { data: null, error: r.error } : { data: parse(r.out), error: null };
     },
