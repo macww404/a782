@@ -19,15 +19,28 @@ create table public.games (
 );
 create unique index games_name_lower_key on public.games (lower(name));
 
+-- Базада гильдия/турнир бұрыннан болса, FK құлатпауы үшін олардың ойындары тізімге алдымен енгізіледі.
+-- Атаулар әріп өлшемі бойынша қайталанса, миграция тоқтайды (қолмен біріздендіру керек).
+insert into public.games (slug, name)
+select coalesce(nullif(btrim(regexp_replace(lower(g.game), '[^a-z0-9]+', '-', 'g'), '-'), ''), 'game')
+         || '-' || substr(md5(g.game), 1, 6), g.game
+  from (select game from public.guilds union select game from public.tournaments) g;
+
 alter table public.guilds
   add constraint guilds_game_registry_fkey foreign key (game) references public.games (name) on update cascade on delete restrict;
 alter table public.tournaments
   add constraint tournaments_game_registry_fkey foreign key (game) references public.games (name) on update cascade on delete restrict;
 
 -- ---------- 2. Суреттер қоймасы: оқу ашық, жазу тек сервер арқылы ----------
+-- Бұрыннан бар bucket үнсіз қабылданбайды: оның баптаулары мен иесі белгісіз (UNDO оны өшіріп жібермеуі үшін де).
+do $$
+begin
+  if exists (select 1 from storage.buckets where id = 'guild-media' or name = 'guild-media') then
+    raise exception 'guild-media bucket бұрыннан бар. Тексеріп, қолмен шешіңіз: миграция тоқтатылды' using errcode = '42710';
+  end if;
+end $$;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('guild-media', 'guild-media', true, 3145728, array['image/png', 'image/jpeg', 'image/webp'])
-on conflict (id) do nothing;
+values ('guild-media', 'guild-media', true, 3145728, array['image/png', 'image/jpeg', 'image/webp']);
 
 -- ---------- 3. Құқық тексерісі: иесі немесе осы гильдияның басшысы ----------
 create or replace function public.a782_require_manager(p_guild uuid, p_actor uuid, p_actor_kind text, p_op text)
@@ -46,16 +59,25 @@ begin
   if p_actor_kind is null or p_actor_kind not in ('owner', 'guild_leader') then
     raise exception 'Рұқсат жоқ: тек осы гильдияның басшысы' using errcode = '42501';
   end if;
-  if p_actor_kind = 'guild_leader' and (p_actor is null or not exists (
-    select 1 from public.guild_members m join public.accounts a on a.id = m.account_id
-     where m.guild_id = p_guild and m.account_id = p_actor and m.role = 'leader' and m.left_at is null
-       and a.status = 'active'
-  )) then
-    raise exception 'Рұқсат жоқ: тек осы гильдияның белсенді басшысы' using errcode = '42501';
+  -- Тұрақты рет: алдымен гильдия жолы, содан кейін аккаунт. Өзгертетін әрекеттер гильдия жолын FOR UPDATE ұстайды,
+  -- сондықтан басшылық ауыстыру, тоқтату, одақтан шығару осы әрекетпен қатар жүре алмайды.
+  if p_op = 'view' then
+    select g.status into v_status from public.guilds g where g.id = p_guild for share;
+  else
+    select g.status into v_status from public.guilds g where g.id = p_guild for update;
   end if;
-  select g.status into v_status from public.guilds g where g.id = p_guild;
   if not found then
     raise exception 'Гильдия табылмады' using errcode = 'P0002';
+  end if;
+  if p_actor_kind = 'guild_leader' then
+    -- Аккаунт жолы FOR SHARE: бұғаттау (UPDATE accounts) осы транзакция біткенше күтеді
+    perform 1 from public.accounts a where a.id = p_actor and a.status = 'active' for share;
+    if p_actor is null or not found or not exists (
+      select 1 from public.guild_members m
+       where m.guild_id = p_guild and m.account_id = p_actor and m.role = 'leader' and m.left_at is null
+    ) then
+      raise exception 'Рұқсат жоқ: тек осы гильдияның белсенді басшысы' using errcode = '42501';
+    end if;
   end if;
   if v_status = 'archived' and p_op <> 'view' then
     raise exception 'Гильдия архивте: өзгертуге болмайды' using errcode = 'P0001';
@@ -176,10 +198,18 @@ returns void
 language plpgsql
 set search_path = ''
 as $$
+declare
+  v_status text;
 begin
-  perform 1 from public.guilds where id = p_guild for update;
+  if p_member is null then
+    raise exception 'Әрекет көрсетілмеген' using errcode = '22023';
+  end if;
+  select status into v_status from public.guilds where id = p_guild for update;
   if not found then
     raise exception 'Гильдия табылмады' using errcode = 'P0002';
+  end if;
+  if v_status = 'archived' then
+    raise exception 'Гильдия архивте: одақ мүшелігі өзгермейді' using errcode = 'P0001';
   end if;
   if p_member then
     insert into public.guild_alliance_memberships (guild_id, join_note, recorded_by)
@@ -315,6 +345,9 @@ declare
   v_account uuid;
   v_status text;
 begin
+  if p_approve is null then
+    raise exception 'Шешім көрсетілмеген' using errcode = '22023';
+  end if;
   select guild_id, account_id, status into v_guild, v_account, v_status
     from public.guild_applications where id = p_application for update;
   if not found or v_status <> 'pending' then
@@ -324,7 +357,8 @@ begin
     case when p_approve then 'grow' else 'reduce' end);
   if p_approve then
     -- Қабылдау сәтінде қайта тексеру: адам белсенді, гильдия белсенді және одақта
-    if not exists (select 1 from public.accounts a where a.id = v_account and a.status = 'active') then
+    perform 1 from public.accounts a where a.id = v_account and a.status = 'active' for share;
+    if not found then
       raise exception 'Аккаунт бұғатталған' using errcode = '42501';
     end if;
     if not exists (select 1 from public.guilds g where g.id = v_guild and g.status = 'active')
@@ -700,7 +734,7 @@ end $f$;
 create function pg_temp.acc(n int) returns uuid language sql as $f$ select id from public.accounts where telegram_id = 999999990000000 + n $f$;
 create function pg_temp.gid(p text) returns uuid language sql as $f$ select id from public.guilds where slug = p $f$;
 create function pg_temp.app(n int, p text) returns uuid language sql as $f$
-  select a.id from public.guild_applications a where a.account_id = pg_temp.acc(n) and a.guild_id = pg_temp.gid(p) order by a.created_at desc limit 1 $f$;
+  select a.id from public.guild_applications a where a.account_id = pg_temp.acc(n) and a.guild_id = pg_temp.gid(p) order by (a.status = 'pending') desc, a.created_at desc, a.id limit 1 $f$;  -- бір транзакцияда now() бірдей: алдымен қаралмағаны
 
 select pg_temp.is_true('0. Тест Telegram ID-лері базада жоқ', $$not exists (select 1 from public.accounts where telegram_id between 999999990000001 and 999999990000009)$$);
 select pg_temp.ok('0. Тест ойындары', $$insert into public.games (slug, name) values ('test-ff', 'Test FF'), ('test-so', 'Test SO')$$);
@@ -886,13 +920,19 @@ select pg_temp.fails('9е4. Логотип орнына баннер файлы 
 select pg_temp.fails('9е5. SVG/басқа кеңейтім қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-dddddddddddddddd.svg')$$, '23514');
 select pg_temp.fails('9е6. Басқа гильдияның басшысы дұрыс жолмен де өзгерте алмайды', $$select public.a782_set_guild_media(pg_temp.acc(2), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/banner-dddddddddddddddd.png')$$, '42501');
 select pg_temp.ok('9е7. Дұрыс жол қабылданады (баннер)', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/banner-dddddddddddddddd.webp')$$);
-select pg_temp.is_true('9е8. Суретті алып тастау бұрынғы сілтемені қайтарады', $$(select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'banner', null)) like '%/banner-dddddddddddddddd.webp'
-  and (select banner_url from public.guilds where id = pg_temp.gid('test-g1')) is null$$);
+select pg_temp.is_true('9е8. Суретті алып тастау бұрынғы сілтемені қайтарады', $$(select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'banner', null)) like '%/banner-dddddddddddddddd.webp'$$);
+select pg_temp.is_true('9е8б. Баннер өшірілді (келесі сұраныста тексеріледі)', $$(select banner_url from public.guilds where id = pg_temp.gid('test-g1')) is null$$);
 -- 9ж. Рөл тек белгілі мәндерден (6-мәселенің SQL бөлігі; иесін сессиядан анықтау — бэкенд тесттерінде)
 select pg_temp.fails('9ж1. Белгісіз рөл «admin»', $$select public.a782_update_guild_profile(pg_temp.acc(6), 'admin', pg_temp.gid('test-g1'), 'Hack', '', '', '')$$, '42501');
 select pg_temp.fails('9ж2. Үлкен әріппен «OWNER» өтпейді', $$select public.a782_update_guild_profile(pg_temp.acc(6), 'OWNER', pg_temp.gid('test-g1'), 'Hack', '', '', '')$$, '42501');
 select pg_temp.fails('9ж3. Актор жоқ басшы рөлі өтпейді', $$select public.a782_update_guild_profile(null, 'guild_leader', pg_temp.gid('test-g1'), 'Hack', '', '', '')$$, '42501');
 select pg_temp.fails('9ж4. Белгісіз әрекет түрі', $$select public.a782_require_manager(pg_temp.gid('test-g1'), null, 'owner', 'delete')$$, '22023');
+
+-- 10. Codex аудитінен кейінгі түзетулер
+select pg_temp.fails('10а. Шешімсіз (NULL) өтінім қаралмайды', $$select public.a782_decide_application(null, 'owner', pg_temp.app(14, 'test-g5'), null)$$, '22023');
+select pg_temp.fails('10б. NULL одақ әрекеті тыйылған', $$select public.a782_set_alliance(null, pg_temp.gid('test-g1'), null, 'x')$$, '22023');
+select pg_temp.fails('10в. Архивтегі гильдия одақтан шығарылмайды', $$select public.a782_set_alliance(null, pg_temp.gid('test-g5'), false, 'Тест')$$, 'P0001');
+select pg_temp.is_true('10г. Архивтегі гильдияның одақ тарихы өзгермеді', $$(select count(*) from public.guild_alliance_memberships where guild_id = pg_temp.gid('test-g5') and left_at is null) = 1$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$

@@ -68,10 +68,12 @@ alter table public.tournaments drop constraint if exists tournaments_game_regist
 alter table public.guilds drop constraint if exists guilds_game_registry_fkey;
 drop table if exists public.games;
 -- Бос bucket-ті өшіру. Supabase тікелей өшіруге рұқсат бермесе, Dashboard → Storage арқылы өшіріңіз.
+-- Bucket-ті миграция ғана құрады (бұрыннан бар болса, миграция тоқтайды). Өшіру сәтсіз болса, бүкіл UNDO тоқтайды:
+-- алдымен Dashboard → Storage арқылы guild-media-ны өшіріп, UNDO-ны қайта іске қосыңыз.
 do $$
 begin
   delete from storage.buckets where id = 'guild-media';
 exception when others then
-  raise notice 'guild-media bucket-ті Dashboard арқылы өшіріңіз: %', sqlerrm;
+  raise exception 'guild-media bucket өшпеді (%). Dashboard → Storage арқылы өшіріп, UNDO-ны қайта іске қосыңыз', sqlerrm;
 end $$;
 commit;
