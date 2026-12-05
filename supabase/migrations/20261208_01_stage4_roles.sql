@@ -665,7 +665,7 @@ begin
   -- Заңды қайта ойын басқа тур атауымен енгізіледі (мысалы, «Қайта ойын»).
   if exists (select 1 from public.tournament_matches x where x.tournament_id = p_tournament
               and ((x.guild_a = p_guild_a and x.guild_b = p_guild_b) or (x.guild_a = p_guild_b and x.guild_b = p_guild_a))
-              and lower(btrim(x.round)) = lower(left(btrim(coalesce(p_round, '')), 60))) then
+              and lower(btrim(x.round)) = lower(btrim(left(btrim(coalesce(p_round, '')), 60)))) then
     raise exception 'Бұл жұптың осы турдағы матчы бұрын жазылған. Қайта ойын болса, турды басқаша атаңыз (мысалы, «Қайта ойын»)' using errcode = '23505';
   end if;
   v_id := public.a782_admin_record_match(p_actor, p_tournament, p_guild_a, p_guild_b, p_score_a, p_score_b, p_round);
@@ -1084,6 +1084,7 @@ declare
   n int := 0;
   v_m uuid;
   v_sum int;
+  v_place int;
   v_reason text := btrim(coalesce(p_reason, ''));
 begin
   if coalesce(p_kind, '') not in ('warning', 'disqualify') then raise exception 'Түрі: warning не disqualify' using errcode = '22023'; end if;
@@ -1103,7 +1104,7 @@ begin
     end if;
     insert into public.guild_sanctions (tournament_id, guild_id, fixture_id, kind, reason, created_by) values (p_tournament, p_guild, null, 'disqualify', v_reason, p_actor);
     -- Шеттетілген гильдияның орны бос қалады (басқа гильдияға ауыспайды)
-    delete from public.tournament_results where tournament_id = p_tournament and guild_id = p_guild;
+    delete from public.tournament_results where tournament_id = p_tournament and guild_id = p_guild returning place into v_place;
     v_sum := 0;
     if exists (select 1 from public.tournament_awards a where a.tournament_id = p_tournament) then
       select coalesce(sum(e.points), 0) into v_sum from public.rating_events e where e.tournament_id = p_tournament and e.guild_id = p_guild;
@@ -1116,7 +1117,7 @@ begin
     end if;
     insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
     values (p_actor, 'owner', 'tournament.sanction', 'tournament', p_tournament::text,
-            jsonb_build_object('guild', p_guild, 'kind', 'disqualify', 'reason', v_reason, 'finished', true, 'revoked_points', v_sum));
+            jsonb_build_object('guild', p_guild, 'kind', 'disqualify', 'reason', v_reason, 'finished', true, 'revoked_points', v_sum, 'vacated_place', v_place));
     perform public.a782_notify_leader(p_guild, 'guild.sanction', jsonb_build_object('tournament', t.title, 'kind', p_kind, 'reason', v_reason));
     return 0;
   end if;

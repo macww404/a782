@@ -606,9 +606,11 @@ select pg_temp.fails('ФИ6. Дерекқор деңгейінде де бір �
   values (pg_temp.tid('test4-m1'), 'Test4 FF', pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 2, 1, 'a7820000-0000-4000-8000-00000000c001')$$, '23505');
 select pg_temp.fails('ФИ6а. Бетті жаңартып (жаңа кілт) сол турдағы сол жұпты қайта енгізу — қате, ұпай екі еселенбейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 1, 2, ' bo3 ', 'a7820000-0000-4000-8000-00000000c009')$$, '23505');
 select pg_temp.is_true('ФИ7. Заңды қайта ойын басқа тур атауымен жазылады (2 матч)', $$(public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 0, 2, 'Қайта ойын', 'a7820000-0000-4000-8000-00000000c002')->>'replayed')::boolean = false$$);
+select pg_temp.ok('ФИ7в. 60-шы таңбасы бос орын болатын ұзын тур атауымен матч', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, repeat('a', 59) || ' b', 'a7820000-0000-4000-8000-00000000c010')$$);
+select pg_temp.fails('ФИ7г. Сол ұзын атаумен жаңа кілт — қайталау ұсталады', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, repeat('a', 59) || ' b', 'a7820000-0000-4000-8000-00000000c011')$$, '23505');
 select pg_temp.ok('ФИ7а. X1–X2 үшін матч кестесі құрылды', $$select public.a782_admin_create_fixture(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 'M1-кесте', now() + interval '1 day')$$);
 select pg_temp.fails('ФИ7б. Жоспарланған матчы бар жұпқа қолмен матч енгізілмейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, 'BO3', 'a7820000-0000-4000-8000-00000000c003')$$, 'P0001');
-select pg_temp.is_true('ФИ8. Барлығы 2 матч', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 2$$);
+select pg_temp.is_true('ФИ8. Барлығы 3 матч', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 3$$);
 select pg_temp.denied('ФИ9. anon қолмен матч енгізе алмайды', 'anon', $$select public.a782_admin_record_match_once(null, null, null, null, 0, 0, '', null)$$);
 select pg_temp.denied('ФИ10. authenticated мерзімді өзгерте алмайды', 'authenticated', $$select public.a782_admin_set_tournament_timing(null, null, 15, 60, 'x')$$);
 
@@ -637,7 +639,9 @@ select pg_temp.is_true('ФД5. Кезекте есеп жоқ матчтың м�
 select pg_temp.is_true('ФД6. Аяқталған турнирде жеңімпаз X1 кейін шеттетілді', $$public.a782_admin_sanction_guild(null, pg_temp.tid('test4-q4'), pg_temp.gid('test4-x1'), 'disqualify', 'Кейін дәлелденген алаяқтық', null) = 0$$);
 select pg_temp.is_true('ФД7. X1-дің 1-орны босады (басқаға ауыспады), ұпайы қайтарылды', $$not exists (select 1 from public.tournament_results where tournament_id = pg_temp.tid('test4-q4') and guild_id = pg_temp.gid('test4-x1'))
   and not exists (select 1 from public.tournament_results where tournament_id = pg_temp.tid('test4-q4') and place = 1)
-  and pg_temp.pts('test4-q4', 'test4-x1') = 0$$);
+  and pg_temp.pts('test4-q4', 'test4-x1') = 0$$);select pg_temp.is_true('ФД8. Аудитте босатылған орын (1) жазылды', $$exists (select 1 from public.audit_log where action = 'tournament.sanction' and entity_id = pg_temp.tid('test4-q4')::text
+  and (details->>'vacated_place')::int = 1 and details->>'guild' = pg_temp.gid('test4-x1')::text)$$);
+
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$
