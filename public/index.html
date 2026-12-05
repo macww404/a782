@@ -6283,6 +6283,17 @@ body.calm .gd-pod.p1{animation:none}
 .gd-pod.p1 h3{font-size:1.15rem}
 .gd-podpts{color:var(--mute);font-size:.82rem}.gd-podpts b{font-size:1.3rem;color:color-mix(in srgb,var(--m) 75%,var(--ink))}
 .gd-pod.p1 .gd-podpts b{font-size:1.6rem}
+.gd-podbn{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:0}
+.gd-pod.has-bn{color:#fff;min-height:200px;justify-content:flex-end}
+.gd-pod.has-bn::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--m) 22%,rgba(8,10,16,.28)) 0%,rgba(8,10,16,.62) 45%,rgba(8,10,16,.92) 100%)}
+.gd-pod>:not(.gd-podbn):not(.gd-medal){position:relative;z-index:1}.gd-pod .gd-medal{z-index:2}
+.gd-pod.has-bn .gd-podlogo{box-shadow:0 6px 20px rgba(0,0,0,.45)}.gd-pod.has-bn .gd-wl,.gd-pod.has-bn h3{text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.gd-pod.p1.has-bn{min-height:240px}
+.gd-wl{font-size:.75rem;opacity:.85}
+.gd-rmore{display:block;margin:12px auto 0}
+.gd-rme{margin-top:16px}.gd-rme .gd-sub{margin:0 0 6px}
+.gd-rrow.me{border-color:color-mix(in srgb,var(--acc) 70%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 30%,transparent) inset}
 @media(max-width:560px){.gd-podium{grid-template-columns:1fr 1fr;gap:12px;margin-top:24px}.gd-pod.p1{grid-column:1/-1;order:-1;margin-bottom:10px}}
 .gd-chg{font-size:.75rem;font-weight:700;letter-spacing:.02em;padding:2px 7px;border-radius:999px;background:var(--bg2);color:var(--mute);white-space:nowrap}
 .gd-chg.up{color:#3ccf8e}.gd-chg.down{color:#ef6b6b}.gd-chg.new{color:var(--acc)}
@@ -6293,7 +6304,7 @@ body.calm .gd-pod.p1{animation:none}
 .gd-rlogo{width:40px;height:40px;border-radius:11px;border:1px solid var(--line);font-size:.8rem}
 .gd-rname{min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gd-rname small{display:block;font-weight:400;color:var(--mute);font-size:.75rem}
 .gd-rpts{font-weight:800;font-variant-numeric:tabular-nums}
-@media(max-width:420px){.gd-rrow{grid-template-columns:26px 34px minmax(0,1fr) auto;gap:8px}.gd-rrow .gd-chg{grid-column:3/-1;justify-self:start}.gd-rlogo{width:34px;height:34px}}
+@media(max-width:420px){.gd-rrow{grid-template-columns:26px 34px minmax(0,1fr) auto;gap:8px}.gd-rrow .gd-rn,.gd-rrow .gd-rlogo,.gd-rrow .gd-rname{grid-row:1/3}.gd-rrow .gd-rpts{grid-column:4;grid-row:1;justify-self:end}.gd-rrow .gd-chg{grid-column:4;grid-row:2;justify-self:end}.gd-rlogo{width:34px;height:34px}}
 .gd-tcard{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:inherit;text-decoration:none}
 .gd-tcard:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}.gd-tcard h3{margin:0}
 .gd-tst{display:inline-block;width:max-content;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
@@ -6374,8 +6385,8 @@ async function gdLoad(force){
       const game=gdGame(r.game);GD.game=game;GD.tab=r.tab;
       if(gdRoute().view==="hub")gdPaint(gdHubHtml());
       await gdLoadTab(game,r.tab,force);
+      if(TOKEN&&(r.tab==="guilds"||r.tab==="rating")&&(GD.mine===null||force)){try{GD.mine=(await api("GET","/api/guilds/mine")).guilds}catch{GD.mine=[]}}
       if(r.tab==="guilds"){
-        if(TOKEN&&(GD.mine===null||force)){try{GD.mine=(await api("GET","/api/guilds/mine")).guilds}catch{GD.mine=[]}}
         if(gdOwner()&&(GD.admin===null||force)){try{GD.admin=(await api("GET","/api/admin/guilds",null,true)).guilds;GD.adminGames=(await api("GET","/api/admin/guild-games",null,true)).games}catch{GD.admin=false}}
       }
       const now=gdRoute();if(now.view==="hub"&&gdGame(now.game)===game&&now.tab===r.tab)gdPaint(gdHubHtml());
@@ -6445,14 +6456,23 @@ function gdRatingHtml(){
     :`<div class="gd-note">${tri("Бұл ойынның рейтинг формуласы әлі бекітілмеген. Ұпайлар формула бекітіліп, турнир нәтижелері енгізілгеннен кейін ғана пайда болады.","Формула рейтинга для этой игры ещё не утверждена. Очки появятся только после её утверждения и внесения результатов турниров.","The rating formula for this game is not approved yet. Points appear only after it is approved and tournament results are recorded.")}</div>`;
   const list=d.entries||[];
   if(!list.length)return note+`<div class="gd-state"><b>${tri("Рейтинг әзірге бос","Рейтинг пока пуст","The rating is empty for now")}</b><br><small>${tri("Гильдиялар осы ойынның турнирлерінде ұпай жинағанда осында шығады.","Гильдии появятся здесь, когда наберут очки в турнирах этой игры.","Guilds appear here once they score in this game's tournaments.")}</small></div>`;
-  const top=list.slice(0,3),rest=list.slice(3);
-  const pod=e=>`<a class="gd-pod p${Math.min(Number(e.rank),3)}" href="#guilds/${esc(e.slug)}" aria-label="${esc(`#${e.rank} ${e.name}`)}">
+  const wl=e=>`<span class="gd-wl">${tri("Жеңіс","Побед","W")} ${Number(e.wins)||0} · ${tri("Жеңіліс","Пораж.","L")} ${Number(e.losses)||0}</span>`;
+  const top=list.slice(0,3),full=GD.ratingFull===GD.game,rest=list.slice(3,full?list.length:10);
+  const pod=e=>{const bn=gdImg(e.banner_url),n=Math.min(Number(e.rank),3);
+    return `<a class="gd-pod p${n}${bn?" has-bn":""}" href="#guilds/${esc(e.slug)}" aria-label="${esc(`#${e.rank} ${e.name}`)}">${bn?`<img class="gd-podbn" src="${esc(bn)}" alt="" loading="lazy">`:""}
     <span class="gd-medal">${Number(e.rank)===1?gdCrown:Number(e.rank)}</span>${gdRLogo(e,"gd-podlogo")}
-    <h3>${esc(e.name)}</h3>${gdWdl(e)?`<small class="gd-wdl">${gdWdl(e).slice(3)}</small>`:""}<span class="gd-podpts"><b>${Number(e.points)||0}</b> ${gdT.points()}</span>${gdChange(e)}</a>`;
+    <h3>${esc(e.name)}</h3><span class="gd-podpts"><b>${Number(e.points)||0}</b> ${gdT.points()}</span>${wl(e)}${gdChange(e)}</a>`};
   const order=[top[1],top[0],top[2]].filter(Boolean);
-  const row=e=>`<a class="gd-rrow" href="#guilds/${esc(e.slug)}"><span class="gd-rn">${Number(e.rank)}</span>${gdRLogo(e,"gd-rlogo")}
-    <span class="gd-rname">${esc(e.name)}<small>${Number(e.tournaments)||0} ${tri("турнир","турн.","tournaments")}${gdWdl(e)}</small></span><span class="gd-rpts">${Number(e.points)||0}</span>${gdChange(e)}</a>`;
-  return note+`<div class="gd-podium">${order.map(pod).join("")}</div>`+(rest.length?`<div class="gd-rlist">${rest.map(row).join("")}</div>`:"");
+  const row=(e,me)=>`<a class="gd-rrow${me?" me":""}" href="#guilds/${esc(e.slug)}"><span class="gd-rn">${Number(e.rank)}</span>${gdRLogo(e,"gd-rlogo")}
+    <span class="gd-rname">${esc(e.name)}<small>${wl(e)}</small></span><span class="gd-rpts">${Number(e.points)||0}</span>${gdChange(e)}</a>`;
+  const more=list.length>10?`<button class="gd-btn gd-rmore" data-gd="r-full">${full?tri("TOP 10-ға қайту","Вернуться к TOP 10","Back to TOP 10"):`${tri("Толық рейтинг","Полный рейтинг","Full rating")} (${list.length})`}</button>`:"";
+  // Өз гильдиям: осы ойында, көрсетілген тізімнен тыс болса — нақты орнымен бөлек
+  const shown=full?list.length:10,gName=(GD.games||[]).find(x=>x.slug===GD.game)?.name;
+  const mine=(GD.mine||[]).find(m=>m.game===gName);let meBox="";
+  if(mine){const me=list.find(e=>e.slug===mine.slug);
+    if(!me)meBox=`<div class="gd-rme"><p class="gd-sub">${tri("Менің гильдиям","Моя гильдия","My guild")}</p><a class="gd-rrow me" href="#guilds/${esc(mine.slug)}"><span class="gd-rn">—</span>${gdRLogo(mine,"gd-rlogo")}<span class="gd-rname">${esc(mine.name)}<small>${tri("Әзірге ұпай жоқ — рейтингте жоқ","Пока нет очков — вне рейтинга","No points yet — not ranked")}</small></span></a></div>`;
+    else if(Number(me.rank)>shown)meBox=`<div class="gd-rme"><p class="gd-sub">${tri("Менің гильдиям","Моя гильдия","My guild")}</p>${row(me,true)}</div>`;}
+  return note+`<div class="gd-podium">${order.map(pod).join("")}</div>`+(rest.length?`<div class="gd-rlist">${rest.map(e=>row(e,mine&&e.slug===mine.slug)).join("")}</div>`:"")+more+meBox;
 }
 function gdToursHtml(){
   const list=GD.tours[GD.game];
@@ -6588,11 +6608,12 @@ document.addEventListener("click",e=>{
   const sw=e.target.closest("[data-gd-game],[data-gd-tab]");
   if(sw&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.button===0){e.preventDefault();
     if(sw.dataset.gdGame)return gdSwitch(sw.dataset.gdGame,GD.tab);return gdSwitch(GD.game,sw.dataset.gdTab)}
-  const b=e.target.closest("[data-gd^='t-'],[data-gd='f-approve']");if(!b)return;const d=b.dataset;
+  const b=e.target.closest("[data-gd^='t-'],[data-gd^='m-'],[data-gd^='r-'],[data-gd='f-approve']");if(!b)return;const d=b.dataset;
   if(d.gd==="t-register"&&confirm(tri("Гильдияңызды осы турнирге тіркейсіз бе? Қатысу тегін.","Зарегистрировать гильдию на турнир? Участие бесплатно.","Register your guild? Entry is free.")))
     return gdDo(()=>api("POST",`/api/tournaments/${d.t}/register`,{guildId:d.g}),tri("Тіркелді","Зарегистрировано","Registered"));
   if(d.gd==="t-withdraw"&&confirm(tri("Тіркеуді қайтарып алу керек пе? Құрам өшіріледі.","Отозвать регистрацию? Состав будет удалён.","Withdraw? The roster will be cleared.")))
     return gdDo(()=>api("POST",`/api/tournaments/registrations/${d.reg}/withdraw`,{}),"✓");
+  if(d.gd==="r-full"){GD.ratingFull=GD.ratingFull===GD.game?null:GD.game;return gdPaint(gdHubHtml())}
   if(d.gd==="m-del"&&confirm(tri("Матч өшірілсін бе?","Удалить матч?","Delete this match?")))return gdDo(()=>api("DELETE",`/api/admin/tournaments/matches/${d.id}`,null,true),"✓");
   if(d.gd==="t-decide")return gdDo(()=>api("POST",`/api/admin/tournaments/registrations/${d.reg}/decide`,{approve:d.ok==="1"},true),"✓");
   if(d.gd==="t-status"){const msg=d.s==="ongoing"?tri("Турнир басталады: шешім күтіп тұрған тіркеулер қабылданбайды.","Турнир начнётся: ожидающие заявки будут отклонены.","Start: pending registrations will be rejected.")

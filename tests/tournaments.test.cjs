@@ -100,6 +100,12 @@ test("рейтинг: формула бекітілмейінше ұпай жо�
   assert.equal(ff.formula_version, 1);
   assert.deepEqual(ff.entries.map(e => [e.slug, e.points, e.rank]), [["ff-one", 110, 1], ["ff-two", 70, 2]]);
   assert.deepEqual([ff.entries[0].wins, ff.entries[1].losses], [1, 1], "жеңіс/жеңіліс рейтингте");
+  // Басшы баннерді ауыстырғанда рейтинг карточкасы бірден жаңарады (кэш тазаланады)
+  assert.equal(ff.entries[0].banner_url, null);
+  const url = `${SUPA}/storage/v1/object/public/guild-media/guilds/${ff1}/banner-${"a".repeat(32)}.png`;
+  sql(`update public.guilds set banner_url = '${url}' where id = '${ff1}'`);
+  assert.equal((await s.call("DELETE", `/api/guilds/${ff1}/media/logo`, undefined, A)).status, 200, "медиа өзгерісі кэшті тазалайды");
+  assert.equal((await s.call("GET", "/api/games/free-fire/rating")).body.entries[0].banner_url, url);
   const so = (await s.call("GET", "/api/games/standoff-2/rating")).body;
   assert.deepEqual(so.entries, [], "Standoff 2 рейтингіне Free Fire нәтижесі әсер етпеді");
   assert.equal((await s.call("GET", "/api/games/standoff-2/guilds")).body.guilds.find(g => g.slug === "so-one").points, 0);

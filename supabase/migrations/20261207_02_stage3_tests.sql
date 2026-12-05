@@ -291,6 +291,9 @@ select pg_temp.is_true('К23. Жеңіс ұпайы F1-ге (15), марапат
   and (select events from public.tournament_awards where tournament_id = pg_temp.tid('test3-cup2')) = 3$$);
 select pg_temp.fails('К24. Қайта марапатталмайды', $$select public.a782_admin_award_tournament_rating(null, pg_temp.tid('test3-cup2'))$$, 'P0001');
 select pg_temp.denied('К25. authenticated матч енгізе алмайды', 'authenticated', $$select public.a782_admin_record_match(null, null, null, null, 1, 0, '')$$);
+update public.guilds set banner_url = 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || id || '/banner-' || md5(slug) || '.png' where slug in ('test3-f1', 'test3-f3');
+select pg_temp.is_true('К26. TOP 3 карточкасында гильдияның нақты баннері (рейтинг API)', $$(select e->>'banner_url' from jsonb_array_elements(public.a782_game_rating('test3-ff')->'entries') e where e->>'slug' = 'test3-f1') like '%/guilds/' || pg_temp.gid('test3-f1') || '/banner-%'$$);
+select pg_temp.is_true('К27. Баннер тек 1–3 орынға беріледі', $$not exists (select 1 from jsonb_array_elements(public.a782_game_rating('test3-ff')->'entries') e where (e->>'rank')::int > 3 and e->>'banner_url' is not null)$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$

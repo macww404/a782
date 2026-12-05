@@ -701,7 +701,7 @@ begin
     'formula_version', (select f.version from public.rating_formulas f where f.game = v_game and f.status = 'approved'),
     'entries', (
       with eligible as (
-        select g.id, g.slug, g.name, g.logo_url, g.accent_color from public.guilds g
+        select g.id, g.slug, g.name, g.logo_url, g.banner_url, g.accent_color from public.guilds g
          where g.game = v_game and g.status = 'active'
            and exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null)
       ), now_pts as (
@@ -721,6 +721,7 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object(
                'rank', r.rnk, 'prev_rank', pr.rnk, 'change', pr.rnk - r.rnk,
                'id', g.id, 'slug', g.slug, 'name', g.name, 'logo_url', g.logo_url, 'accent_color', g.accent_color,
+               'banner_url', case when r.rnk <= 3 then g.banner_url end,
                'points', r.points, 'tournaments', r.tournaments,
                'wins', coalesce(st.wins, 0), 'draws', coalesce(st.draws, 0), 'losses', coalesce(st.losses, 0)
              ) order by r.rnk, g.name), '[]'::jsonb)
@@ -1179,6 +1180,9 @@ select pg_temp.is_true('К23. Жеңіс ұпайы F1-ге (15), марапат
   and (select events from public.tournament_awards where tournament_id = pg_temp.tid('test3-cup2')) = 3$$);
 select pg_temp.fails('К24. Қайта марапатталмайды', $$select public.a782_admin_award_tournament_rating(null, pg_temp.tid('test3-cup2'))$$, 'P0001');
 select pg_temp.denied('К25. authenticated матч енгізе алмайды', 'authenticated', $$select public.a782_admin_record_match(null, null, null, null, 1, 0, '')$$);
+update public.guilds set banner_url = 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || id || '/banner-' || md5(slug) || '.png' where slug in ('test3-f1', 'test3-f3');
+select pg_temp.is_true('К26. TOP 3 карточкасында гильдияның нақты баннері (рейтинг API)', $$(select e->>'banner_url' from jsonb_array_elements(public.a782_game_rating('test3-ff')->'entries') e where e->>'slug' = 'test3-f1') like '%/guilds/' || pg_temp.gid('test3-f1') || '/banner-%'$$);
+select pg_temp.is_true('К27. Баннер тек 1–3 орынға беріледі', $$not exists (select 1 from jsonb_array_elements(public.a782_game_rating('test3-ff')->'entries') e where (e->>'rank')::int > 3 and e->>'banner_url' is not null)$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$

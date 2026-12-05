@@ -701,7 +701,7 @@ begin
     'formula_version', (select f.version from public.rating_formulas f where f.game = v_game and f.status = 'approved'),
     'entries', (
       with eligible as (
-        select g.id, g.slug, g.name, g.logo_url, g.accent_color from public.guilds g
+        select g.id, g.slug, g.name, g.logo_url, g.banner_url, g.accent_color from public.guilds g
          where g.game = v_game and g.status = 'active'
            and exists (select 1 from public.guild_alliance_memberships a where a.guild_id = g.id and a.left_at is null)
       ), now_pts as (
@@ -721,6 +721,7 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object(
                'rank', r.rnk, 'prev_rank', pr.rnk, 'change', pr.rnk - r.rnk,
                'id', g.id, 'slug', g.slug, 'name', g.name, 'logo_url', g.logo_url, 'accent_color', g.accent_color,
+               'banner_url', case when r.rnk <= 3 then g.banner_url end,
                'points', r.points, 'tournaments', r.tournaments,
                'wins', coalesce(st.wins, 0), 'draws', coalesce(st.draws, 0), 'losses', coalesce(st.losses, 0)
              ) order by r.rnk, g.name), '[]'::jsonb)
