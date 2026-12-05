@@ -597,7 +597,7 @@ function isAdmin(req) {
   const tok = req.headers["x-admin-token"];
   const grant = tok && adminTokens.get(tok);
   const user = userFrom(req);
-  if (grant && grant.exp > Date.now() && isOwnerAccount(user) && grant.userId === user.id) return true;
+  if (grant && grant.exp > Date.now() && isOwnerAccount(user) && grant.userId === user.id && grant.session === sessionKey(bearer(req))) return true;
   if (tok) adminTokens.delete(tok);
   return false;
 }
@@ -1098,8 +1098,12 @@ async function route(req, url, user, body) {
     return [200, { token, user: pubUser(u) }];
   }
   if (m === "POST" && p === "/api/logout") {
-    delete db.sessions[sessionKey(bearer(req))];
-    saveDB();
+    const key = sessionKey(bearer(req));
+    if (key && db.sessions[key]) {
+      delete db.sessions[key];
+      for (const [t, g] of adminTokens) if (g.session === key) adminTokens.delete(t);
+      saveDB();
+    }
     return [200, { ok: true }];
   }
   if (m === "GET" && p === "/api/me") return [200, { user: pubUser(need()) }];
@@ -1282,7 +1286,7 @@ async function route(req, url, user, body) {
 
   if (m === "POST" && p === "/api/admin/login") {
     if (!isOwnerAccount(user)) fail(403, "admin_required");
-    const ip = clientIp(req);
+    const ip = "owner:" + user.id;
     const hit = pinHits.get(ip) || { n: 0, t: Date.now() };
     if (Date.now() - hit.t > 15 * 60e3) { hit.n = 0; hit.t = Date.now(); }
     if (hit.n >= 10) fail(429, "too_many");
@@ -1291,7 +1295,7 @@ async function route(req, url, user, body) {
     const ok = pin.length === ADMIN_PIN.length && crypto.timingSafeEqual(Buffer.from(pin), Buffer.from(ADMIN_PIN));
     if (!ok) { hit.n++; pinHits.set(ip, hit); fail(403, "bad_pin"); }
     const tok = crypto.randomBytes(24).toString("hex");
-    adminTokens.set(tok, { userId: user.id, exp: Date.now() + 12 * 3600e3 });
+    adminTokens.set(tok, { userId: user.id, session: sessionKey(bearer(req)), exp: Date.now() + 12 * 3600e3 });
     return [200, { token: tok }];
   }
   if (p.startsWith("/api/admin/")) {

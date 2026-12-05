@@ -6298,7 +6298,14 @@ addEventListener("hashchange",()=>render());
 .gd-pod.p1 .gd-pglow{inset:-26px -20px -34px;opacity:.6;animation:gdbreath 6s ease-in-out infinite;will-change:opacity}
 @keyframes gdbreath{50%{opacity:.95}}
 .gd-pod.has-bn{color:#fff}
-.gd-pod>*:not(.gd-prim):not(.gd-pface):not(.gd-pglow):not(.gd-medal):not(.gd-crown){position:relative;z-index:1}.gd-medal,.gd-crown{z-index:3}
+.gd-psparks{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:2}
+.gd-psparks i{position:absolute;bottom:-6px;width:4px;height:4px;border-radius:50%;background:radial-gradient(circle,#fff4cf 0,#f0c75e 45%,rgba(240,199,94,0) 70%);opacity:0;animation:gdspark 7s linear infinite;will-change:transform,opacity}
+.gd-psparks i:nth-child(1){left:14%;animation-delay:0s}.gd-psparks i:nth-child(2){left:31%;animation-delay:2.3s;width:3px;height:3px}.gd-psparks i:nth-child(3){left:52%;animation-delay:4.1s}
+.gd-psparks i:nth-child(4){left:68%;animation-delay:1.2s;width:3px;height:3px}.gd-psparks i:nth-child(5){left:83%;animation-delay:5.4s}.gd-psparks i:nth-child(6){left:44%;animation-delay:3.3s;width:2px;height:2px}
+@keyframes gdspark{0%{transform:translate3d(0,0,0);opacity:0}15%{opacity:.85}70%{opacity:.5}100%{transform:translate3d(6px,-210px,0);opacity:0}}
+@media(max-width:560px){.gd-psparks i:nth-child(n+4){display:none}}
+@media(prefers-reduced-motion:reduce){.gd-psparks{display:none}}body.calm .gd-psparks{display:none}
+.gd-pod>*:not(.gd-prim):not(.gd-pface):not(.gd-pglow):not(.gd-medal):not(.gd-crown):not(.gd-psparks){position:relative;z-index:1}.gd-medal,.gd-crown{z-index:3}
 /* медаль (2,3): көлемді металл тиын */
 .gd-medal{position:absolute;top:-19px;left:50%;transform:translateX(-50%);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
   font-weight:900;font-size:1rem;color:color-mix(in srgb,var(--m2) 85%,#000);text-shadow:0 1px 0 rgba(255,255,255,.55);
@@ -6434,6 +6441,7 @@ const gdColor=c=>/^#[0-9a-f]{6}$/i.test(String(c||""))?c:"";
 const gdImg=u=>/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/guild-media\//.test(String(u||""))?u:"";
 const gdInit=n=>esc(String(n||"?").trim().slice(0,2).toUpperCase());
 const gdOwner=()=>!!(ADMIN&&ownerView?.());
+const gdRd=v=>{const s=String(v||"");if(s==="Финал")return tri("Финал","Финал","Final");const m=s.match(/^1\/(\d+) финал$/);return m?tri(s,`1/${m[1]} финала`,`Round of ${2*Number(m[1])}`):s};
 const gdDate=v=>{if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":(LANG==="ru"||LANG==="en"?d.toLocaleString(LANG==="ru"?"ru-RU":"en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}))};
 const gdTStatus=s=>({draft:tri("Жоба","Черновик","Draft"),registration:tri("Тіркеу ашық","Регистрация открыта","Registration open"),ongoing:tri("Жүріп жатыр","Идёт","Live"),
   finished:tri("Аяқталды","Завершён","Finished"),cancelled:tri("Болдырылмады","Отменён","Cancelled")}[s]||esc(s));
@@ -6569,7 +6577,7 @@ function gdRatingHtml(){
   const wl=e=>`<span class="gd-wl">${tri("Жеңіс","Побед","W")} ${Number(e.wins)||0} · ${tri("Жеңіліс","Пораж.","L")} ${Number(e.losses)||0}</span>`;
   const top=list.slice(0,3),full=GD.ratingFull===GD.game,rest=list.slice(3,full?list.length:10);
   const pod=e=>{const bn=gdImg(e.banner_url),n=Math.min(Number(e.rank),3);
-    return `<a class="gd-pod p${n}${bn?" has-bn":""}" href="#guilds/${esc(e.slug)}" aria-label="${esc(`#${e.rank} ${e.name}`)}"><span class="gd-pglow" aria-hidden="true"></span><span class="gd-prim" aria-hidden="true"></span>
+    return `<a class="gd-pod p${n}${bn?" has-bn":""}" href="#guilds/${esc(e.slug)}" aria-label="${esc(`#${e.rank} ${e.name}`)}"><span class="gd-pglow" aria-hidden="true"></span><span class="gd-prim" aria-hidden="true"></span>${n===1?'<span class="gd-psparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>':""}
     <span class="gd-pface" aria-hidden="true">${bn?`<img class="gd-podbn" src="${esc(bn)}" alt="" loading="lazy">`:""}</span>
     ${n===1?`<span class="gd-crown">${gdCrown3d}</span>`:`<span class="gd-medal">${Number(e.rank)}</span>`}<span class="gd-prank">${n===1?"TOP 1":"#"+Number(e.rank)}</span>${gdRLogo(e,"gd-podlogo")}
     <h3>${esc(e.name)}</h3><span class="gd-podpts"><b>${Number(e.points)||0}</b> ${gdT.points()}</span>${wl(e)}${gdChange(e)}</a>`};
@@ -6623,7 +6631,7 @@ function gdFixturesHtml(t){
   if(hasBk)return gdBracketHtml(t)+(fx.length?`<h2 style="margin-top:16px">${tri("Менің матчым","Мой матч","My match")}</h2><div class="gd-bracket">${fx.map(card).join("")}</div>`:"");
   return `<h2 style="margin-top:16px">${tri("Турнир торы","Турнирная сетка","Bracket")}</h2>
     ${next?`<div class="gd-next"><span>${tri("Келесі матч","Следующий матч","Next match")}: <b>${esc(next.a.name)} — ${esc(next.b.name)}</b></span><b class="gd-cd" data-cd="${esc(next.at)}">${gdCd(next.at)}</b></div>`:""}
-    <div class="gd-bracket">${rounds.map(r=>`<div class="gd-round"><h3>${esc(r)}</h3>${fx.filter(f=>(f.round||"—")===r).map(card).join("")}</div>`).join("")}</div>`;
+    <div class="gd-bracket">${rounds.map(r=>`<div class="gd-round"><h3>${esc(gdRd(r))}</h3>${fx.filter(f=>(f.round||"—")===r).map(card).join("")}</div>`).join("")}</div>`;
 }
 // Матч тексеру күйі мен дәлел түрі (жалған нәтижеден қорғау)
 const gdRV=v=>({disputed:tri("Даулы","Спорный","Disputed"),evidence_requested:tri("Дәлел сұралды","Запрошены доказательства","Evidence requested"),
@@ -6675,7 +6683,7 @@ function gdBracketHtml(t){
     <div class="gd-bk-cv" style="width:${TW}px;height:${HT}px"><svg width="${TW}" height="${HT}">${lines}</svg>${heads}${cards}</div>
     <div class="gd-bk-hint">${tri("Жылжыту: сүйреңіз · Масштаб: екі саусақ","Перемещение: тяните · Масштаб: два пальца","Drag to pan · Pinch to zoom")}</div></div>
   <div class="gd-bk-edit"></div>
-  ${next?`<div class="gd-cdbox"><span>${tri("Келесі матч","Следующий матч","Next match")}: <b>${esc(next.a.name)} — ${esc(next.b.name)}</b><br><small class="gd-sub">${esc(next.round||"")} · ${gdDate(next.at)}</small></span><b class="gd-cds" data-cds="${esc(next.at)}">${gdCdS(next.at)}</b></div>`:""}`;
+  ${next?`<div class="gd-cdbox"><span>${tri("Келесі матч","Следующий матч","Next match")}: <b>${esc(next.a.name)} — ${esc(next.b.name)}</b><br><small class="gd-sub">${esc(gdRd(next.round))} · ${gdDate(next.at)}</small></span><b class="gd-cds" data-cds="${esc(next.at)}">${gdCdS(next.at)}</b></div>`:""}`;
 }
 // Zoom / pan / pinch / fullscreen — әр сызылғаннан кейін қайта байланады
 const gdBkState=new WeakMap();
@@ -6719,7 +6727,7 @@ setInterval(()=>document.querySelectorAll("[data-cd]").forEach(el=>{el.textConte
 function gdStandHtml(t){
   const st=t.standings||[],ms=t.matches||[];if(!ms.length)return "";
   return `<h2 style="margin-top:16px">${tri("Матчтар","Матчи","Matches")}</h2><div class="gd-stand"><span></span><b>${tri("Ж","В","W")}</b><b>${tri("Т","Н","D")}</b><b>${tri("Ұ","П","L")}</b>${st.map(x=>`<a href="#guilds/${esc(x.slug)}" class="gd-link">${esc(x.name)}</a><span>${Number(x.wins)}</span><span>${Number(x.draws)}</span><span>${Number(x.losses)}</span>`).join("")}</div>
-  <ul class="gd-list">${ms.map(m=>`<li><span>${m.round?`<small class="gd-sub">${esc(m.round)}</small> `:""}${esc(m.a.name)} <b>${Number(m.score_a)}:${Number(m.score_b)}</b> ${esc(m.b.name)}</span></li>`).join("")}</ul>`;
+  <ul class="gd-list">${ms.map(m=>`<li><span>${m.round?`<small class="gd-sub">${esc(gdRd(m.round))}</small> `:""}${esc(m.a.name)} <b>${Number(m.score_a)}:${Number(m.score_b)}</b> ${esc(m.b.name)}</span></li>`).join("")}</ul>`;
 }
 function gdTourHtml(slug){
   const {tournament:t}=GD.tour[slug];const my=t.my,hasBk=(t.fixtures||[]).some(f=>f.br);
@@ -6752,7 +6760,7 @@ function gdFxAdminHtml(t,appr){
   const FS={scheduled:tri("жоспарланған","запланирован","scheduled"),confirmed:tri("расталды","подтверждён","confirmed"),cancelled:tri("болдырылмады","отменён","cancelled"),
     pending:tri("күтуде","ожидает","pending"),accepted:tri("қабылданды","принят","accepted"),rejected:tri("қабылданбады","отклонён","rejected")},fs=v=>FS[v]||esc(v);
   const row=f=>{const rp=(f.reports||[]).find(r=>r.status==="pending");
-    return `<li class="gd-fxadm"><div><b>${esc(f.a)}</b> ${f.status==="confirmed"?`<b>${Number(f.score_a)}:${Number(f.score_b)}</b>`:"vs"} <b>${esc(f.b)}</b> <small class="gd-sub">${esc(f.round||"")} · ${f.at?gdDate(f.at):"—"} · ${fs(f.status)}</small></div>
+    return `<li class="gd-fxadm"><div><b>${esc(f.a)}</b> ${f.status==="confirmed"?`<b>${Number(f.score_a)}:${Number(f.score_b)}</b>`:"vs"} <b>${esc(f.b)}</b> <small class="gd-sub">${esc(gdRd(f.round))} · ${f.at?gdDate(f.at):"—"} · ${fs(f.status)}</small></div>
     ${f.status==="scheduled"&&(gdRV(f.review)||f.require_video)?`<div class="gd-row">${gdRV(f.review)?`<span class="gd-rv ${esc(f.review)}">${gdRV(f.review)}</span>`:""}${f.require_video?`<span class="gd-rv video">${tri("Видео міндетті","Нужно видео","Video required")}</span>`:""}</div>`:""}
     ${f.review_note&&f.status==="scheduled"?`<p class="gd-rvnote">${esc(f.review_note)}</p>`:""}
     ${(f.reports||[]).map(r=>`<div class="gd-sub">${tri("Есеп","Отчёт","Report")}: ${esc(r.guild)} — ${Number(r.score_a)}:${Number(r.score_b)} · ${fs(r.status)} · <a href="${esc(r.proof_url)}" target="_blank" rel="noopener noreferrer nofollow">${gdPK(r.proof_kind||"screenshot")}</a>${r.note?" · "+esc(r.note):""}</div>`).join("")}
@@ -6795,7 +6803,7 @@ function gdTourAdminHtml(a){
       ${(t.registrations||[]).length?`<ul class="gd-list">${t.registrations.map(r=>regRow(t,r)).join("")}</ul>`:""}
       ${["draft","registration"].includes(t.status)?(()=>{const inT=new Set((t.registrations||[]).filter(r=>["pending","approved"].includes(r.status)).map(r=>r.guild.id));const free=(a.guilds||[]).filter(x=>!inT.has(x.id));
         return free.length?`<form class="gd-form gd-row gd-t-add" data-t="${esc(t.id)}"><select name="guildId" required aria-label="${tri("Гильдия","Гильдия","Guild")}"><option value="">${tri("Гильдияны тізімнен қосу…","Добавить гильдию из списка…","Add a guild from the list…")}</option>${free.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select><button class="gd-btn pri">${tri("Қосу","Добавить","Add")}</button></form>`:""})():""}
-      ${(t.matches||[]).length?`<ul class="gd-list">${t.matches.map(m=>`<li><span>${m.round?`<small class="gd-sub">${esc(m.round)}</small> `:""}${esc(m.a)} <b>${Number(m.score_a)}:${Number(m.score_b)}</b> ${esc(m.b)}</span>${t.status==="ongoing"?`<button class="gd-btn bad" data-gd="m-del" data-id="${esc(m.id)}" aria-label="${tri("Өшіру","Удалить","Delete")}">✕</button>`:""}</li>`).join("")}</ul>`:""}
+      ${(t.matches||[]).length?`<ul class="gd-list">${t.matches.map(m=>`<li><span>${m.round?`<small class="gd-sub">${esc(gdRd(m.round))}</small> `:""}${esc(m.a)} <b>${Number(m.score_a)}:${Number(m.score_b)}</b> ${esc(m.b)}</span>${t.status==="ongoing"?`<button class="gd-btn bad" data-gd="m-del" data-id="${esc(m.id)}" aria-label="${tri("Өшіру","Удалить","Delete")}">✕</button>`:""}</li>`).join("")}</ul>`:""}
       ${["registration","ongoing"].includes(t.status)?gdFxAdminHtml(t,appr):""}
       ${t.status==="ongoing"&&appr.length>1?`<form class="gd-form gd-row gd-t-match" data-t="${esc(t.id)}">${["guildA","guildB"].map((n,i)=>`<select name="${n}" required aria-label="${i?"B":"A"}"><option value="">${i?"B":"A"}</option>${appr.map(r=>`<option value="${esc(r.guild.id)}">${esc(r.guild.name)}</option>`).join("")}</select>`).join("")}
         <input name="scoreA" type="number" min="0" max="999" required style="width:70px" aria-label="A"><input name="scoreB" type="number" min="0" max="999" required style="width:70px" aria-label="B"><input name="round" maxlength="60" placeholder="${tri("Тур (міндетті емес)","Тур (необязательно)","Round (optional)")}"><button class="gd-btn pri">${tri("Матчты енгізу","Внести матч","Record match")}</button></form>`:""}
@@ -6814,8 +6822,13 @@ function gdTourAdminHtml(a){
   <ul class="gd-list">${(a.formulas||[]).map(fRow).join("")||`<li>${tri("Формула әлі жоқ — ұпай берілмейді","Формулы нет — очки не начисляются","No formula — no points are awarded")}</li>`}</ul>
   <form id="gd-f-new" class="gd-form gd-row" style="margin-top:10px"><input name="places" required placeholder="${tri("Орын ұпайлары: 100,70,50","Очки за места: 100,70,50","Place points: 100,70,50")}"><input name="participation" type="number" min="0" max="1000" required placeholder="${tri("Қатысу","Участие","Participation")}"><input name="min_guilds" type="number" min="2" max="256" required placeholder="min"><input name="match_win" type="number" min="0" max="1000" placeholder="${tri("Жеңіс үшін (міндетті емес)","За победу (необяз.)","Per win (optional)")}"><input name="note" maxlength="500" placeholder="${tri("Ескертпе","Заметка","Note")}"><button class="gd-btn">${tri("Жоба нұсқасын сақтау","Сохранить черновик","Save draft")}</button></form></div>`;
 }
+function gdHistHtml(h){
+  const K={tournament_place:tri("Турнирдегі орын","Место в турнире","Tournament place"),participation:tri("Қатысу","Участие","Participation"),verified_activity:tri("Расталған белсенділік","Подтверждённая активность","Verified activity"),manual_adjustment:tri("Owner түзетуі","Корректировка Owner","Owner adjustment")};
+  if(!(h||[]).length)return `<p class="gd-sub">${tri("Рейтинг ұпайы әлі берілмеген","Очки рейтинга ещё не начислялись","No rating points yet")}</p>`;
+  return `<ul class="gd-list">${h.map(e=>`<li><span>${esc(K[e.kind]||e.kind)}${e.tournament?` · ${esc(e.tournament)}`:""}<br><small class="gd-sub">${gdDate(e.at)} · ${esc(e.reason||"")}</small></span><span class="gd-role">${Number(e.points)>0?"+":""}${Number(e.points)||0}</span></li>`).join("")}</ul>`;
+}
 function gdProfileHtml(slug){
-  const {guild:g,canManage}=GD.prof[slug],ga=gdColor(g.accent_color)||"",ban=gdImg(g.banner_url),logo=gdImg(g.logo_url),v=g.viewer;
+  const {guild:g,canManage,ratingHistory}=GD.prof[slug],ga=gdColor(g.accent_color)||"",ban=gdImg(g.banner_url),logo=gdImg(g.logo_url),v=g.viewer;
   const by=r=>(g.members||[]).filter(m=>m.role===r);
   const li=m=>`<li><span>${esc(m.name)}</span><span class="gd-role ${m.role}">${gdRole(m.role)}</span></li>`;
   let act="";
@@ -6825,7 +6838,7 @@ function gdProfileHtml(slug){
   else if(v?.in_other_guild_same_game)act=`<span class="gd-chip">${tri("Сіз бұл ойында басқа гильдиядасыз","Вы в другой гильдии этой игры","You are in another guild for this game")}</span>`;
   else if(g.status==="active"&&g.in_alliance)act=`<button class="gd-btn pri" data-gd="apply" data-id="${esc(g.id)}">${gdT.apply()}</button>`;
   const tg=/^https:\/\/t\.me\//.test(g.telegram_url||"")?`<a class="gd-btn" href="${esc(g.telegram_url)}" target="_blank" rel="noopener noreferrer">Telegram ${ic("ext")}</a>`:"";
-  const tours=(g.tournaments||[]).length?`<ul class="gd-list">${g.tournaments.map(t=>`<li><span>${esc(t.title)}</span><span class="gd-role">${t.place?"#"+Number(t.place):esc(t.status)}</span></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Турнир тарихы әлі жоқ","Истории турниров пока нет","No tournament history yet")}</p>`;
+  const tours=(g.tournaments||[]).length?`<ul class="gd-list">${g.tournaments.map(t=>`<li><span>${esc(t.title)}</span><span class="gd-role">${t.place?"#"+Number(t.place):gdTStatus(t.status)}</span></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Турнир тарихы әлі жоқ","Истории турниров пока нет","No tournament history yet")}</p>`;
   const gs=gdGameOf(g.game);
   return `<p><a class="gd-btn" href="${gs?gdHubHref(gs,"guilds"):"#guilds"}">← ${esc(g.game)} · ${gdT.title()}</a></p>
   <div style="${ga?`--ga:${ga}`:""}"><div class="gd-pban" style="${ban?`background-image:url('${esc(ban)}')`:""}"></div>
@@ -6833,7 +6846,8 @@ function gdProfileHtml(slug){
   <div class="gd-ptitle"><h1>${esc(g.name)}</h1><div class="gd-chips"><span class="gd-chip">${esc(g.game)}</span>${g.status==="suspended"?`<span class="gd-chip warn">${gdT.suspended()}</span>`:""}</div></div>
   <div class="gd-actions">${act}${tg}${canManage?`<a class="gd-btn" href="#guilds/${esc(g.slug)}/manage">${gdT.manage()}</a>`:""}</div></div>
   <div class="gd-cols"><div class="gd-box"><h2>${tri("Гильдия туралы","О гильдии","About")}</h2><div class="gd-desc">${esc(g.description)||"—"}</div>
-  <h2 style="margin-top:16px">${tri("Турнирлер","Турниры","Tournaments")}</h2>${tours}</div>
+  <h2 style="margin-top:16px">${tri("Турнирлер","Турниры","Tournaments")}</h2>${tours}
+  <h2 style="margin-top:16px">${tri("Рейтинг тарихы","История рейтинга","Rating history")}</h2>${gdHistHtml(ratingHistory)}</div>
   <div class="gd-box"><div class="gd-stats"><div><b>${(g.members||[]).length}</b><span>${gdT.members()}</span></div><div><b>${Number(g.points)||0}</b><span>${gdT.points()}</span></div>
   <div><b>${g.joined_alliance_at?new Date(g.joined_alliance_at).getFullYear():"—"}</b><span>${tri("одақта","в альянсе","in alliance")}</span></div></div>
   <h2 style="margin-top:16px">${tri("Құрам","Состав","Roster")}</h2><ul class="gd-list">${[...by("leader"),...by("deputy"),...by("member")].map(li).join("")}</ul></div></div></div>`;

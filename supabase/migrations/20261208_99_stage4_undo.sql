@@ -270,6 +270,46 @@ begin
 end;
 $$;
 
+create or replace function public.a782_admin_record_results(p_actor uuid, p_tournament uuid, p_results jsonb)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  t record;
+  v_n int;
+begin
+  select * into t from public.tournaments where id = p_tournament for update;
+  if not found then raise exception 'Турнир табылмады' using errcode = 'P0002'; end if;
+  if t.status <> 'ongoing' then raise exception 'Нәтиже тек жүріп жатқан турнирге енгізіледі' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p_results) <> 'array' or jsonb_array_length(p_results) < 1 or jsonb_array_length(p_results) > 256 then
+    raise exception 'Нәтиже тізімі керек' using errcode = '22023';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_results) e
+              where jsonb_typeof(e) <> 'object' or jsonb_typeof(e->'place') <> 'number' or jsonb_typeof(e->'guild_id') <> 'string'
+                 or (e->>'guild_id') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                 or (e->>'place')::numeric <> floor((e->>'place')::numeric) or (e->>'place')::numeric not between 1 and 256) then
+    raise exception 'Нәтиже пішімі дұрыс емес' using errcode = '22023';
+  end if;
+  select count(*) into v_n from jsonb_array_elements(p_results);
+  if (select count(distinct e->>'guild_id') from jsonb_array_elements(p_results) e) <> v_n
+     or (select count(distinct (e->>'place')::int) from jsonb_array_elements(p_results) e) <> v_n then
+    raise exception 'Гильдия не орын қайталанады' using errcode = '22023';
+  end if;
+  -- Әр гильдия осы турнирге қабылданған болуы керек (демек осы ойынның гильдиясы)
+  if exists (select 1 from jsonb_array_elements(p_results) e
+              where not exists (select 1 from public.tournament_registrations r
+                                 where r.tournament_id = p_tournament and r.guild_id = (e->>'guild_id')::uuid and r.status = 'approved')) then
+    raise exception 'Нәтижеде турнирге қабылданбаған гильдия бар' using errcode = '23514';
+  end if;
+  insert into public.tournament_results (tournament_id, guild_id, game, place, recorded_by)
+  select p_tournament, (e->>'guild_id')::uuid, t.game, (e->>'place')::int, p_actor from jsonb_array_elements(p_results) e;
+  update public.tournaments set status = 'finished', ends_at = coalesce(ends_at, greatest(now(), starts_at)), updated_at = now() where id = p_tournament;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.results', 'tournament', p_tournament::text, jsonb_build_object('count', v_n));
+end;
+$$;
+
 drop trigger if exists guild_members_leader_perms_reset on public.guild_members;
 drop table if exists public.guild_sanctions;
 drop table if exists public.fixture_evidence;
@@ -285,6 +325,8 @@ drop function if exists public.a782_admin_confirm_fixture(uuid, uuid, integer, i
 drop function if exists public.a782_admin_decide_time_request(uuid, uuid, boolean);
 drop function if exists public.a782_request_fixture_time(uuid, text, uuid, uuid, timestamptz, text);
 drop function if exists public.a782_admin_sanctions(uuid);
+drop function if exists public.a782_guild_rating_history(text);
+drop function if exists public.a782_owner_alerts_claim(integer);
 drop function if exists public.a782_admin_review_queue();
 drop function if exists public.a782_admin_sanction_guild(uuid, uuid, uuid, text, text, uuid);
 drop function if exists public.a782_admin_set_fixture_video(uuid, uuid, boolean);

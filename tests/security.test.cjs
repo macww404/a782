@@ -105,6 +105,28 @@ test("PIN-ді 10 рет қате енгізсе, бұғатталады", async
     const o = s.auth((await s.call("POST", "/api/login", owner)).body.token);
     for (let i = 0; i < 10; i++) assert.equal((await s.call("POST", "/api/admin/login", { pin: "00000" + i }, o)).status, 403);
     assert.equal((await s.call("POST", "/api/admin/login", { pin: "654321" }, o)).status, 429);
+    assert.equal((await s.call("POST", "/api/admin/login", { pin: "654321" }, { ...o, "X-Forwarded-For": "10.9.9.9" })).status, 429, "IP ауыстыру бұғатты айналып өтпейді");
+  } finally { await s.stop(); }
+});
+
+test("Owner admin токені PIN енгізген сессияға байланған; сессиясыз logout базаға жазбайды", async () => {
+  const dir = workspace();
+  let s = await start(dir);
+  const owner = { email: "owner@gmail.com", password: "owner-pass-1", nick: "Owner" };
+  await s.call("POST", "/api/register", owner);
+  await s.stop();
+  s = await start(dir, { ADMIN_EMAIL: "owner@gmail.com", ADMIN_PIN: "654321" });
+  try {
+    const o1 = s.auth((await s.call("POST", "/api/login", owner)).body.token);
+    const o2 = s.auth((await s.call("POST", "/api/login", owner)).body.token);
+    const adm = (await s.call("POST", "/api/admin/login", { pin: "654321" }, o1)).body.token;
+    assert.equal((await s.call("GET", "/api/admin/orders", undefined, { ...o1, "x-admin-token": adm })).status, 200);
+    assert.equal((await s.call("GET", "/api/admin/orders", undefined, { ...o2, "x-admin-token": adm })).status, 403, "көшірілген admin токен басқа сессияда істемейді");
+    const before = fs.statSync(path.join(dir, "data.json")).mtimeMs;
+    for (let i = 0; i < 5; i++) assert.equal((await s.call("POST", "/api/logout", {})).status, 200);
+    assert.equal(fs.statSync(path.join(dir, "data.json")).mtimeMs, before, "сессиясыз logout базаны қайта жазбайды");
+    assert.equal((await s.call("POST", "/api/logout", {}, o1)).status, 200);
+    assert.equal((await s.call("GET", "/api/admin/orders", undefined, { ...o1, "x-admin-token": adm })).status, 403, "logout-тан кейін admin токен жарамсыз");
   } finally { await s.stop(); }
 });
 
