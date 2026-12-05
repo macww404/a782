@@ -604,7 +604,8 @@ select pg_temp.fails('ФИ4. Сол кілт басқа есеппен — қа�
 select pg_temp.fails('ФИ5. Кілтсіз енгізу жоқ', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 2, 1, 'BO3', null)$$, '22023');
 select pg_temp.fails('ФИ6. Дерекқор деңгейінде де бір кілт — бір матч (бірегей индекс)', $$insert into public.tournament_matches (tournament_id, game, guild_a, guild_b, score_a, score_b, request_id)
   values (pg_temp.tid('test4-m1'), 'Test4 FF', pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 2, 1, 'a7820000-0000-4000-8000-00000000c001')$$, '23505');
-select pg_temp.is_true('ФИ7. Басқа кілтпен екінші матч жазылады (2 матч)', $$(public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 0, 2, 'BO3', 'a7820000-0000-4000-8000-00000000c002')->>'replayed')::boolean = false$$);
+select pg_temp.fails('ФИ6а. Бетті жаңартып (жаңа кілт) сол турдағы сол жұпты қайта енгізу — қате, ұпай екі еселенбейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 1, 2, ' bo3 ', 'a7820000-0000-4000-8000-00000000c009')$$, '23505');
+select pg_temp.is_true('ФИ7. Заңды қайта ойын басқа тур атауымен жазылады (2 матч)', $$(public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 0, 2, 'Қайта ойын', 'a7820000-0000-4000-8000-00000000c002')->>'replayed')::boolean = false$$);
 select pg_temp.ok('ФИ7а. X1–X2 үшін матч кестесі құрылды', $$select public.a782_admin_create_fixture(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 'M1-кесте', now() + interval '1 day')$$);
 select pg_temp.fails('ФИ7б. Жоспарланған матчы бар жұпқа қолмен матч енгізілмейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, 'BO3', 'a7820000-0000-4000-8000-00000000c003')$$, 'P0001');
 select pg_temp.is_true('ФИ8. Барлығы 2 матч', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 2$$);
@@ -625,6 +626,18 @@ select pg_temp.ok('ФК7. Нәтиже: 1 X1, 2-орын бос, 3 X2, 4 X4', $$
     from unnest(array[1, 2, 4], array[1, 3, 4]) u(g, p)))$$);
 select pg_temp.ok('ФК8. min_guilds: шеттетілген де бастапқы құрамда саналады (4) — ұпай беріледі', $$select public.a782_admin_award_tournament_rating(null, pg_temp.tid('test4-q4'))$$);
 select pg_temp.is_true('ФК9. X3 ұпай алмайды; X1 = 50 (жартылай финал) + 0 (техникалық финал) + 100', $$pg_temp.pts('test4-q4', 'test4-x3') = 0 and pg_temp.pts('test4-q4', 'test4-x1') = 50 + 100$$);
+
+-- ФД. Codex 3-тексерісі (1ea9816)
+select pg_temp.fails('ФД1. Бұрынғы кілт, есеп NULL — replay емес, қате', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), null, 1, 'BO3', 'a7820000-0000-4000-8000-00000000c001')$$, '23505');
+select pg_temp.fails('ФД2. Нәтиже тізімі NULL — турнир аяқталмайды', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-m1'), null)$$, '22023');
+select pg_temp.is_true('ФД3. test4-m1 әлі жүріп жатыр', $$(select status from public.tournaments where id = pg_temp.tid('test4-m1')) = 'ongoing'$$);
+select pg_temp.ok('ФД4. Есепсіз матчқа X1 қосымша дәлел жіберді', $$select public.a782_submit_fixture_evidence(pg_temp.acc(1001), 'guild_leader', (select id from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-m1') and status = 'scheduled'), pg_temp.gid('test4-x1'), 'https://example.com/m1.mp4', 'video', '')$$);
+select pg_temp.is_true('ФД5. Кезекте есеп жоқ матчтың мерзімі жоқ (deadline_at = null, overdue = false)', $$exists (select 1 from jsonb_array_elements(public.a782_admin_review_queue()) q
+  where q->>'id' = (select id from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-m1') and status = 'scheduled')::text and q->'deadline_at' = 'null'::jsonb and not (q->>'overdue')::boolean)$$);
+select pg_temp.is_true('ФД6. Аяқталған турнирде жеңімпаз X1 кейін шеттетілді', $$public.a782_admin_sanction_guild(null, pg_temp.tid('test4-q4'), pg_temp.gid('test4-x1'), 'disqualify', 'Кейін дәлелденген алаяқтық', null) = 0$$);
+select pg_temp.is_true('ФД7. X1-дің 1-орны босады (басқаға ауыспады), ұпайы қайтарылды', $$not exists (select 1 from public.tournament_results where tournament_id = pg_temp.tid('test4-q4') and guild_id = pg_temp.gid('test4-x1'))
+  and not exists (select 1 from public.tournament_results where tournament_id = pg_temp.tid('test4-q4') and place = 1)
+  and pg_temp.pts('test4-q4', 'test4-x1') = 0$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$
