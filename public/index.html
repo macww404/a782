@@ -3046,11 +3046,11 @@ function chrome(){
   $("#dnav").setAttribute("aria-label",brand);
   $("#tabbar").setAttribute("aria-label",brand);
   const nav=[
-    ["home","home","home"],["chats","chats","users"],["minecraft","mc","cube"],
+    ["home","home","home"],["chats","chats","users"],["guilds","guilds","shield"],["minecraft","mc","cube"],
     ["giveaways","gw","gift"],["streams","st","radio"],["vip","vip","shield"],["me","me","user"]
   ];
   $("#dnav").innerHTML=nav.map(([route,label,icon])=>
-    `<a href="#${route}" data-r="${route}">${ic(icon)}<span>${route==="vip"?"VIP":t(label)}</span></a>`
+    `<a href="#${route}" data-r="${route}">${ic(icon)}<span>${route==="vip"?"VIP":route==="guilds"?tri("Гильдиялар","Гильдии","Guilds"):t(label)}</span></a>`
   ).join("");
   const dock=[["home","home","home","home"],["chats","chats","users","chats"],["minecraft","minecraft","cube","mc"],["giveaways","giveaways","gift","gw"],["me","me","user","me"]];
   $("#tabbar").innerHTML=dock.map(([route,key,icon,label])=>
@@ -4287,7 +4287,7 @@ function revealTitleWords(heading){
 }
 function render(keep){
   if(!D)return;
-  const r=location.hash.slice(1)||"home";
+  const r=(location.hash.slice(1)||"home").split("/")[0];
   const key=r==="giveaways"?"gw":r==="minecraft"?"mc":r==="streams"?"streams":PAGES[r]?r:"home";
   const pageKey=key==="gw"?"gw":key==="mc"?"minecraft":key;
   const fn=key==="gw"?pGw:key==="mc"?pMc:key==="streams"?pStreams:PAGES[key]||pHome;
@@ -6200,5 +6200,224 @@ addEventListener("hashchange",()=>render());
 })();
 
 </script>
+<style id="gd-css">
+.gd-head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin:6px 0 18px}
+.gd-head h1{margin:0}.gd-sub{color:var(--mute);opacity:.8;margin:4px 0 0;font-size:.95rem}
+.gd-filters{display:flex;gap:8px;flex-wrap:wrap}
+.gd-filters input,.gd-filters select,.gd-form input,.gd-form textarea,.gd-form select{background:var(--input);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;min-width:0}
+.gd-filters input{width:min(260px,100%)}
+.gd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.gd-card{--ga:var(--acc);position:relative;display:block;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--panel);color:inherit;text-decoration:none;transition:transform .25s var(--ease),border-color .25s}
+.gd-card:hover{transform:translateY(-2px);border-color:var(--ga)}
+.gd-cover{height:92px;background:linear-gradient(135deg,color-mix(in srgb,var(--ga) 55%,#000),var(--bg2));background-size:cover;background-position:center}
+.gd-body{display:flex;gap:12px;align-items:center;padding:0 14px 14px;margin-top:-26px}
+.gd-logo{flex:none;width:56px;height:56px;border-radius:14px;border:2px solid var(--ga);background:var(--bg2) center/cover;display:grid;place-items:center;font-weight:800;color:var(--ga);overflow:hidden}
+.gd-logo img,.gd-plogo img{width:100%;height:100%;object-fit:cover}
+.gd-meta{min-width:0;padding-top:28px}.gd-meta h3{margin:0;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gd-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:.78rem;color:var(--mute)}
+.gd-chip{border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+.gd-chip.warn{border-color:var(--bad);color:var(--bad)}
+.gd-state{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:var(--radius)}
+.gd-skel{height:170px;border-radius:var(--radius);background:linear-gradient(90deg,var(--panel),var(--raised),var(--panel));background-size:200% 100%;animation:gdsk 1.2s linear infinite}
+@keyframes gdsk{to{background-position:-200% 0}}
+.gd-mine{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.gd-mine a{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:inherit;text-decoration:none;font-size:.9rem}
+.gd-mine b{color:var(--acc)}
+.gd-pban{--ga:var(--acc);height:clamp(140px,26vw,260px);border-radius:var(--radius);background:linear-gradient(135deg,color-mix(in srgb,var(--ga) 60%,#000),var(--bg2)) center/cover;border:1px solid var(--line)}
+.gd-phead{display:flex;gap:16px;align-items:end;padding:0 16px;margin-top:-44px;flex-wrap:wrap}
+.gd-plogo{width:96px;height:96px;border-radius:22px;border:3px solid var(--ga,var(--acc));background:var(--bg2);display:grid;place-items:center;font-size:1.8rem;font-weight:800;overflow:hidden}
+.gd-ptitle{flex:1;min-width:200px}.gd-ptitle h1{margin:0}
+.gd-actions{display:flex;gap:8px;flex-wrap:wrap}
+.gd-cols{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:18px}
+@media(max-width:820px){.gd-cols{grid-template-columns:1fr}}
+.gd-box{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:16px}
+.gd-box h2{font-size:1rem;margin:0 0 10px}
+.gd-desc{white-space:pre-line;line-height:1.55;color:var(--ink)}
+.gd-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.gd-stats b{display:block;font-size:1.25rem;color:var(--ga,var(--acc))}.gd-stats span{font-size:.78rem;color:var(--mute)}
+.gd-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.gd-list li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--bg2)}
+.gd-role{font-size:.75rem;color:var(--mute)}.gd-role.leader{color:var(--acc)}
+.gd-form{display:grid;gap:10px}.gd-form label{display:grid;gap:4px;font-size:.85rem;color:var(--mute)}
+.gd-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gd-demo{font-size:.78rem;color:var(--mute);opacity:.7}
+.gd-btn{border:1px solid var(--line);background:var(--raised);color:var(--ink);border-radius:10px;padding:7px 12px;font:inherit;font-size:.85rem;cursor:pointer}
+.gd-btn.pri{background:var(--acc);color:var(--accent-ink);border-color:var(--acc)}.gd-btn.bad{border-color:var(--bad);color:var(--bad)}
+.gd-btn:disabled{opacity:.5;cursor:not-allowed}
+</style>
+<script>
+// ГИЛЬДИЯЛАР (2-кезең). Барлық дерек сервер API-інен; рұқсат батырмалары тек көрініс үшін — нақты тексеріс серверде.
+const GD={list:null,games:[],err:null,mine:null,prof:{},manage:{},admin:null,adminGames:null,q:"",game:""};
+const gdT={
+  title:()=>tri("Гильдиялар","Гильдии","Guilds"),
+  sub:()=>tri("A782 одағындағы тәуелсіз гильдиялар","Независимые гильдии альянса A782","Independent guilds of the A782 alliance"),
+  search:()=>tri("Атауы бойынша іздеу","Поиск по названию","Search by name"),
+  all:()=>tri("Барлық ойын","Все игры","All games"),
+  members:()=>tri("мүше","участн.","members"), points:()=>tri("ұпай","очков","pts"),
+  empty:()=>tri("Әзірге гильдия жоқ","Гильдий пока нет","No guilds yet"),
+  nores:()=>tri("Ештеңе табылмады","Ничего не найдено","Nothing found"),
+  err:()=>tri("Гильдияларды жүктеу мүмкін болмады. Кейінірек қайталаңыз.","Не удалось загрузить гильдии. Попробуйте позже.","Could not load guilds. Try again later."),
+  retry:()=>tri("Қайталау","Повторить","Retry"), mine:()=>tri("Менің гильдияларым","Мои гильдии","My guilds"),
+  leader:()=>tri("Басшы","Лидер","Leader"), deputy:()=>tri("Орынбасар","Заместитель","Deputy"), member:()=>tri("Мүше","Участник","Member"),
+  apply:()=>tri("Қосылуға өтініш","Подать заявку","Apply to join"), manage:()=>tri("Басқару","Управление","Manage"),
+  suspended:()=>tri("Тоқтатылған","Приостановлена","Suspended")
+};
+const gdRole=r=>r==="leader"?gdT.leader():r==="deputy"?gdT.deputy():gdT.member();
+const gdColor=c=>/^#[0-9a-f]{6}$/i.test(String(c||""))?c:"";
+const gdImg=u=>/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/guild-media\//.test(String(u||""))?u:"";
+const gdInit=n=>esc(String(n||"?").trim().slice(0,2).toUpperCase());
+const gdErr=e=>({forbidden:tri("Рұқсат жоқ","Нет доступа","Access denied"),telegram_required:tri("Алдымен Telegram аккаунтын байланыстырыңыз (IBX кілті)","Сначала привяжите Telegram (ключ IBX)","Link your Telegram first (IBX key)"),
+  conflict:tri("Бұл әрекет қазір мүмкін емес (қайталану немесе бір ойында басқа гильдия)","Действие невозможно (повтор или другая гильдия в этой игре)","Not possible (duplicate or another guild in this game)"),
+  state:tri("Гильдия күйі бұл әрекетке рұқсат бермейді","Статус гильдии не позволяет это действие","Guild status does not allow this"),
+  rate_limited:tri("Тым жиі. Біраздан кейін қайталаңыз","Слишком часто, попробуйте позже","Too many requests, try later"),
+  invalid:tri("Дерек қате толтырылған","Неверные данные","Invalid data"),not_found:tri("Табылмады","Не найдено","Not found"),
+  image_bad_format:tri("Тек PNG, JPEG немесе WebP","Только PNG, JPEG или WebP","PNG, JPEG or WebP only"),image_too_small:tri("Сурет тым кішкентай","Изображение слишком маленькое","Image too small"),
+  image_bad_ratio:tri("Пропорция сәйкес емес (логотип 1:1, баннер 3:1)","Неверные пропорции (лого 1:1, баннер 3:1)","Wrong ratio (logo 1:1, banner 3:1)"),
+  too_large:tri("Файл тым үлкен","Файл слишком большой","File too large"),reason_required:tri("Себебін жазыңыз","Укажите причину","Enter a reason")}[e?.code]||errMsg(e));
+
+function gdRoute(){const p=(location.hash.slice(1)||"").split("/");return {slug:p[1]||"",sub:p[2]||""}}
+function pGuilds(){
+  const {slug,sub}=gdRoute();
+  queueMicrotask(()=>gdLoad(slug,sub));
+  return `<div id="gd-root">${slug?`<div class="gd-skel" style="height:240px"></div>`:gdCatalogHtml()}</div>`;
+}
+function gdPaint(html){const el=document.getElementById("gd-root");if(el)el.innerHTML=html}
+async function gdLoad(slug,sub,force){
+  try{
+    if(!slug){
+      if(!GD.list||force){const r=await api("GET","/api/guilds");GD.list=r.guilds;GD.games=r.games;GD.err=null}
+      if(TOKEN&&GD.mine===null){try{GD.mine=(await api("GET","/api/guilds/mine")).guilds}catch{GD.mine=[]}}
+      if(ADMIN&&ownerView?.()&&(GD.admin===null||force)){try{GD.admin=(await api("GET","/api/admin/guilds",null,true)).guilds;GD.adminGames=(await api("GET","/api/admin/guild-games",null,true)).games}catch{GD.admin=false}}
+      if(gdRoute().slug==="")gdPaint(gdCatalogHtml());return;
+    }
+    const r=await api("GET","/api/guilds/"+encodeURIComponent(slug));GD.prof[slug]=r;
+    if(sub==="manage"&&r.canManage){GD.manage[slug]=await api("GET",`/api/guilds/${r.guild.id}/manage`,null,true)}
+    if(gdRoute().slug===slug)gdPaint(sub==="manage"&&r.canManage?gdManageHtml(slug):gdProfileHtml(slug));
+  }catch(e){
+    if(!slug){GD.err=e;gdPaint(gdCatalogHtml())}
+    else gdPaint(`<div class="gd-state">${esc(e.code==="not_found"?gdT.nores():gdT.err())}<p><a class="gd-btn" href="#guilds">← ${gdT.title()}</a></p></div>`);
+  }
+}
+function gdCard(g){
+  const ga=gdColor(g.accent_color),ban=gdImg(g.banner_url),logo=gdImg(g.logo_url);
+  return `<a class="gd-card rv" href="#guilds/${esc(g.slug)}" style="${ga?`--ga:${ga}`:""}">
+    <div class="gd-cover" style="${ban?`background-image:url('${esc(ban)}')`:""}"></div>
+    <div class="gd-body"><div class="gd-logo">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:gdInit(g.name)}</div>
+    <div class="gd-meta"><h3>${esc(g.name)}</h3><div class="gd-chips"><span class="gd-chip">${esc(g.game)}</span>
+    <span>${Number(g.member_count)||0} ${gdT.members()}</span><span>${Number(g.points)||0} ${gdT.points()}</span>
+    ${g.status==="suspended"?`<span class="gd-chip warn">${gdT.suspended()}</span>`:""}</div></div></div></a>`;
+}
+function gdCatalogHtml(){
+  const head=`<div class="gd-head"><div><h1>${gdT.title()}</h1><p class="gd-sub">${gdT.sub()}</p></div>
+    <div class="gd-filters"><input id="gd-q" type="search" maxlength="60" placeholder="${esc(gdT.search())}" value="${esc(GD.q)}" aria-label="${esc(gdT.search())}">
+    <select id="gd-game" aria-label="${esc(gdT.all())}"><option value="">${gdT.all()}</option>${GD.games.map(g=>`<option ${g===GD.game?"selected":""}>${esc(g)}</option>`).join("")}</select></div></div>`;
+  const mine=GD.mine?.length?`<div class="gd-mine" aria-label="${esc(gdT.mine())}">${GD.mine.map(m=>`<a href="#guilds/${esc(m.slug)}${m.role==="leader"?"/manage":""}"><b>${esc(m.name)}</b><span class="gd-role">${gdRole(m.role)}</span></a>`).join("")}</div>`:"";
+  let body;
+  if(GD.err)body=`<div class="gd-state">${gdT.err()}<p><button class="gd-btn" data-gd="reload">${gdT.retry()}</button></p></div>`;
+  else if(!GD.list)body=`<div class="gd-grid">${"<div class='gd-skel'></div>".repeat(4)}</div>`;
+  else{
+    const q=GD.q.toLowerCase(),list=GD.list.filter(g=>(!GD.game||g.game===GD.game)&&(!q||String(g.name).toLowerCase().includes(q)));
+    body=!GD.list.length?`<div class="gd-state">${gdT.empty()}</div>`:!list.length?`<div class="gd-state">${gdT.nores()}</div>`:`<div class="gd-grid">${list.map(gdCard).join("")}</div>`;
+  }
+  return head+mine+body+(GD.admin?gdAdminHtml():"");
+}
+function gdProfileHtml(slug){
+  const {guild:g,canManage}=GD.prof[slug],ga=gdColor(g.accent_color)||"",ban=gdImg(g.banner_url),logo=gdImg(g.logo_url),v=g.viewer;
+  const by=r=>(g.members||[]).filter(m=>m.role===r);
+  const li=m=>`<li><span>${esc(m.name)}</span><span class="gd-role ${m.role}">${gdRole(m.role)}</span></li>`;
+  let act="";
+  if(!TOKEN)act=`<a class="gd-btn pri" href="#me">${gdT.apply()}</a>`;
+  else if(v?.role)act=`<span class="gd-chip">${tri("Сіз мүшесіз","Вы участник","You are a member")}: ${gdRole(v.role)}</span>`;
+  else if(v?.pending_application)act=`<button class="gd-btn" data-gd="withdraw" data-id="${esc(v.pending_application)}">${tri("Өтінішті қайтару","Отозвать заявку","Withdraw application")}</button>`;
+  else if(v?.in_other_guild_same_game)act=`<span class="gd-chip">${tri("Сіз бұл ойында басқа гильдиядасыз","Вы в другой гильдии этой игры","You are in another guild for this game")}</span>`;
+  else if(g.status==="active"&&g.in_alliance)act=`<button class="gd-btn pri" data-gd="apply" data-id="${esc(g.id)}">${gdT.apply()}</button>`;
+  const tg=/^https:\/\/t\.me\//.test(g.telegram_url||"")?`<a class="gd-btn" href="${esc(g.telegram_url)}" target="_blank" rel="noopener noreferrer">Telegram ${ic("ext")}</a>`:"";
+  const tours=(g.tournaments||[]).length?`<ul class="gd-list">${g.tournaments.map(t=>`<li><span>${esc(t.title)}</span><span class="gd-role">${t.place?"#"+Number(t.place):esc(t.status)}</span></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Турнир тарихы әлі жоқ","Истории турниров пока нет","No tournament history yet")}</p>`;
+  return `<p><a class="gd-btn" href="#guilds">← ${gdT.title()}</a></p>
+  <div style="${ga?`--ga:${ga}`:""}"><div class="gd-pban" style="${ban?`background-image:url('${esc(ban)}')`:""}"></div>
+  <div class="gd-phead"><div class="gd-plogo" style="color:var(--ga,var(--acc))">${logo?`<img src="${esc(logo)}" alt="">`:gdInit(g.name)}</div>
+  <div class="gd-ptitle"><h1>${esc(g.name)}</h1><div class="gd-chips"><span class="gd-chip">${esc(g.game)}</span>${g.status==="suspended"?`<span class="gd-chip warn">${gdT.suspended()}</span>`:""}</div></div>
+  <div class="gd-actions">${act}${tg}${canManage?`<a class="gd-btn" href="#guilds/${esc(g.slug)}/manage">${gdT.manage()}</a>`:""}</div></div>
+  <div class="gd-cols"><div class="gd-box"><h2>${tri("Гильдия туралы","О гильдии","About")}</h2><div class="gd-desc">${esc(g.description)||"—"}</div>
+  <h2 style="margin-top:16px">${tri("Турнирлер","Турниры","Tournaments")}</h2>${tours}</div>
+  <div class="gd-box"><div class="gd-stats"><div><b>${(g.members||[]).length}</b><span>${gdT.members()}</span></div><div><b>${Number(g.points)||0}</b><span>${gdT.points()}</span></div>
+  <div><b>${g.joined_alliance_at?new Date(g.joined_alliance_at).getFullYear():"—"}</b><span>${tri("одақта","в альянсе","in alliance")}</span></div></div>
+  <h2 style="margin-top:16px">${tri("Құрам","Состав","Roster")}</h2><ul class="gd-list">${[...by("leader"),...by("deputy"),...by("member")].map(li).join("")}</ul></div></div></div>`;
+}
+function gdManageHtml(slug){
+  const {guild:g}=GD.prof[slug],m=GD.manage[slug]||{members:[],applications:[]};
+  const memberRow=x=>`<li><span>${esc(x.name)} <span class="gd-role ${x.role}">${gdRole(x.role)}</span></span><span class="gd-row">${x.role==="leader"?"":`
+    ${x.role==="member"?`<button class="gd-btn" data-gd="member" data-act="promote" data-acc="${esc(x.account_id)}">${tri("Орынбасар ету","Назначить замом","Make deputy")}</button>`:`<button class="gd-btn" data-gd="member" data-act="demote" data-acc="${esc(x.account_id)}">${tri("Мүше ету","Сделать участником","Make member")}</button>`}
+    <button class="gd-btn" data-gd="transfer" data-acc="${esc(x.account_id)}" data-name="${esc(x.name)}">${tri("Басшылықты беру","Передать лидерство","Transfer leadership")}</button>
+    <button class="gd-btn bad" data-gd="member" data-act="remove" data-acc="${esc(x.account_id)}" data-name="${esc(x.name)}">${tri("Шығару","Исключить","Remove")}</button>`}</span></li>`;
+  return `<p><a class="gd-btn" href="#guilds/${esc(g.slug)}">← ${esc(g.name)}</a></p><h1>${gdT.manage()}: ${esc(g.name)}</h1>
+  <div class="gd-cols"><div class="gd-box"><h2>${tri("Профиль","Профиль","Profile")}</h2>
+  <form id="gd-profile" class="gd-form" data-id="${esc(g.id)}">
+   <label>${tri("Атауы","Название","Name")}<input name="name" required minlength="2" maxlength="60" value="${esc(g.name)}"></label>
+   <label>${tri("Сипаттама","Описание","Description")}<textarea name="description" rows="4" maxlength="1000">${esc(g.description)}</textarea></label>
+   <label>Telegram<input name="telegramUrl" maxlength="140" placeholder="https://t.me/..." value="${esc(g.telegram_url||"")}"></label>
+   <label>${tri("Негізгі түс","Основной цвет","Accent color")}<input name="accentColor" type="color" value="${esc(gdColor(g.accent_color)||"#ffdc84")}"></label>
+   <button class="gd-btn pri">${tri("Сақтау","Сохранить","Save")}</button></form>
+  <h2 style="margin-top:18px">${tri("Суреттер","Изображения","Images")}</h2>
+  <div class="gd-form"><label>${tri("Логотип (512×512, ≤1 МБ)","Логотип (512×512, ≤1 МБ)","Logo (512×512, ≤1 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="logo" data-id="${esc(g.id)}"></label>
+  <label>${tri("Баннер (1920×640, ≤3 МБ)","Баннер (1920×640, ≤3 МБ)","Banner (1920×640, ≤3 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="banner" data-id="${esc(g.id)}"></label></div></div>
+  <div class="gd-box"><h2>${tri("Өтініштер","Заявки","Applications")} (${m.applications.length})</h2>
+  ${m.applications.length?`<ul class="gd-list">${m.applications.map(a=>`<li><span>${esc(a.name)}${a.message?`<br><small class="gd-sub">${esc(a.message)}</small>`:""}</span><span class="gd-row">
+   <button class="gd-btn pri" data-gd="decide" data-app="${esc(a.id)}" data-ok="1">✓</button><button class="gd-btn bad" data-gd="decide" data-app="${esc(a.id)}" data-ok="0">✕</button></span></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Жаңа өтініш жоқ","Новых заявок нет","No new applications")}</p>`}
+  <h2 style="margin-top:16px">${tri("Мүшелер","Участники","Members")}</h2><ul class="gd-list">${m.members.map(memberRow).join("")}</ul></div></div>`;
+}
+function gdAdminHtml(){
+  const games=GD.adminGames||[];
+  return `<div class="gd-box" style="margin-top:22px"><h2>${tri("Иесі: гильдияларды басқару","Владелец: управление гильдиями","Owner: guild management")}</h2>
+  <form id="gd-game-new" class="gd-form gd-row"><input name="name" maxlength="60" required placeholder="${tri("Ойын атауы","Название игры","Game name")}"><input name="slug" maxlength="40" required pattern="[a-z0-9-]+" placeholder="slug (free-fire)"><button class="gd-btn">${tri("Ойын қосу","Добавить игру","Add game")}</button></form>
+  <form id="gd-guild-new" class="gd-form" style="margin-top:12px">
+   <div class="gd-row"><input name="name" required minlength="2" maxlength="60" placeholder="${tri("Гильдия атауы","Название гильдии","Guild name")}"><input name="slug" required pattern="[a-z0-9-]{3,40}" placeholder="slug"><select name="game" required>${games.filter(x=>x.status==="active").map(x=>`<option>${esc(x.name)}</option>`).join("")}</select></div>
+   <div class="gd-row"><input name="leaderTelegramId" required inputmode="numeric" pattern="[0-9]{3,15}" placeholder="${tri("Басшының Telegram ID","Telegram ID лидера","Leader Telegram ID")}"><input name="leaderName" maxlength="40" placeholder="${tri("Басшы аты","Имя лидера","Leader name")}"><input name="accentColor" type="color" value="#ffdc84"></div>
+   <button class="gd-btn pri">${tri("Гильдия құру (басшы + одақ бірге)","Создать гильдию (лидер + альянс)","Create guild (leader + alliance)")}</button></form>
+  <ul class="gd-list" style="margin-top:14px">${GD.admin.map(x=>`<li><span><b>${esc(x.name)}</b> · ${esc(x.game)} · ${esc(x.status)}${x.in_alliance?"":" · "+tri("одақтан тыс","вне альянса","outside alliance")}<br><small class="gd-sub">${tri("Басшы","Лидер","Leader")}: ${esc(x.leader_name||"—")} (${esc(String(x.leader_telegram_id||"—"))})</small></span>
+   <span class="gd-row"><select data-gd-status="${esc(x.id)}"><option value="">${tri("Мәртебе…","Статус…","Status…")}</option>${["active","suspended","hidden","archived"].map(s=>`<option value="${s}">${s}</option>`).join("")}</select>
+   <button class="gd-btn" data-gd="alliance" data-id="${esc(x.id)}" data-member="${x.in_alliance?0:1}">${x.in_alliance?tri("Одақтан шығару","Исключить из альянса","Remove from alliance"):tri("Одаққа қабылдау","Принять в альянс","Accept to alliance")}</button>
+   <button class="gd-btn" data-gd="setleader" data-id="${esc(x.id)}">${tri("Басшыны ауыстыру","Сменить лидера","Change leader")}</button></span></li>`).join("")}</ul>
+  <p class="gd-demo">${tri("Telegram ID тек иесіне көрінеді.","Telegram ID видны только владельцу.","Telegram IDs are visible to the owner only.")}</p></div>`;
+}
+async function gdDo(fn,ok){try{await fn();if(ok)toast(ok);GD.list=null;GD.mine=null;GD.admin=null;const {slug,sub}=gdRoute();await gdLoad(slug,sub,true)}catch(e){toast(gdErr(e),true)}}
+document.addEventListener("input",e=>{if(e.target.id==="gd-q"){GD.q=e.target.value;const pos=e.target.selectionStart;gdPaint(gdCatalogHtml());const el=document.getElementById("gd-q");el?.focus();el?.setSelectionRange(pos,pos)}});
+document.addEventListener("change",async e=>{
+  const t=e.target;
+  if(t.id==="gd-game"){GD.game=t.value;gdPaint(gdCatalogHtml());return}
+  if(t.dataset.gdStatus){const st=t.value;if(!st)return;const reason=st==="suspended"?prompt(tri("Тоқтату себебі","Причина приостановки","Suspension reason")):"";if(st==="suspended"&&!reason)return;
+    if(!confirm(tri(`Мәртебені «${st}» етіп өзгерту керек пе?`,`Изменить статус на «${st}»?`,`Change status to "${st}"?`)))return;
+    return gdDo(()=>api("POST",`/api/admin/guilds/${t.dataset.gdStatus}/status`,{status:st,reason},true),"✓")}
+  if(t.dataset.gdup){const f=t.files?.[0];if(!f)return;
+    gdDo(async()=>{const r=await fetch(`/api/guilds/${t.dataset.id}/media/${t.dataset.gdup}`,{method:"PUT",headers:{"Content-Type":f.type||"application/octet-stream",Authorization:"Bearer "+TOKEN,...(ADMIN?{"x-admin-token":ADMIN}:{})},body:f});
+      if(!r.ok){const d=await r.json().catch(()=>({}));throw Object.assign(new Error(d.error||"generic"),{code:d.error||(r.status===413?"too_large":"generic")})}},tri("Сурет жаңартылды","Изображение обновлено","Image updated"))}
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-gd]");if(!b)return;const d=b.dataset,{slug}=gdRoute(),g=GD.prof[slug]?.guild;
+  if(d.gd==="reload")return gdDo(()=>Promise.resolve());
+  if(d.gd==="apply"){const msg=prompt(tri("Басшыға қысқа хабарлама (міндетті емес)","Короткое сообщение лидеру (необязательно)","Short message to the leader (optional)"),"");if(msg===null)return;
+    return gdDo(()=>api("POST",`/api/guilds/${d.id}/apply`,{message:msg}),tri("Өтініш жіберілді","Заявка отправлена","Application sent"))}
+  if(d.gd==="withdraw"&&confirm(tri("Өтінішті қайтарып алу керек пе?","Отозвать заявку?","Withdraw the application?")))return gdDo(()=>api("POST",`/api/guilds/applications/${d.id}/withdraw`,{}),"✓");
+  if(d.gd==="decide")return gdDo(()=>api("POST",`/api/guilds/applications/${d.app}/decide`,{approve:d.ok==="1"},true),"✓");
+  if(d.gd==="member"){if(d.act==="remove"&&!confirm(tri(`${d.name} гильдиядан шығарылсын ба?`,`Исключить ${d.name}?`,`Remove ${d.name}?`)))return;
+    return gdDo(()=>api("POST",`/api/guilds/${g.id}/members/${d.acc}`,{action:d.act},true),"✓")}
+  if(d.gd==="transfer"){const reason=prompt(tri(`${d.name} — жаңа басшы. Себебін жазыңыз:`,`${d.name} станет лидером. Укажите причину:`,`${d.name} becomes leader. Reason:`));if(!reason)return;
+    if(!confirm(tri("Басшылықты беру қайтарылмайды: сіз орынбасар боласыз. Жалғастыру керек пе?","Передача лидерства необратима: вы станете заместителем. Продолжить?","Transfer is final: you become a deputy. Continue?")))return;
+    return gdDo(()=>api("POST",`/api/guilds/${g.id}/transfer`,{accountId:d.acc,reason},true),"✓")}
+  if(d.gd==="alliance"){const reason=prompt(tri("Себебі","Причина","Reason"));if(reason===null)return;if(!confirm(tri("Растайсыз ба?","Подтверждаете?","Confirm?")))return;
+    return gdDo(()=>api("POST",`/api/admin/guilds/${d.id}/alliance`,{member:d.member==="1",reason},true),"✓")}
+  if(d.gd==="setleader"){const tg=prompt(tri("Жаңа басшының Telegram ID","Telegram ID нового лидера","New leader Telegram ID"));if(!tg)return;const reason=prompt(tri("Себебі","Причина","Reason"));if(!reason)return;
+    return gdDo(()=>api("POST",`/api/admin/guilds/${d.id}/leader`,{telegramId:Number(tg),reason},true),"✓")}
+});
+document.addEventListener("submit",e=>{
+  const f=e.target;if(!["gd-profile","gd-game-new","gd-guild-new"].includes(f.id))return;e.preventDefault();
+  const o=Object.fromEntries(new FormData(f));
+  if(f.id==="gd-profile")return gdDo(()=>api("PUT",`/api/guilds/${f.dataset.id}/profile`,o,true),tri("Сақталды","Сохранено","Saved"));
+  if(f.id==="gd-game-new")return gdDo(()=>api("POST","/api/admin/guild-games",o,true),"✓");
+  if(f.id==="gd-guild-new"){o.leaderTelegramId=Number(o.leaderTelegramId);return gdDo(()=>api("POST","/api/admin/guilds",o,true),tri("Гильдия құрылды","Гильдия создана","Guild created"))}
+});
+PAGES.guilds=pGuilds;
+</script>
+
 </body>
 </html>

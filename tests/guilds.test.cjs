@@ -10,8 +10,7 @@ const { ROOT, workspace, start } = require("./support/server.cjs");
 const pg = require("./support/pg-supabase.cjs");
 
 const DB = "a782_guild_api_test";
-let ready = false;
-try { ready = pg.setupDb(DB, ROOT); } catch (e) { console.error(e.message); }
+const ready = pg.setupDb(DB, ROOT); // PostgreSQL жоқ → false (skip); миграция қатесі → тест файлы құлайды
 const sql = pg.sqlFor(DB);
 const opts = { skip: ready ? false : "жергілікті PostgreSQL жоқ (127.0.0.1:54329)" };
 const SUPA = "https://testproj.supabase.co";
@@ -52,8 +51,8 @@ test.after(async () => { if (s) await s.stop(); if (ready) pg.dropDb(DB); });
 
 test("каталог ашық: бос, кейін иесі құрған гильдия көрінеді; фильтр мен іздеу; Telegram ID жоқ", opts, async () => {
   assert.deepEqual((await s.call("GET", "/api/guilds")).body.guilds, []);
-  assert.equal((await s.call("POST", "/api/admin/games", { slug: "free-fire", name: "Free Fire" }, admin)).status, 200);
-  await s.call("POST", "/api/admin/games", { slug: "standoff-2", name: "Standoff 2" }, admin);
+  assert.equal((await s.call("POST", "/api/admin/guild-games", { slug: "free-fire", name: "Free Fire" }, admin)).status, 200);
+  await s.call("POST", "/api/admin/guild-games", { slug: "standoff-2", name: "Standoff 2" }, admin);
   const r = await s.call("POST", "/api/admin/guilds", { slug: "alpha-squad", name: "Alpha Squad", game: "Free Fire", leaderTelegramId: 111, leaderName: "Leader A", accentColor: "#E11D48" }, admin);
   assert.equal(r.status, 200); guildId = r.body.id;
   await s.call("POST", "/api/admin/guilds", { slug: "beta-team", name: "Beta Team", game: "Standoff 2", leaderTelegramId: 333, leaderName: "Leader C" }, admin);
@@ -146,4 +145,16 @@ test("шек: бір сағатта 10-нан көп өтінім жіберуг
   let last;
   for (let i = 0; i < 11; i++) last = await s.call("POST", `/api/guilds/${guildId}/apply`, {}, s.auth(C));
   assert.equal(last.status, 429);
+});
+
+test("регрессия: бұрынғы /api/admin/games маршрутын гильдия API ұстамайды; «mine» slug-ы тыйылған; бұзылған URL сервер құлатпайды", opts, async () => {
+  const old = await s.call("GET", "/api/admin/games", undefined, admin);
+  assert.notEqual(old.body?.games?.[0]?.slug, "free-fire", "гильдия тізілімі ескі маршрутқа шықпайды");
+  assert.equal((await s.call("POST", "/api/admin/guilds", { slug: "mine", name: "Mine", game: "Free Fire", leaderTelegramId: 444 }, admin)).status, 400);
+  const raw = await new Promise(resolve => {
+    const sock = require("net").connect(new URL(s.base).port, "127.0.0.1", () => sock.write("GET http://[bad HTTP/1.1\r\nHost: x\r\n\r\n"));
+    let d = ""; sock.on("data", c => { d += c; sock.end(); }); sock.on("close", () => resolve(d)); sock.on("error", () => resolve(d));
+  });
+  assert.match(raw, /^HTTP\/1\.1 400/);
+  assert.equal((await s.call("GET", "/api/guilds")).status, 200, "сервер жұмыс істеп тұр");
 });

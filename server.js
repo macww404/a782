@@ -569,17 +569,23 @@ function userFrom(req) {
 
 // СҰРАНЫС ШЕГІ (құпиясөзді таңдап көруге және жаппай тіркелуге қарсы)
 function clientIp(req) {
-  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  // Клиент сол жақ мәндерді жалған жаза алады; прокси (Render) көрген IP-ді тізімнің СОҢЫНА қосады
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",").map(x => x.trim()).filter(Boolean).pop() || "";
   return forwarded || req.socket.remoteAddress || "unknown";
 }
 const limits = new Map();
+let limitsSweptAt = 0;
 function limitEntry(key, windowMs) {
   const now = Date.now();
   let e = limits.get(key);
   if (!e || now - e.t > windowMs) {
     e = { n: 0, t: now };
     limits.set(key, e);
-    if (limits.size > 20000) for (const [k, v] of limits) if (now - v.t > 36e5) limits.delete(k);
+    if (limits.size > 20000 && now - limitsSweptAt > 60e3) {
+      limitsSweptAt = now;
+      for (const [k, v] of limits) if (now - v.t > 36e5) limits.delete(k);
+      if (limits.size > 50000) limits.clear(); // шабуыл кезінде жад шексіз өспейді
+    }
   }
   return e;
 }
@@ -1592,7 +1598,8 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Strict-Transport-Security", "max-age=15552000");
-  const url = new URL(req.url, "http://localhost");
+  let url;
+  try { url = new URL(req.url, "http://localhost"); } catch { return send(res, 400, { error: "invalid" }); }
   if (!url.pathname.startsWith("/api/")) return serveSite(req, url.pathname, res);
   // Гильдия API: Supabase-те, JSONBin кезегінен тыс (актор тек сессиядан анықталады)
   if (await guildApi.handle(req, res, url, send)) return;

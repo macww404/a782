@@ -6,14 +6,13 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const PSQL = process.env.PG_PSQL || "/opt/homebrew/opt/postgresql@16/bin/psql";
-const DB = process.env.PG_TEST_DB;
 const PORT = process.env.PG_TEST_PORT || "54329";
 
 const lit = v => v === null || v === undefined ? "NULL" : typeof v === "boolean" ? (v ? "true" : "false")
   : typeof v === "number" ? String(v) : "'" + String(v).replace(/'/g, "''") + "'";
 
-function sql(query) {
-  const r = spawnSync(PSQL, ["-h", "127.0.0.1", "-p", PORT, "-U", "postgres", "-d", DB, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"],
+function sql(query, db = process.env.PG_TEST_DB) {
+  const r = spawnSync(PSQL, ["-h", "127.0.0.1", "-p", PORT, "-U", "postgres", "-d", db, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"],
     { input: "\\set VERBOSITY verbose\n" + query + "\n", encoding: "utf8" });
   if (r.status !== 0) {
     const m = /ERROR:\s+([0-9A-Z]{5}):\s*(.*)/.exec(r.stderr || "");
@@ -104,4 +103,4 @@ function setupDb(name, root) {
 }
 const dropDb = name => spawnSync(PSQL, ["-h", "127.0.0.1", "-p", PORT, "-U", "postgres", "-X", "-q", "-c", `drop database if exists ${name}`]);
 
-module.exports = { create, setupDb, dropDb, sqlFor: db => q => { process.env.PG_TEST_DB = db; return sql(q); } };
+module.exports = { create, setupDb, dropDb, sqlFor: db => q => sql(q, db) };
