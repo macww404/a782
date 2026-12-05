@@ -1007,7 +1007,7 @@ td code { font: .78rem var(--mono); overflow-wrap: anywhere; }
     inset: auto 0 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(5,minmax(0,1fr));
+    grid-template-columns: repeat(6,minmax(0,1fr));
     gap: 3px;
     min-height: var(--bottom-bar);
     padding: 5px 6px max(5px,env(safe-area-inset-bottom,0px));
@@ -1622,6 +1622,8 @@ body:not(.calm) :is(.mark, .dnav a.on .ic, .tabbar a.on .ic, .btn:hover:not(:dis
   }
   .tabbar a { min-height: 48px; font: 600 .68rem/1.12 var(--fh); padding: 5px 2px; }
   .tabbar a .ic { width: 19px; height: 19px; }
+  .tabbar a span { overflow-wrap: normal; word-break: normal; hyphens: none; font-size: .62rem; letter-spacing: -.01em; }
+  @media (max-width: 359px) { .tabbar a span { font-size: .54rem; letter-spacing: -.02em; } }
   /* The first grid cell defines the sliding marker's size, including safe-area padding. */
   .tabbar[data-active-tab]::before {
     content: "";
@@ -3052,9 +3054,9 @@ function chrome(){
   $("#dnav").innerHTML=nav.map(([route,label,icon])=>
     `<a href="#${route}" data-r="${route}">${ic(icon)}<span>${route==="vip"?"VIP":route==="guilds"?tri("Гильдиялар","Гильдии","Guilds"):t(label)}</span></a>`
   ).join("");
-  const dock=[["home","home","home","home"],["chats","chats","users","chats"],["minecraft","minecraft","cube","mc"],["giveaways","giveaways","gift","gw"],["me","me","user","me"]];
+  const dock=[["home","home","home","home"],["chats","chats","users","chats"],["guilds","guilds","shield","guilds"],["minecraft","minecraft","cube","mc"],["giveaways","giveaways","gift","gw"],["me","me","user","me"]];
   $("#tabbar").innerHTML=dock.map(([route,key,icon,label])=>
-    `<a href="#${route}" data-r="${key}">${ic(icon)}<span>${t(label)}</span></a>`
+    `<a href="#${route}" data-r="${key}">${ic(icon)}<span>${route==="guilds"?tri("Гильдия","Гильдии","Guilds"):t(label)}</span></a>`
   ).join("");
   $("#lang").innerHTML=[["kk","KZ"],["ru","RU"],["en","EN"]].map(([k,l])=>`<button class="${LANG===k?"on":""}" data-lang="${k}">${l}</button>`).join("");
   const membership=ME?.vip?premiumDesign(premiumTier(ME.vip)):null;
