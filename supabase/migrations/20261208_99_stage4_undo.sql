@@ -1,11 +1,12 @@
 -- A782 — 4-кезеңді кері қайтару. Хабар, матч кестесі, есеп не құқық жазбасы болса — тоқтайды (деректер жоғалмайды).
 begin;
-lock table public.tournament_brackets, public.tournament_fixtures, public.fixture_reports, public.fixture_time_requests, public.guild_leader_permissions, public.a782_notifications in exclusive mode;
+lock table public.tournament_brackets, public.tournament_fixtures, public.fixture_reports, public.fixture_time_requests, public.guild_leader_permissions, public.a782_notifications, public.fixture_evidence, public.guild_sanctions in exclusive mode;
 do $$
 declare n bigint;
 begin
   select (select count(*) from public.tournament_brackets) + (select count(*) from public.tournament_fixtures) + (select count(*) from public.fixture_reports) + (select count(*) from public.fixture_time_requests)
-       + (select count(*) from public.guild_leader_permissions) + (select count(*) from public.a782_notifications) into n;
+       + (select count(*) from public.guild_leader_permissions) + (select count(*) from public.a782_notifications)
+       + (select count(*) from public.fixture_evidence) + (select count(*) from public.guild_sanctions) into n;
   if n > 0 then raise exception '4-кезеңнің деректері бар (%). Кері қайтару тоқтатылды.', n; end if;
 end $$;
 -- Бұрынғы (құқық тексерісі жоқ) функциялар
@@ -270,6 +271,9 @@ end;
 $$;
 
 drop trigger if exists guild_members_leader_perms_reset on public.guild_members;
+drop table if exists public.guild_sanctions;
+drop table if exists public.fixture_evidence;
+drop trigger if exists fixture_reports_immutable on public.fixture_reports;
 drop function if exists public.a782_admin_correct_fixture(uuid, uuid, integer, integer, text);
 drop function if exists public.a782_admin_create_bracket(uuid, uuid, uuid[], timestamptz, integer);
 drop function if exists public.a782_bracket_round_name(integer, integer);
@@ -280,7 +284,15 @@ drop function if exists public.a782_admin_cancel_fixture(uuid, uuid);
 drop function if exists public.a782_admin_confirm_fixture(uuid, uuid, integer, integer);
 drop function if exists public.a782_admin_decide_time_request(uuid, uuid, boolean);
 drop function if exists public.a782_request_fixture_time(uuid, text, uuid, uuid, timestamptz, text);
-drop function if exists public.a782_submit_fixture_report(uuid, text, uuid, uuid, integer, integer, text, text);
+drop function if exists public.a782_admin_sanctions(uuid);
+drop function if exists public.a782_admin_review_queue();
+drop function if exists public.a782_admin_sanction_guild(uuid, uuid, uuid, text, text, uuid);
+drop function if exists public.a782_admin_set_fixture_video(uuid, uuid, boolean);
+drop function if exists public.a782_admin_resolve_fixture(uuid, uuid, text, integer, integer, text);
+drop function if exists public.a782_submit_fixture_evidence(uuid, text, uuid, uuid, text, text, text);
+drop function if exists public.a782_integrity_guard();
+drop function if exists public.a782_fixture_review_refresh(uuid);
+drop function if exists public.a782_submit_fixture_report(uuid, text, uuid, uuid, integer, integer, text, text, text);
 drop function if exists public.a782_admin_reschedule_fixture(uuid, uuid, timestamptz);
 drop function if exists public.a782_admin_create_fixture(uuid, uuid, uuid, uuid, text, timestamptz);
 drop function if exists public.a782_notifications_result(bigint, integer, boolean, text);

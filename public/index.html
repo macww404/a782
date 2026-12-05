@@ -6262,34 +6262,75 @@ addEventListener("hashchange",()=>render());
 /* TOP 3 подиумы: металл түсті жиек, жұмсақ жарық (неонсыз) */
 .gd-stand{display:grid;grid-template-columns:1fr repeat(3,36px);gap:6px 8px;align-items:center;margin:8px 0;font-size:14px}.gd-stand b,.gd-stand span{text-align:center}.gd-stand a{text-align:left}
 .gd-wdl{display:block;opacity:.75;font-size:12px}
-.gd-podium{display:grid;grid-template-columns:1fr 1.16fr 1fr;align-items:end;gap:14px;margin:26px 0 20px}
-.gd-pod{--m:#c7ced8;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0;padding:30px 14px 16px;border-radius:20px;text-decoration:none;color:inherit;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--m) 13%,var(--panel)),var(--panel) 72%);border:1.5px solid color-mix(in srgb,var(--m) 72%,transparent);
-  box-shadow:0 0 0 1px color-mix(in srgb,var(--m) 14%,transparent) inset,0 14px 34px -20px color-mix(in srgb,var(--m) 70%,transparent);transition:transform .25s var(--ease)}
-.gd-pod:hover{transform:translateY(-3px)}
-.gd-pod.p1{--m:#e3bd62;padding:38px 16px 22px;box-shadow:0 0 0 1px color-mix(in srgb,var(--m) 20%,transparent) inset,0 18px 44px -18px color-mix(in srgb,var(--m) 75%,transparent);animation:gdglow 6s ease-in-out infinite}
-.gd-pod.p2{--m:#c7ced8}.gd-pod.p3{--m:#c4875a}
-@keyframes gdglow{50%{box-shadow:0 0 0 1px color-mix(in srgb,var(--m) 28%,transparent) inset,0 20px 54px -16px color-mix(in srgb,var(--m) 95%,transparent)}}
-@media (prefers-reduced-motion:reduce){.gd-pod.p1{animation:none}.gd-pod{transition:none}}
-body.calm .gd-pod.p1{animation:none}
-.gd-medal{position:absolute;top:-17px;left:50%;transform:translateX(-50%);min-width:34px;height:34px;padding:0 6px;border-radius:999px;display:grid;place-items:center;font-weight:800;font-size:.95rem;color:#1b1406;
-  background:linear-gradient(160deg,color-mix(in srgb,var(--m) 55%,#fff),var(--m) 55%,color-mix(in srgb,var(--m) 70%,#000));box-shadow:0 4px 14px -6px color-mix(in srgb,var(--m) 90%,transparent)}
-.gd-pod.p1 .gd-medal{height:38px;min-width:40px;top:-20px}
+.gd-podium{display:grid;grid-template-columns:1fr 1.22fr 1fr;align-items:end;gap:18px;max-width:900px;margin:50px auto 26px;perspective:1100px}
+/* TOP 3 — premium esports: металл жиек + баяу айналатын жарық, көлемді тәж. Анимация тек transform/opacity (мобильдіде жеңіл) */
+.gd-pod{--m:#c9d0da;--m1:#f4f7fb;--m2:#7d8794;--rim:1.5px;position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0;min-height:206px;
+  padding:34px 14px 16px;border-radius:20px;text-decoration:none;color:inherit;justify-content:flex-end;
+  box-shadow:0 18px 40px -26px color-mix(in srgb,var(--m) 80%,transparent),0 2px 6px rgba(0,0,0,.25);
+  transform:translateZ(0);transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+.gd-pod.p2{--m:#c9d0da;--m1:#ffffff;--m2:#6f7986}
+.gd-pod.p3{--m:#c98a5c;--m1:#f3c9a3;--m2:#6e3f22}
+.gd-pod.p1{--m:#e2b752;--m1:#fff2c4;--m2:#7a5414;--rim:2.5px;min-height:262px;padding:44px 16px 20px;transform:translateY(-14px) translateZ(0);
+  box-shadow:0 26px 60px -24px color-mix(in srgb,var(--m) 85%,transparent),0 0 0 1px rgba(0,0,0,.25),0 3px 10px rgba(0,0,0,.3)}
+/* жиек: статикалық металл градиенті */
+.gd-prim{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:-2;
+  background:linear-gradient(135deg,var(--m2),var(--m1) 22%,var(--m) 40%,var(--m2) 58%,var(--m1) 78%,var(--m) 100%)}
+/* жиек бойымен баяу жүретін жарық (айналатын конус — тек transform) */
+.gd-prim::before{content:"";position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;translate:-50% -50%;will-change:transform;
+  background:conic-gradient(from 0deg,transparent 0 62%,color-mix(in srgb,var(--m1) 0%,transparent) 66%,var(--m1) 74%,#fff 76%,var(--m1) 78%,transparent 86%,transparent);
+  animation:gdsweep 9s linear infinite;opacity:.9}
+.gd-pod.p1 .gd-prim::before{animation-duration:7s}
+@keyframes gdsweep{to{transform:rotate(1turn)}}
+/* ішкі бет: панель немесе гильдия баннері */
+.gd-pface{position:absolute;inset:var(--rim);border-radius:calc(20px - var(--rim));overflow:hidden;z-index:-1;
+  background:radial-gradient(120% 70% at 50% 0%,color-mix(in srgb,var(--m) 22%,transparent),transparent 62%),linear-gradient(180deg,color-mix(in srgb,var(--m) 8%,var(--panel)),var(--panel) 70%)}
+.gd-pface .gd-podbn{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gd-pod.has-bn .gd-pface::before{content:"";position:absolute;inset:0;z-index:1;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--m) 18%,rgba(8,10,16,.25)) 0%,rgba(8,10,16,.55) 42%,rgba(8,10,16,.93) 100%)}
+/* металдық шағылысу: тек бірінші орында, сирек әрі жұмсақ */
+.gd-pod.p1 .gd-pface::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:38%;z-index:2;pointer-events:none;will-change:transform;
+  background:linear-gradient(100deg,transparent,rgba(255,240,200,.16) 45%,rgba(255,255,255,.26) 50%,rgba(255,240,200,.12) 55%,transparent);
+  transform:translateX(-140%) skewX(-12deg);animation:gdsheen 7s ease-in-out infinite 1.2s}
+@keyframes gdsheen{0%,62%{transform:translateX(-140%) skewX(-12deg)}86%,100%{transform:translateX(330%) skewX(-12deg)}}
+/* жұмсақ жарық (opacity анимациясы — қайта сызу жоқ) */
+.gd-pglow{position:absolute;inset:-14px -10px -22px;border-radius:30px;z-index:-3;pointer-events:none;
+  background:radial-gradient(60% 55% at 50% 60%,color-mix(in srgb,var(--m) 42%,transparent),transparent 72%);opacity:.38}
+.gd-pod.p1 .gd-pglow{inset:-26px -20px -34px;opacity:.6;animation:gdbreath 6s ease-in-out infinite;will-change:opacity}
+@keyframes gdbreath{50%{opacity:.95}}
+.gd-pod.has-bn{color:#fff}
+.gd-pod>*:not(.gd-prim):not(.gd-pface):not(.gd-pglow):not(.gd-medal):not(.gd-crown){position:relative;z-index:1}.gd-medal,.gd-crown{z-index:3}
+/* медаль (2,3): көлемді металл тиын */
+.gd-medal{position:absolute;top:-19px;left:50%;transform:translateX(-50%);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+  font-weight:900;font-size:1rem;color:color-mix(in srgb,var(--m2) 85%,#000);text-shadow:0 1px 0 rgba(255,255,255,.55);
+  background:radial-gradient(circle at 34% 28%,#fff 0,var(--m1) 18%,var(--m) 52%,var(--m2) 100%);
+  box-shadow:inset 0 -3px 5px rgba(0,0,0,.32),inset 0 2px 3px rgba(255,255,255,.7),0 0 0 2px color-mix(in srgb,var(--m2) 70%,transparent),0 8px 16px -6px rgba(0,0,0,.6)}
+/* тәж (1): SVG көлемді, баяу қалқиды */
+.gd-crown{position:absolute;top:-46px;left:50%;width:74px;height:58px;translate:-50% 0;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45)) drop-shadow(0 0 14px color-mix(in srgb,var(--m) 55%,transparent));
+  animation:gdfloat 5s ease-in-out infinite;will-change:transform}
+.gd-crown svg{width:100%;height:100%;display:block}
+@keyframes gdfloat{50%{transform:translateY(-4px)}}
+.gd-prank{font-size:.66rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:color-mix(in srgb,var(--m) 80%,var(--ink));opacity:.95}
+.gd-pod.has-bn .gd-prank{color:var(--m1)}
+.gd-podlogo{width:64px;height:64px;border-radius:16px;border:2px solid var(--m);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--m2) 45%,transparent),0 10px 22px -8px rgba(0,0,0,.6)}
+.gd-pod.p1 .gd-podlogo{width:88px;height:88px;border-radius:22px;border-width:2.5px;box-shadow:0 0 0 4px color-mix(in srgb,var(--m2) 50%,transparent),0 0 26px -4px color-mix(in srgb,var(--m) 70%,transparent),0 14px 28px -10px rgba(0,0,0,.7)}
 .gd-podlogo,.gd-rlogo{--ga:var(--m,var(--acc));display:grid;place-items:center;overflow:hidden;background:var(--bg2);font-weight:800;color:var(--ga)}
-.gd-podlogo{width:64px;height:64px;border-radius:16px;border:2px solid color-mix(in srgb,var(--m) 80%,transparent)}
-.gd-pod.p1 .gd-podlogo{width:84px;height:84px;border-radius:20px}
 .gd-podlogo img,.gd-rlogo img{width:100%;height:100%;object-fit:cover}
-.gd-pod h3{margin:4px 0 0;font-size:1rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gd-pod.p1 h3{font-size:1.15rem}
-.gd-podpts{color:var(--mute);font-size:.82rem}.gd-podpts b{font-size:1.3rem;color:color-mix(in srgb,var(--m) 75%,var(--ink))}
-.gd-pod.p1 .gd-podpts b{font-size:1.6rem}
-.gd-podbn{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:0}
-.gd-pod.has-bn{color:#fff;min-height:200px;justify-content:flex-end}
-.gd-pod.has-bn::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:0;pointer-events:none;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--m) 22%,rgba(8,10,16,.28)) 0%,rgba(8,10,16,.62) 45%,rgba(8,10,16,.92) 100%)}
-.gd-pod>:not(.gd-podbn):not(.gd-medal){position:relative;z-index:1}.gd-pod .gd-medal{z-index:2}
-.gd-pod.has-bn .gd-podlogo{box-shadow:0 6px 20px rgba(0,0,0,.45)}.gd-pod.has-bn .gd-wl,.gd-pod.has-bn h3{text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.gd-pod.p1.has-bn{min-height:240px}
+.gd-pod h3{margin:4px 0 0;font-size:1rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.01em}
+.gd-pod.p1 h3{font-size:1.22rem}
+.gd-podpts{color:var(--mute);font-size:.82rem}
+.gd-podpts b{font-size:1.35rem;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,var(--m1),var(--m) 60%,var(--m2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.gd-pod.p1 .gd-podpts b{font-size:1.75rem}
+.gd-pod.has-bn .gd-podpts{color:rgba(255,255,255,.75)}
+.gd-pod.has-bn .gd-podlogo{box-shadow:0 0 0 3px color-mix(in srgb,var(--m2) 45%,transparent),0 8px 22px rgba(0,0,0,.55)}
+.gd-pod.has-bn .gd-wl,.gd-pod.has-bn h3{text-shadow:0 1px 3px rgba(0,0,0,.65)}
+:root[data-theme="light"] .gd-pod:not(.has-bn) .gd-podpts b{background:linear-gradient(180deg,var(--m),var(--m2));-webkit-background-clip:text;background-clip:text}
+/* жеңіл 3D: тек тінтуірлі құрылғыда */
+@media (hover:hover) and (pointer:fine){
+  .gd-pod:hover{transform:translateY(-5px) rotateX(5deg) translateZ(0)}
+  .gd-pod.p1:hover{transform:translateY(-19px) rotateX(5deg) translateZ(0)}}
+@media (prefers-reduced-motion:reduce){.gd-prim::before,.gd-pod.p1 .gd-pface::after,.gd-pod.p1 .gd-pglow,.gd-crown{animation:none}.gd-pod{transition:none}}
+body.calm .gd-prim::before,body.calm .gd-pod.p1 .gd-pface::after,body.calm .gd-pod.p1 .gd-pglow,body.calm .gd-crown{animation:none}
 .gd-bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px}
 .gd-bkbox{margin-bottom:16px}.gd-bkbox>h2:first-child{margin-top:0!important}
 .gd-bk{position:relative;overflow:hidden;touch-action:none;border-radius:16px;border:1px solid var(--line);background:radial-gradient(120% 80% at 50% 50%,color-mix(in srgb,var(--acc) 10%,transparent),transparent 70%),color-mix(in srgb,var(--bg) 80%,#000);cursor:grab;user-select:none;-webkit-user-select:none}
@@ -6335,6 +6376,11 @@ body.calm .gd-pod.p1{animation:none}
 .gd-fxact{margin-top:8px}.gd-fxact summary{cursor:pointer;font-size:.85rem}
 .gd-next{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--acc) 50%,transparent);margin-bottom:10px}
 .gd-cd{font-variant-numeric:tabular-nums;color:var(--acc)}
+.gd-rv{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid currentColor;width:max-content}
+.gd-rv.disputed{color:#ef6b6b;background:color-mix(in srgb,#ef6b6b 12%,transparent)}.gd-rv.evidence_requested{color:#f0b54a;background:color-mix(in srgb,#f0b54a 12%,transparent)}
+.gd-rv.awaiting_owner{color:#3ccf8e;background:color-mix(in srgb,#3ccf8e 10%,transparent)}.gd-rv.video{color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.gd-rvnote{font-size:.85rem;padding:8px 10px;border-radius:10px;border-left:3px solid #f0b54a;background:color-mix(in srgb,#f0b54a 8%,transparent)}
+.gd-fx-resolve,.gd-fx-sanction{border-top:1px dashed var(--line);padding-top:6px}
 .gd-fxbox{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}.gd-fxadm,.gd-list li.gd-fxadm{display:grid;gap:6px;justify-content:stretch;align-items:start}
 .gd-perms{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.gd-perms .gd-sub,.gd-perms button{grid-column:1/-1}.gd-check{display:flex;gap:8px;align-items:center}
 @media(max-width:560px){.gd-bracket{grid-auto-flow:row;grid-auto-columns:auto}}
@@ -6342,7 +6388,7 @@ body.calm .gd-pod.p1{animation:none}
 .gd-rmore{display:block;margin:12px auto 0}
 .gd-rme{margin-top:16px}.gd-rme .gd-sub{margin:0 0 6px}
 .gd-rrow.me{border-color:color-mix(in srgb,var(--acc) 70%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 30%,transparent) inset}
-@media(max-width:560px){.gd-podium{grid-template-columns:1fr 1fr;gap:12px;margin-top:24px}.gd-pod.p1{grid-column:1/-1;order:-1;margin-bottom:10px}}
+@media(max-width:560px){.gd-podium{grid-template-columns:1fr 1fr;gap:12px 10px;margin-top:52px}.gd-pod.p1{grid-column:1/-1;order:-1;margin-bottom:8px;transform:none;min-height:230px}.gd-pod{min-height:186px;padding:30px 10px 14px}.gd-pod .gd-podlogo{width:56px;height:56px}.gd-pod.p1 .gd-podlogo{width:80px;height:80px}.gd-pglow{display:none}.gd-pod.p1 .gd-pglow{display:block;inset:-16px -8px -20px}.gd-pod.p2 .gd-prim::before,.gd-pod.p3 .gd-prim::before{animation-duration:12s}}
 .gd-chg{font-size:.75rem;font-weight:700;letter-spacing:.02em;padding:2px 7px;border-radius:999px;background:var(--bg2);color:var(--mute);white-space:nowrap}
 .gd-chg.up{color:#3ccf8e}.gd-chg.down{color:#ef6b6b}.gd-chg.new{color:var(--acc)}
 .gd-rlist{display:grid;gap:6px}
@@ -6492,6 +6538,20 @@ function gdGuildsHtml(gm){
   return mine+search+body+(GD.admin?gdAdminHtml(gm):"");
 }
 const gdCrown=`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 8.5l4.2 3.3L12 5l4.8 6.8L21 8.5l-1.9 9.5H4.9z"/><rect x="5" y="19.2" width="14" height="1.8" rx=".9" fill="currentColor"/></svg>`;
+const gdCrown3d=`<svg viewBox="0 0 74 58" aria-hidden="true"><defs>
+<linearGradient id="gcG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c7"/><stop offset=".38" stop-color="#f1c75a"/><stop offset=".7" stop-color="#c08a22"/><stop offset="1" stop-color="#7a5212"/></linearGradient>
+<linearGradient id="gcS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+<linearGradient id="gcB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a3"/><stop offset=".5" stop-color="#d9a53a"/><stop offset="1" stop-color="#6e4910"/></linearGradient>
+<radialGradient id="gcR" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffd0d6"/><stop offset=".35" stop-color="#e2384f"/><stop offset="1" stop-color="#6d0b1d"/></radialGradient>
+<radialGradient id="gcP" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#f3e6c8"/><stop offset="1" stop-color="#a88a52"/></radialGradient></defs>
+<path d="M8 44 L4 14 L21 28 L37 6 L53 28 L70 14 L66 44 Z" fill="url(#gcG)" stroke="#6a4610" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M8 44 L4 14 L21 28 L37 6 L53 28 L70 14 L66 44 Z" fill="url(#gcS)"/>
+<path d="M10 40 L7.5 20 L21 31 L37 11 L53 31 L66.5 20 L64 40" fill="none" stroke="#fff6d6" stroke-opacity=".55" stroke-width="1"/>
+<rect x="6" y="42" width="62" height="10" rx="3" fill="url(#gcB)" stroke="#6a4610" stroke-width="1.2"/>
+<rect x="9" y="43.6" width="56" height="2" rx="1" fill="#fff7dc" opacity=".55"/>
+<circle cx="4" cy="13" r="3.4" fill="url(#gcP)"/><circle cx="37" cy="5" r="3.8" fill="url(#gcP)"/><circle cx="70" cy="13" r="3.4" fill="url(#gcP)"/>
+<ellipse cx="37" cy="47" rx="4.4" ry="3.4" fill="url(#gcR)"/><circle cx="22" cy="47" r="2.6" fill="url(#gcR)"/><circle cx="52" cy="47" r="2.6" fill="url(#gcR)"/>
+<path d="M37 18 l4.5 7 -4.5 7 -4.5 -7z" fill="url(#gcR)" stroke="#5a0a17" stroke-width=".6"/></svg>`;
 function gdChange(e){
   if(e.prev_rank==null)return `<span class="gd-chg new" title="${esc(tri("Рейтингке жаңа кірді","Новый в рейтинге","New in the rating"))}">${tri("ЖАҢА","НОВ.","NEW")}</span>`;
   const c=Number(e.change)||0,t=esc(tri("7 күн ішіндегі өзгеріс","Изменение за 7 дней","Change over 7 days"));
@@ -6509,8 +6569,9 @@ function gdRatingHtml(){
   const wl=e=>`<span class="gd-wl">${tri("Жеңіс","Побед","W")} ${Number(e.wins)||0} · ${tri("Жеңіліс","Пораж.","L")} ${Number(e.losses)||0}</span>`;
   const top=list.slice(0,3),full=GD.ratingFull===GD.game,rest=list.slice(3,full?list.length:10);
   const pod=e=>{const bn=gdImg(e.banner_url),n=Math.min(Number(e.rank),3);
-    return `<a class="gd-pod p${n}${bn?" has-bn":""}" href="#guilds/${esc(e.slug)}" aria-label="${esc(`#${e.rank} ${e.name}`)}">${bn?`<img class="gd-podbn" src="${esc(bn)}" alt="" loading="lazy">`:""}
-    <span class="gd-medal">${Number(e.rank)===1?gdCrown:Number(e.rank)}</span>${gdRLogo(e,"gd-podlogo")}
+    return `<a class="gd-pod p${n}${bn?" has-bn":""}" href="#guilds/${esc(e.slug)}" aria-label="${esc(`#${e.rank} ${e.name}`)}"><span class="gd-pglow" aria-hidden="true"></span><span class="gd-prim" aria-hidden="true"></span>
+    <span class="gd-pface" aria-hidden="true">${bn?`<img class="gd-podbn" src="${esc(bn)}" alt="" loading="lazy">`:""}</span>
+    ${n===1?`<span class="gd-crown">${gdCrown3d}</span>`:`<span class="gd-medal">${Number(e.rank)}</span>`}<span class="gd-prank">${n===1?"TOP 1":"#"+Number(e.rank)}</span>${gdRLogo(e,"gd-podlogo")}
     <h3>${esc(e.name)}</h3><span class="gd-podpts"><b>${Number(e.points)||0}</b> ${gdT.points()}</span>${wl(e)}${gdChange(e)}</a>`};
   const order=[top[1],top[0],top[2]].filter(Boolean);
   const row=(e,me)=>`<a class="gd-rrow${me?" me":""}" href="#guilds/${esc(e.slug)}"><span class="gd-rn">${Number(e.rank)}</span>${gdRLogo(e,"gd-rlogo")}
@@ -6544,11 +6605,19 @@ function gdFixturesHtml(t){
     return `<div class="gd-fx st-${esc(f.status)}"><div class="gd-fxrow"><a href="#guilds/${esc(f.a.slug)}" class="gd-link">${esc(f.a.name)}</a>
       <b class="gd-fxsc">${f.status==="confirmed"?`${Number(f.score_a)}:${Number(f.score_b)}`:"vs"}</b><a href="#guilds/${esc(f.b.slug)}" class="gd-link">${esc(f.b.name)}</a></div>
       <small class="gd-sub">${f.at?gdDate(f.at):tri("Уақыты белгіленбеген","Время не назначено","Time TBD")}${f.status==="confirmed"?" · "+tri("Расталды","Подтверждён","Confirmed"):""}</small>
-      ${mine?(rep&&rep.status==="pending"?`<p class="gd-chip">${tri("Есеп жіберілді — Owner растауын күтуде","Отчёт отправлен — ждёт подтверждения","Report sent — awaiting owner")} (${Number(rep.score_a)}:${Number(rep.score_b)})</p>`
+      ${f.status==="scheduled"&&gdRV(f.review)?`<span class="gd-rv ${esc(f.review)}">${gdRV(f.review)}</span>`:""}${f.status==="scheduled"&&f.require_video?` <span class="gd-rv video">${tri("Видео міндетті","Нужно видео","Video required")}</span>`:""}
+      ${mine&&f.review_note?`<p class="gd-rvnote"><b>Owner:</b> ${esc(f.review_note)}</p>`:""}
+      ${mine?(rep&&rep.status==="pending"?`<p class="gd-chip">${f.review==="disputed"?tri("Есептер сәйкес келмеді — Owner шешеді","Отчёты не совпали — решит владелец","Reports differ — owner decides"):tri("Есеп жіберілді — Owner растауын күтуде","Отчёт отправлен — ждёт подтверждения","Report sent — awaiting owner")} (${Number(rep.score_a)}:${Number(rep.score_b)})</p>
+        <details class="gd-fxact"${f.review==="evidence_requested"?" open":""}><summary>${tri("Қосымша дәлел қосу","Добавить доказательство","Add evidence")}</summary><form class="gd-form gd-fx-evidence" data-fx="${esc(f.id)}" data-g="${esc(f.mine)}">
+          <div class="gd-row">${gdPKSel(false,"kind")}<input name="url" type="url" required pattern="https://.+" maxlength="500" placeholder="https://"></div>
+          <input name="note" maxlength="500" placeholder="${tri("Түсініктеме (міндетті емес)","Комментарий (необязательно)","Comment (optional)")}">
+          <small class="gd-sub">${tri("Жіберілген дәлел өзгертілмейді және өшірілмейді.","Отправленное доказательство нельзя изменить или удалить.","Submitted evidence cannot be edited or deleted.")}</small><button class="gd-btn">${tri("Дәлел жіберу","Отправить","Send evidence")}</button></form></details>`
         :`<details class="gd-fxact"><summary>${tri("Нәтиже мен дәлел жіберу","Отправить результат и доказательство","Send result & proof")}</summary><form class="gd-form gd-fx-report" data-fx="${esc(f.id)}" data-g="${esc(f.mine)}">
           <div class="gd-row"><input name="scoreA" type="number" min="0" max="999" required style="width:70px" aria-label="${esc(f.a.name)}"> : <input name="scoreB" type="number" min="0" max="999" required style="width:70px" aria-label="${esc(f.b.name)}"></div>
-          <input name="proofUrl" type="url" required pattern="https://.+" maxlength="500" placeholder="${tri("Дәлел: скриншот/видео сілтемесі (https://)","Доказательство: ссылка на скрин/видео (https://)","Proof link (https://)")}">
-          <input name="note" maxlength="500" placeholder="${tri("Ескертпе (міндетті емес)","Заметка (необязательно)","Note (optional)")}"><button class="gd-btn pri">${tri("Жіберу","Отправить","Send")}</button></form></details>`)+
+          <div class="gd-row">${gdPKSel(f.require_video)}<input name="proofUrl" type="url" required pattern="https://.+" maxlength="500" placeholder="${tri("Ойын ішіндегі нәтиженің сілтемесі (https://)","Ссылка на результат в игре (https://)","In-game result link (https://)")}"></div>
+          ${f.require_video?`<small class="gd-sub">${tri("Бұл матчқа толық экран видеосы не стрим жазбасы міндетті.","Для этого матча нужна полная запись экрана или стрима.","This match requires a full screen recording or stream VOD.")}</small>`:""}
+          <input name="note" maxlength="500" placeholder="${tri("Ескертпе (міндетті емес)","Заметка (необязательно)","Note (optional)")}">
+          <small class="gd-sub">${tri("Екі басшы есепті бір-бірінен тәуелсіз жібереді. Жіберілгеннен кейін есеп пен дәлел өзгертілмейді.","Лидеры отправляют отчёты независимо. После отправки отчёт и доказательство не меняются.","Leaders report independently. Reports and proof cannot be changed after sending.")}</small><button class="gd-btn pri">${tri("Жіберу","Отправить","Send")}</button></form></details>`)+
         `<details class="gd-fxact"><summary>${tri("Уақытты ауыстыруға өтінім","Запрос переноса","Request reschedule")}</summary><form class="gd-form gd-fx-treq" data-fx="${esc(f.id)}" data-g="${esc(f.mine)}">
           <input name="at" type="datetime-local" required><input name="reason" required minlength="3" maxlength="300" placeholder="${tri("Себебі","Причина","Reason")}"><button class="gd-btn">${tri("Өтінім жіберу","Отправить запрос","Send request")}</button></form></details>`:""}</div>`};
   if(hasBk)return gdBracketHtml(t)+(fx.length?`<h2 style="margin-top:16px">${tri("Менің матчым","Мой матч","My match")}</h2><div class="gd-bracket">${fx.map(card).join("")}</div>`:"");
@@ -6556,6 +6625,11 @@ function gdFixturesHtml(t){
     ${next?`<div class="gd-next"><span>${tri("Келесі матч","Следующий матч","Next match")}: <b>${esc(next.a.name)} — ${esc(next.b.name)}</b></span><b class="gd-cd" data-cd="${esc(next.at)}">${gdCd(next.at)}</b></div>`:""}
     <div class="gd-bracket">${rounds.map(r=>`<div class="gd-round"><h3>${esc(r)}</h3>${fx.filter(f=>(f.round||"—")===r).map(card).join("")}</div>`).join("")}</div>`;
 }
+// Матч тексеру күйі мен дәлел түрі (жалған нәтижеден қорғау)
+const gdRV=v=>({disputed:tri("Даулы","Спорный","Disputed"),evidence_requested:tri("Дәлел сұралды","Запрошены доказательства","Evidence requested"),
+  awaiting_owner:tri("Есептер сәйкес","Отчёты совпали","Reports match")})[v]||"";
+const gdPK=v=>({screenshot:tri("скриншот","скриншот","screenshot"),video:tri("видео","видео","video"),stream:tri("стрим жазбасы","запись стрима","stream VOD")})[v]||esc(v);
+const gdPKSel=(video,name="proofKind")=>`<select name="${name}" required aria-label="${tri("Дәлел түрі","Тип доказательства","Proof type")}">${(video?["video","stream"]:["screenshot","video","stream"]).map(k=>`<option value="${k}">${gdPK(k)}</option>`).join("")}</select>`;
 // ---------- Екі жақты Single Elimination торы ----------
 // Сол жақ — жоғарғы жарты, оң жақ — төменгі жарты; жеңімпаздар ортаға жылжиды, ортада GRAND FINAL және CHAMPION.
 const GDBK={W:188,H:64,G:56,P:92,TOP:56,CW:250};
@@ -6679,14 +6753,27 @@ function gdFxAdminHtml(t,appr){
     pending:tri("күтуде","ожидает","pending"),accepted:tri("қабылданды","принят","accepted"),rejected:tri("қабылданбады","отклонён","rejected")},fs=v=>FS[v]||esc(v);
   const row=f=>{const rp=(f.reports||[]).find(r=>r.status==="pending");
     return `<li class="gd-fxadm"><div><b>${esc(f.a)}</b> ${f.status==="confirmed"?`<b>${Number(f.score_a)}:${Number(f.score_b)}</b>`:"vs"} <b>${esc(f.b)}</b> <small class="gd-sub">${esc(f.round||"")} · ${f.at?gdDate(f.at):"—"} · ${fs(f.status)}</small></div>
-    ${(f.reports||[]).map(r=>`<div class="gd-sub">${tri("Есеп","Отчёт","Report")}: ${esc(r.guild)} — ${Number(r.score_a)}:${Number(r.score_b)} · ${fs(r.status)} · <a href="${esc(r.proof_url)}" target="_blank" rel="noopener noreferrer nofollow">${tri("дәлел","доказательство","proof")}</a>${r.note?" · "+esc(r.note):""}</div>`).join("")}
+    ${f.status==="scheduled"&&(gdRV(f.review)||f.require_video)?`<div class="gd-row">${gdRV(f.review)?`<span class="gd-rv ${esc(f.review)}">${gdRV(f.review)}</span>`:""}${f.require_video?`<span class="gd-rv video">${tri("Видео міндетті","Нужно видео","Video required")}</span>`:""}</div>`:""}
+    ${f.review_note&&f.status==="scheduled"?`<p class="gd-rvnote">${esc(f.review_note)}</p>`:""}
+    ${(f.reports||[]).map(r=>`<div class="gd-sub">${tri("Есеп","Отчёт","Report")}: ${esc(r.guild)} — ${Number(r.score_a)}:${Number(r.score_b)} · ${fs(r.status)} · <a href="${esc(r.proof_url)}" target="_blank" rel="noopener noreferrer nofollow">${gdPK(r.proof_kind||"screenshot")}</a>${r.note?" · "+esc(r.note):""}</div>`).join("")}
+    ${(f.evidence||[]).map(e=>`<div class="gd-sub">+ ${tri("Дәлел","Доказательство","Evidence")}: ${esc(e.guild)} · <a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer nofollow">${gdPK(e.kind)}</a>${e.note?" · "+esc(e.note):""}</div>`).join("")}
     ${(f.time_requests||[]).filter(q=>q.status==="pending").map(q=>`<div class="gd-row gd-sub">${tri("Уақыт өтінімі","Запрос переноса","Reschedule")}: ${esc(q.guild)} → ${gdDate(q.at)} · ${esc(q.reason)}
       <button class="gd-btn pri" data-gd="tr-decide" data-id="${esc(q.id)}" data-ok="1">✓</button><button class="gd-btn bad" data-gd="tr-decide" data-id="${esc(q.id)}" data-ok="0">✕</button></div>`).join("")}
     ${f.status==="confirmed"&&t.status==="ongoing"?`<form class="gd-row gd-fx-correct" data-fx="${esc(f.id)}"><input name="scoreA" type="number" min="0" max="999" required style="width:64px" aria-label="A"><input name="scoreB" type="number" min="0" max="999" required style="width:64px" aria-label="B">
       <input name="reason" required minlength="3" maxlength="300" placeholder="${tri("Түзету себебі","Причина исправления","Reason")}"><button class="gd-btn">${tri("Нәтижені түзету","Исправить результат","Correct result")}</button></form>`:""}
     ${f.status==="scheduled"?`<div class="gd-row"><form class="gd-row gd-fx-time" data-fx="${esc(f.id)}"><input name="at" type="datetime-local" required value="${loc(f.at)}"><button class="gd-btn">${tri("Уақыт","Время","Time")}</button></form>
-      ${t.status==="ongoing"?`<form class="gd-row gd-fx-confirm" data-fx="${esc(f.id)}"><input name="scoreA" type="number" min="0" max="999" required style="width:64px" value="${rp?Number(rp.score_a):""}" aria-label="A"><input name="scoreB" type="number" min="0" max="999" required style="width:64px" value="${rp?Number(rp.score_b):""}" aria-label="B"><button class="gd-btn pri">${tri("Растау","Подтвердить","Confirm")}</button></form>`:""}
-      ${f.br?"":`<button class="gd-btn bad" data-gd="fx-cancel" data-id="${esc(f.id)}">${tri("Болдырмау","Отменить","Cancel")}</button>`}</div>`:""}</li>`};
+      ${t.status==="ongoing"?`<button class="gd-btn" data-gd="fx-video" data-id="${esc(f.id)}" data-on="${f.require_video?0:1}">${f.require_video?tri("Видео талабын алу","Снять требование видео","Drop video rule"):tri("Видео талап ету","Требовать видео","Require video")}</button>`:""}
+      ${t.status==="ongoing"&&((f.reports||[]).some(r=>r.status==="pending")||f.review!=="open")?`</div><form class="gd-form gd-fx-resolve" data-fx="${esc(f.id)}"><b>${tri("Owner шешімі","Решение владельца","Owner decision")}</b>
+        <div class="gd-row"><input name="scoreA" type="number" min="0" max="999" style="width:64px" value="${rp?Number(rp.score_a):""}" aria-label="A"><input name="scoreB" type="number" min="0" max="999" style="width:64px" value="${rp?Number(rp.score_b):""}" aria-label="B">
+        <select name="decision" aria-label="${tri("Шешім","Решение","Decision")}"><option value="approve">${tri("Бекіту","Утвердить","Approve")}</option><option value="request_evidence">${tri("Қосымша дәлел сұрау","Запросить доказательства","Request evidence")}</option><option value="reject">${tri("Есептерді қабылдамау","Отклонить отчёты","Reject reports")}</option></select></div>
+        <input name="reason" maxlength="500" ${f.review==="disputed"||f.review==="evidence_requested"?"required minlength=\"3\"":""} placeholder="${tri("Себебі (дау, бас тарту, дәлел сұрауда міндетті)","Причина (обязательна при споре, отказе, запросе)","Reason (required for disputes, rejections, requests)")}">
+        <button class="gd-btn pri">${tri("Шешімді жіберу","Отправить решение","Submit decision")}</button></form><div class="gd-row">`:""}
+      ${t.status==="ongoing"&&f.review!=="disputed"&&f.review!=="evidence_requested"?`<form class="gd-row gd-fx-confirm" data-fx="${esc(f.id)}"><input name="scoreA" type="number" min="0" max="999" required style="width:64px" value="${rp?Number(rp.score_a):""}" aria-label="A"><input name="scoreB" type="number" min="0" max="999" required style="width:64px" value="${rp?Number(rp.score_b):""}" aria-label="B"><button class="gd-btn pri">${tri("Растау","Подтвердить","Confirm")}</button></form>`:""}
+      ${f.br?"":`<button class="gd-btn bad" data-gd="fx-cancel" data-id="${esc(f.id)}">${tri("Болдырмау","Отменить","Cancel")}</button>`}</div>`:""}
+    ${t.status==="ongoing"&&(f.reports||[]).length?`<details><summary class="gd-sub">${tri("Жалған нәтиже: ескерту / шеттету","Ложный результат: предупреждение / отстранение","False result: warning / disqualification")}</summary><form class="gd-form gd-fx-sanction" data-t="${esc(t.id)}" data-fx="${esc(f.id)}">
+      <div class="gd-row"><select name="guildId" required><option value="${esc(f.a_id)}">${esc(f.a)}</option><option value="${esc(f.b_id)}">${esc(f.b)}</option></select>
+      <select name="kind"><option value="warning">${tri("Ескерту","Предупреждение","Warning")}</option><option value="disqualify">${tri("Турнирден шеттету","Отстранить от турнира","Disqualify")}</option></select></div>
+      <input name="reason" required minlength="5" maxlength="500" placeholder="${tri("Не расталды (міндетті)","Что подтверждено (обязательно)","What was proven (required)")}"><button class="gd-btn bad">${tri("Жазаны қолдану","Применить","Apply")}</button></form></details>`:""}</li>`};
   const bkNew=t.status==="ongoing"&&!fx.some(f=>f.br)&&appr.length>=4?`<form class="gd-form gd-bk-new" data-t="${esc(t.id)}" style="margin-top:12px"><b>${tri("Плей-офф торын құру (4/8/16/32/64)","Создать плей-офф сетку (4/8/16/32/64)","Create playoff bracket (4/8/16/32/64)")}</b>
     <p class="gd-sub">${tri("Белгіленген гильдиялар осы ретпен жұпталады: 1–2, 3–4, ...","Отмеченные гильдии встают в пары по порядку: 1–2, 3–4, ...","Checked guilds pair in order: 1–2, 3–4, ...")}</p>
     <div class="gd-chips">${appr.map(r=>`<label class="gd-check"><input type="checkbox" name="g" value="${esc(r.guild.id)}" checked> ${esc(r.guild.name)}</label>`).join("")}</div>
@@ -6808,6 +6895,7 @@ document.addEventListener("click",e=>{
     return gdDo(()=>api("POST",`/api/tournaments/${d.t}/register`,{guildId:d.g}),tri("Тіркелді","Зарегистрировано","Registered"));
   if(d.gd==="t-withdraw"&&confirm(tri("Тіркеуді қайтарып алу керек пе? Құрам өшіріледі.","Отозвать регистрацию? Состав будет удалён.","Withdraw? The roster will be cleared.")))
     return gdDo(()=>api("POST",`/api/tournaments/registrations/${d.reg}/withdraw`,{}),"✓");
+  if(d.gd==="fx-video")return gdDo(()=>api("PUT",`/api/admin/tournaments/fixtures/${d.id}/video`,{required:d.on==="1"},true),"✓");
   if(d.gd==="fx-cancel"&&confirm(tri("Матч болдырылмасын ба?","Отменить матч?","Cancel this match?")))return gdDo(()=>api("POST",`/api/admin/tournaments/fixtures/${d.id}/cancel`,{},true),"✓");
   if(d.gd==="tr-decide")return gdDo(()=>api("POST",`/api/admin/tournaments/time-requests/${d.id}/decide`,{approve:d.ok==="1"},true),"✓");
   if(d.gd==="r-full"){GD.ratingFull=GD.ratingFull===GD.game?null:GD.game;return gdPaint(gdHubHtml())}
@@ -6829,7 +6917,19 @@ document.addEventListener("submit",e=>{
     return gdDo(()=>api("POST",`/api/admin/guilds/${f.dataset.id}/leader-permissions`,{perms},true),tri("Құқықтар сақталды","Права сохранены","Permissions saved"))}
   if(f.classList.contains("gd-fx-report")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
     if(!confirm(tri("Нәтиже Owner-ге растауға жіберіледі. Түпкілікті нәтижені тек Owner бекітеді.","Результат уйдёт владельцу на подтверждение.","The result goes to the owner for confirmation.")))return;
-    return gdDo(()=>api("POST",`/api/tournaments/fixtures/${f.dataset.fx}/report`,{guildId:f.dataset.g,scoreA:Number(o.scoreA),scoreB:Number(o.scoreB),proofUrl:o.proofUrl,note:o.note}),tri("Есеп жіберілді","Отчёт отправлен","Report sent"))}
+    return gdDo(()=>api("POST",`/api/tournaments/fixtures/${f.dataset.fx}/report`,{guildId:f.dataset.g,scoreA:Number(o.scoreA),scoreB:Number(o.scoreB),proofUrl:o.proofUrl,proofKind:o.proofKind,note:o.note}),tri("Есеп жіберілді","Отчёт отправлен","Report sent"))}
+  if(f.classList.contains("gd-fx-evidence")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
+    if(!confirm(tri("Дәлел жіберілгеннен кейін өзгертілмейді және өшірілмейді. Жіберу керек пе?","После отправки доказательство нельзя изменить или удалить. Отправить?","Evidence cannot be changed or deleted after sending. Send?")))return;
+    return gdDo(()=>api("POST",`/api/tournaments/fixtures/${f.dataset.fx}/evidence`,{guildId:f.dataset.g,url:o.url,kind:o.kind,note:o.note}),tri("Дәлел жіберілді","Доказательство отправлено","Evidence sent"))}
+  if(f.classList.contains("gd-fx-resolve")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
+    if(o.decision==="approve"&&(o.scoreA===""||o.scoreB===""))return toast(tri("Бекіту үшін есепті жазыңыз","Укажите счёт для утверждения","Enter the score to approve"),true);
+    if(o.decision!=="approve"&&o.reason.trim().length<3)return toast(tri("Себебін жазыңыз","Укажите причину","Enter a reason"),true);
+    if(o.decision==="approve"&&!confirm(tri(`Нәтиже ${o.scoreA}:${o.scoreB} түпкілікті бекітілсін бе?`,`Окончательно утвердить ${o.scoreA}:${o.scoreB}?`,`Finalize ${o.scoreA}:${o.scoreB}?`)))return;
+    return gdDo(()=>api("POST",`/api/admin/tournaments/fixtures/${f.dataset.fx}/resolve`,{decision:o.decision,scoreA:o.scoreA===""?null:Number(o.scoreA),scoreB:o.scoreB===""?null:Number(o.scoreB),reason:o.reason},true),tri("Шешім сақталды, басшыларға хабар кетеді","Решение сохранено, лидеры получат уведомление","Decision saved, leaders notified"))}
+  if(f.classList.contains("gd-fx-sanction")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
+    if(!confirm(o.kind==="disqualify"?tri("Гильдия турнирден шеттетіледі: қалған матчтары техникалық жеңіліс болады. Қайтарылмайды. Жалғастырасыз ба?","Гильдия будет отстранена: оставшиеся матчи — техническое поражение. Необратимо. Продолжить?","The guild will be disqualified: remaining matches become technical losses. Irreversible. Continue?")
+      :tri("Гильдияға ескерту беріледі және журналға жазылады. Жалғастырасыз ба?","Гильдии будет выдано предупреждение. Продолжить?","Issue a warning to the guild?")))return;
+    return gdDo(()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/sanctions`,{guildId:o.guildId,kind:o.kind,reason:o.reason,fixtureId:f.dataset.fx},true),"✓")}
   if(f.classList.contains("gd-fx-treq")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
     return gdDo(()=>api("POST",`/api/tournaments/fixtures/${f.dataset.fx}/time-request`,{guildId:f.dataset.g,at:iso(o.at),reason:o.reason}),tri("Өтінім жіберілді","Запрос отправлен","Request sent"))}
   if(f.classList.contains("gd-fx-new")){e.preventDefault();const o=Object.fromEntries(new FormData(f));

@@ -122,3 +122,44 @@ test("расталған нәтижені түзету: тек Owner, себеп
   assert.deepEqual([f2.score_a, f2.score_b], [1, 3]);
   assert.equal(sql(`select count(*) from public.audit_log where action = 'tournament.fixture_corrected'`).out, "1");
 });
+
+test("жалған нәтижеден қорғау: тәуелсіз есеп, дау, дәлел, Owner шешімі, жаза", opts, async () => {
+  const D = s.auth((await s.call("POST", "/api/telegram/login", { identifier: "x", key: tgKey("D") })).body.token); // role-c басшысы (444)
+  const get = async who => (await s.call("GET", "/api/tournaments/role-po", undefined, who)).body.tournament.fixtures.find(f => f.br === 2);
+  let fin = await get(B);
+  assert.equal(fin.require_video, true, "финалда видео әдепкіде міндетті");
+  const rep = (who, g, a, b, kind, url) => s.call("POST", `/api/tournaments/fixtures/${fin.id}/report`, { guildId: g, scoreA: a, scoreB: b, proofUrl: url, proofKind: kind }, who);
+  const gc = sql(`select id from public.guilds where slug = 'role-c'`).out;
+  assert.equal((await rep(B, ffb, 2, 0, "screenshot", "https://example.com/f1.png")).status, 400, "финалға скриншот жеткіліксіз");
+  assert.equal((await rep(B, ffb, 2, 0, "video", "https://example.com/f1.mp4")).status, 200);
+  assert.equal((await rep(D, gc, 1, 2, "stream", "https://example.com/vod")).status, 200, "қарсылас тәуелсіз жібереді");
+  fin = await get(B);
+  assert.equal(fin.review, "disputed");
+  assert.equal(fin.my_report.proof_kind, "video");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fin.id}/confirm`, { scoreA: 2, scoreB: 0 }, admin)).status, 409, "даулы матч тікелей расталмайды");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fin.id}/resolve`, { decision: "approve", scoreA: 2, scoreB: 0 }, admin)).status, 400, "себепсіз шешім жоқ");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fin.id}/resolve`, { decision: "approve", scoreA: 2, scoreB: 0, reason: "өзім" }, B)).status, 403, "басшы шешпейді");
+  assert.equal((await s.call("POST", `/api/tournaments/fixtures/${fin.id}/evidence`, { guildId: gc, url: "https://example.com/full.mp4", kind: "video", note: "толық" }, D)).status, 200);
+  assert.equal((await s.call("POST", `/api/tournaments/fixtures/${fin.id}/evidence`, { guildId: ffa, url: "https://example.com/x.png", kind: "video" }, A)).status, 403, "бөтен гильдия");
+  const q = (await s.call("GET", "/api/admin/tournaments/review-queue", undefined, admin)).body.queue;
+  const item = q.find(x => x.id === fin.id);
+  assert.equal(item.review, "disputed"); assert.equal(item.reports.length, 2); assert.equal(item.evidence.length, 1);
+  assert.equal((await s.call("GET", "/api/admin/tournaments/review-queue", undefined, B)).status, 403);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fin.id}/resolve`, { decision: "request_evidence", reason: "Соңғы раундтың толық видеосы" }, admin)).status, 200);
+  fin = await get(B);
+  assert.equal(fin.review, "evidence_requested"); assert.equal(fin.review_note, "Соңғы раундтың толық видеосы");
+  assert.equal((await get(undefined)).review_note, null, "Owner ескертпесі тек қатысушыларға");
+  const t = sql(`select id from public.tournaments where slug = 'role-po'`).out;
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${t}/sanctions`, { guildId: gc, kind: "warning", reason: "x" }, admin)).status, 400);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${t}/sanctions`, { guildId: gc, kind: "warning", reason: "Стрим жазбасы басқа матчтікі" }, B)).status, 403);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${t}/sanctions`, { guildId: gc, kind: "warning", reason: "Стрим жазбасы басқа матчтікі", fixtureId: fin.id }, admin)).status, 200);
+  assert.equal((await s.call("GET", `/api/admin/tournaments/${t}/sanctions`, undefined, admin)).body.sanctions.length, 1);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fin.id}/resolve`, { decision: "approve", scoreA: 2, scoreB: 0, reason: "Видео 2:0 жеңісін көрсетеді" }, admin)).status, 200);
+  fin = await get(B);
+  assert.deepEqual([fin.status, fin.score_a, fin.score_b], ["confirmed", 2, 0]);
+  const upd = sql(`update public.fixture_reports set score_a = 9 where fixture_id = '${fin.id}'`);
+  assert.ok(upd.error && /өзгертілмейді/.test(upd.error.message), "есеп өзгертілмейді");
+  const del = sql(`delete from public.fixture_evidence where fixture_id = '${fin.id}'`);
+  assert.ok(del.error && /өшірілмейді/.test(del.error.message), "дәлел өшірілмейді");
+  assert.equal(sql(`select count(*) from public.audit_log where action in ('fixture.review', 'tournament.sanction', 'fixture.evidence')`).out, "4");
+});
