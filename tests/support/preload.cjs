@@ -23,7 +23,9 @@ const query = table => {
 };
 const load = Module._load;
 Module._load = function (name, ...rest) {
-  if (name === "@supabase/supabase-js") return { createClient: () => ({ rpc, from: query }) };
+  if (name === "@supabase/supabase-js") return { createClient: () => process.env.PG_TEST_DB
+    ? require("./pg-supabase.cjs").create({ rpc, from: query }) // гильдия тесттері: жергілікті PostgreSQL
+    : ({ rpc, from: query }) };
   return load.call(this, name, ...rest);
 };
 

@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
+const { createGuildApi } = require("./lib/guilds");
 const backup = require("./lib/backup");
 
 const supabase =
@@ -1593,6 +1594,8 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Strict-Transport-Security", "max-age=15552000");
   const url = new URL(req.url, "http://localhost");
   if (!url.pathname.startsWith("/api/")) return serveSite(req, url.pathname, res);
+  // Гильдия API: Supabase-те, JSONBin кезегінен тыс (актор тек сессиядан анықталады)
+  if (await guildApi.handle(req, res, url, send)) return;
   try {
     // Public catalogs never hold the database queue while waiting on a provider.
     const isCatalogRead = req.method === "GET" &&
@@ -1629,6 +1632,8 @@ const server = http.createServer(async (req, res) => {
     send(res, status, { error: status === 500 ? "generic" : (e.code || e.message) });
   }
 });
+
+const guildApi = createGuildApi({ supabase, supabaseUrl: process.env.SUPABASE_URL, userFrom, isAdmin, clientIp, tooMany, count, readJson: readBody });
 
 loadDB()
   .then(() => server.listen(PORT, () => console.log(`A782 DIGITAL: порт ${PORT}`)))

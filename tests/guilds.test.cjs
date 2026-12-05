@@ -1,0 +1,149 @@
+// Гильдия API: нақты SQL функциялары жергілікті PostgreSQL-де орындалады (supabase/tests/local).
+// PostgreSQL жоқ болса, тесттер «skipped» болып белгіленеді (өтті деп есептелмейді).
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const path = require("path");
+const zlib = require("zlib");
+const { ROOT, workspace, start } = require("./support/server.cjs");
+const pg = require("./support/pg-supabase.cjs");
+
+const DB = "a782_guild_api_test";
+let ready = false;
+try { ready = pg.setupDb(DB, ROOT); } catch (e) { console.error(e.message); }
+const sql = pg.sqlFor(DB);
+const opts = { skip: ready ? false : "жергілікті PostgreSQL жоқ (127.0.0.1:54329)" };
+const SUPA = "https://testproj.supabase.co";
+const tgKey = ch => "IBX-" + ch.repeat(32);
+
+function png(w, h) {
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+let s, dir, admin, A, B, C, plain, guildId;
+const storage = () => fs.existsSync(path.join(dir, "storage.json")) ? Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "storage.json")))) : [];
+async function upload(token, gid, kind, buf, extra = {}) {
+  const res = await fetch(s.base + `/api/guilds/${gid}/media/${kind}`, { method: "PUT", headers: { "Content-Type": "image/png", ...s.auth(token), ...extra }, body: buf });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+
+test.before(async () => {
+  if (!ready) return;
+  dir = workspace();
+  const owner = { email: "owner@gmail.com", password: "owner-pass-1", nick: "Owner" };
+  s = await start(dir, { SUPABASE_URL: SUPA, PG_TEST_DB: DB }); // иесі ADMIN_EMAIL қосылмай тұрып тіркеледі (сайт ережесі)
+  await s.call("POST", "/api/register", owner); await s.stop();
+  s = await start(dir, { ADMIN_EMAIL: "owner@gmail.com", ADMIN_PIN: "123456", SUPABASE_URL: SUPA, PG_TEST_DB: DB });
+  const o = s.auth((await s.call("POST", "/api/login", owner)).body.token);
+  admin = { ...o, "x-admin-token": (await s.call("POST", "/api/admin/login", { pin: "123456" }, o)).body.token };
+  const login = async ch => (await s.call("POST", "/api/telegram/login", { identifier: "x", key: tgKey(ch) })).body.token;
+  A = await login("A"); B = await login("B"); C = await login("C"); // Telegram 111, 222, 333
+  plain = (await s.call("POST", "/api/register", { email: "plain@example.com", password: "plain-pass-1", nick: "Plain" })).body.token;
+});
+test.after(async () => { if (s) await s.stop(); if (ready) pg.dropDb(DB); });
+
+test("каталог ашық: бос, кейін иесі құрған гильдия көрінеді; фильтр мен іздеу; Telegram ID жоқ", opts, async () => {
+  assert.deepEqual((await s.call("GET", "/api/guilds")).body.guilds, []);
+  assert.equal((await s.call("POST", "/api/admin/games", { slug: "free-fire", name: "Free Fire" }, admin)).status, 200);
+  await s.call("POST", "/api/admin/games", { slug: "standoff-2", name: "Standoff 2" }, admin);
+  const r = await s.call("POST", "/api/admin/guilds", { slug: "alpha-squad", name: "Alpha Squad", game: "Free Fire", leaderTelegramId: 111, leaderName: "Leader A", accentColor: "#E11D48" }, admin);
+  assert.equal(r.status, 200); guildId = r.body.id;
+  await s.call("POST", "/api/admin/guilds", { slug: "beta-team", name: "Beta Team", game: "Standoff 2", leaderTelegramId: 333, leaderName: "Leader C" }, admin);
+  const all = await s.call("GET", "/api/guilds");
+  assert.equal(all.body.guilds.length, 2); assert.deepEqual(all.body.games, ["Free Fire", "Standoff 2"]);
+  assert.equal((await s.call("GET", "/api/guilds?game=Free%20Fire")).body.guilds.length, 1);
+  assert.equal((await s.call("GET", "/api/guilds?q=beta")).body.guilds[0].slug, "beta-team");
+  const prof = await s.call("GET", "/api/guilds/alpha-squad");
+  assert.equal(prof.status, 200);
+  assert.ok(!/"111"|:111[,}]/.test(all.text + prof.text), "ашық жауаптарда Telegram ID жоқ");
+  assert.equal((await s.call("GET", "/api/guilds/nope-guild")).status, 404);
+});
+
+test("админ маршруттары: PIN-сіз иесі де, клиент жіберген owner/actor_kind де құқық бермейді", opts, async () => {
+  for (const h of [s.auth(A), { ...s.auth(A), "x-admin-token": "forged" }, {}]) {
+    assert.equal((await s.call("GET", "/api/admin/guilds", undefined, h)).status, 403);
+    assert.equal((await s.call("POST", "/api/admin/guilds", { slug: "hack-guild", name: "Hack", game: "Free Fire", leaderTelegramId: 222, actor_kind: "owner", owner: true }, h)).status, 403);
+  }
+  const list = await s.call("GET", "/api/admin/guilds", undefined, admin);
+  assert.equal(list.status, 200); assert.ok(list.text.includes("111"), "иесінің тізімінде басшының Telegram ID-і бар");
+});
+
+test("басшы өз гильдиясын өзгертеді; бөтен адам 403; клиент жіберген actor_kind/account_id ескерілмейді", opts, async () => {
+  const body = { name: "Alpha Squad Pro", description: "<script>alert(1)</script>", telegramUrl: "https://t.me/alpha", accentColor: "#22C55E" };
+  assert.equal((await s.call("PUT", `/api/guilds/${guildId}/profile`, body, s.auth(A))).status, 200);
+  assert.equal((await s.call("PUT", `/api/guilds/${guildId}/profile`, { ...body, actor_kind: "owner", account_id: "x", owner: true }, s.auth(B))).status, 403);
+  assert.equal((await s.call("PUT", `/api/guilds/${guildId}/profile`, body, s.auth(C))).status, 403, "басқа гильдияның басшысы");
+  assert.equal((await s.call("PUT", `/api/guilds/${guildId}/profile`, body)).status, 401);
+  const prof = await s.call("GET", "/api/guilds/alpha-squad");
+  assert.equal(prof.body.guild.name, "Alpha Squad Pro");
+  assert.equal(prof.body.guild.description, body.description, "мәтін ретінде сақталады, бет esc() арқылы көрсетеді");
+  assert.match(prof.headers.get("content-type"), /application\/json/);
+});
+
+test("енгізу тексерісі: қате UUID, түс, Telegram сілтемесі, атау", opts, async () => {
+  assert.equal((await s.call("PUT", "/api/guilds/not-a-uuid/profile", { name: "Abc" }, s.auth(A))).status, 400);
+  for (const bad of [{ name: "Ok name", accentColor: "red" }, { name: "Ok name", telegramUrl: "javascript:alert(1)" }, { name: "Ok name", telegramUrl: "https://evil.com/x" }, { name: "x" }])
+    assert.equal((await s.call("PUT", `/api/guilds/${guildId}/profile`, bad, s.auth(A))).status, 400, JSON.stringify(bad));
+});
+
+test("өтінім: Telegram-сыз 403, кірмеген 401; B өтінім береді, басшы қабылдайды; B өзі қабылдай алмайды", opts, async () => {
+  assert.equal((await s.call("POST", `/api/guilds/${guildId}/apply`, {}, s.auth(plain))).status, 403);
+  assert.equal((await s.call("POST", `/api/guilds/${guildId}/apply`, {})).status, 401);
+  assert.equal((await s.call("POST", `/api/guilds/${guildId}/apply`, { message: "Сәлем" }, s.auth(B))).status, 200);
+  assert.equal((await s.call("POST", `/api/guilds/${guildId}/apply`, {}, s.auth(B))).status, 409, "қайталанған өтінім");
+  assert.equal((await s.call("GET", `/api/guilds/${guildId}/manage`, undefined, s.auth(B))).status, 403);
+  const view = await s.call("GET", `/api/guilds/${guildId}/manage`, undefined, s.auth(A));
+  const app = view.body.applications[0];
+  assert.equal((await s.call("POST", `/api/guilds/applications/${app.id}/decide`, { approve: true }, s.auth(B))).status, 403);
+  assert.equal((await s.call("POST", `/api/guilds/applications/${app.id}/decide`, { approve: "yes" }, s.auth(A))).status, 400);
+  assert.equal((await s.call("POST", `/api/guilds/applications/${app.id}/decide`, { approve: true }, s.auth(A))).status, 200);
+  const mine = await s.call("GET", "/api/guilds/mine", undefined, s.auth(B));
+  assert.equal(mine.body.guilds[0].slug, "alpha-squad"); assert.equal(mine.body.guilds[0].role, "member");
+  assert.equal((await s.call("GET", "/api/guilds/alpha-squad", undefined, s.auth(B))).body.guild.viewer.role, "member");
+});
+
+test("сурет: нақты PNG қабылданады, ескісі өшеді; жалған/өлшемі қате/үлкен файл және бөтен басшы тоқтатылады", opts, async () => {
+  const ok1 = await upload(A, guildId, "logo", png(512, 512));
+  assert.equal(ok1.status, 200, JSON.stringify(ok1.body));
+  assert.match(ok1.body.url, new RegExp(`^${SUPA}/storage/v1/object/public/guild-media/guilds/${guildId}/logo-[a-f0-9]{32}\\.png$`));
+  const ok2 = await upload(A, guildId, "logo", png(256, 256));
+  assert.equal(ok2.status, 200);
+  assert.deepEqual(storage(), ["guild-media/" + ok2.body.url.split("/guild-media/")[1]], "ескі логотип Storage-тан өшті");
+  assert.equal((await upload(A, guildId, "logo", Buffer.from("<svg onload=alert(1)></svg>"))).body.error, "image_bad_format");
+  assert.equal((await upload(A, guildId, "banner", png(512, 512))).body.error, "image_too_small");
+  assert.equal((await upload(A, guildId, "banner", png(1200, 1200))).body.error, "image_bad_ratio");
+  assert.equal((await upload(A, guildId, "logo", Buffer.alloc(1024 * 1024 + 10, 1))).status, 413);
+  const before = storage().length;
+  assert.equal((await upload(C, guildId, "banner", png(1920, 640))).status, 403, "бөтен басшы");
+  assert.equal(storage().length, before, "құқық жоқ болса, жүктелген файл қалмайды");
+  assert.equal((await upload(A, guildId, "banner", png(1920, 640))).status, 200);
+});
+
+test("басшылықты беру: B басшы болады, A енді басқара алмайды; иесі тоқтатса басшы өзгерте алмайды", opts, async () => {
+  const view = await s.call("GET", `/api/guilds/${guildId}/manage`, undefined, s.auth(A));
+  const bId = view.body.members.find(m => m.role === "member").account_id;
+  assert.equal((await s.call("POST", `/api/guilds/${guildId}/transfer`, { accountId: bId, reason: "ok" }, s.auth(A))).status, 400, "себеп қысқа");
+  assert.equal((await s.call("POST", `/api/guilds/${guildId}/transfer`, { accountId: bId, reason: "Тест ауыстыру" }, s.auth(A))).status, 200);
+  assert.equal((await s.call("PUT", `/api/guilds/${guildId}/profile`, { name: "Hack name" }, s.auth(A))).status, 403);
+  assert.equal((await s.call("PUT", `/api/guilds/${guildId}/profile`, { name: "Alpha Squad" }, s.auth(B))).status, 200);
+  assert.equal((await s.call("POST", `/api/admin/guilds/${guildId}/status`, { status: "suspended", reason: "Тест" }, admin)).status, 200);
+  assert.equal((await s.call("PUT", `/api/guilds/${guildId}/profile`, { name: "Alpha X" }, s.auth(B))).status, 409);
+  assert.equal((await s.call("PUT", `/api/guilds/${guildId}/profile`, { name: "Alpha Owner" }, admin)).status, 200, "иесі тоқтатылғанда да өзгерте алады");
+  const audit = await s.call("GET", `/api/admin/guild-audit?guild=${guildId}`, undefined, admin);
+  assert.ok(audit.body.events.some(e => e.action === "guild.leadership_transferred"));
+  assert.equal((await s.call("GET", `/api/admin/guild-audit?guild=${guildId}`, undefined, s.auth(B))).status, 403);
+});
+
+test("шек: бір сағатта 10-нан көп өтінім жіберуге болмайды", opts, async () => {
+  let last;
+  for (let i = 0; i < 11; i++) last = await s.call("POST", `/api/guilds/${guildId}/apply`, {}, s.auth(C));
+  assert.equal(last.status, 429);
+});
