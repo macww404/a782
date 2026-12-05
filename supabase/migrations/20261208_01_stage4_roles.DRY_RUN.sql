@@ -319,8 +319,14 @@ alter table public.tournaments
 -- technical: шеттетуден туған техникалық нәтиже (ойналмаған) — рейтинг ұпайы берілмейді.
 alter table public.tournament_matches
   add column request_id uuid,
-  add column technical boolean not null default false;
+  add column technical boolean not null default false,
+  -- Қайта ойын: бастапқы матч тізімнен алынады (толық жолы аудитте сақталады), жаңасы оған replay_of арқылы байланады.
+  -- Сондықтан бір ойын рейтингте, статистикада және кестеде тек бір рет саналады.
+  add column replay_of uuid,
+  add column replay_reason text,
+  add constraint tournament_matches_replay_reason check ((replay_of is null) = (replay_reason is null) and (replay_reason is null or length(btrim(replay_reason)) between 5 and 500));
 create unique index tournament_matches_request_key on public.tournament_matches (request_id) where request_id is not null;
+create unique index tournament_matches_replay_key on public.tournament_matches (replay_of) where replay_of is not null;
 
 create table public.fixture_reports (
   id            uuid primary key default gen_random_uuid(),
@@ -661,16 +667,90 @@ begin
               and ((x.guild_a = p_guild_a and x.guild_b = p_guild_b) or (x.guild_a = p_guild_b and x.guild_b = p_guild_a))) then
     raise exception 'Бұл жұптың жоспарланған матчы бар: нәтижені сол матч арқылы растаңыз' using errcode = 'P0001';
   end if;
-  -- Бір жұптың бір турдағы матчы екі рет жазылмайды (бетті жаңартып қайта енгізу ұпайды екі еселемейді).
-  -- Заңды қайта ойын басқа тур атауымен енгізіледі (мысалы, «Қайта ойын»).
+  -- Бұл жұптың осы турнирде матчы бар болса, қолмен екінші рет жазылмайды (тур атауына қарамай).
+  -- Заңды қайта ойын — тек «Қайта ойын» әрекеті (a782_admin_record_replay: себеп, бастапқы матчпен байланыс, аудит).
+  -- Жаңа кездесу (мысалы, екі айналымды турнир) — матч кестесі арқылы.
   if exists (select 1 from public.tournament_matches x where x.tournament_id = p_tournament
-              and ((x.guild_a = p_guild_a and x.guild_b = p_guild_b) or (x.guild_a = p_guild_b and x.guild_b = p_guild_a))
-              and lower(btrim(x.round)) = lower(btrim(left(btrim(coalesce(p_round, '')), 60)))) then
-    raise exception 'Бұл жұптың осы турдағы матчы бұрын жазылған. Қайта ойын болса, турды басқаша атаңыз (мысалы, «Қайта ойын»)' using errcode = '23505';
+              and ((x.guild_a = p_guild_a and x.guild_b = p_guild_b) or (x.guild_a = p_guild_b and x.guild_b = p_guild_a))) then
+    raise exception 'Бұл жұптың матчы бұрын жазылған. Қайта ойын болса — «Қайта ойын» әрекеті (себебімен); жаңа кездесу болса — матч кестесі арқылы' using errcode = '23505';
   end if;
   v_id := public.a782_admin_record_match(p_actor, p_tournament, p_guild_a, p_guild_b, p_score_a, p_score_b, p_round);
   update public.tournament_matches set request_id = p_request_id where id = v_id;
   return jsonb_build_object('id', v_id, 'replayed', false);
+end;
+$$;
+
+-- Owner: қолмен енгізілген матчтың қайта ойыны. Бастапқы матч тізімнен алынады (толық жолы аудитке жазылады),
+-- жаңа матч replay_of арқылы оған байланады. Бір ойын рейтингте бір рет қана саналады.
+create function public.a782_admin_record_replay(p_actor uuid, p_match uuid, p_score_a integer, p_score_b integer, p_reason text, p_request_id uuid)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  m record;
+  v_t uuid;
+  v_id uuid;
+  v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  if p_request_id is null then raise exception 'Сұраныс кілті (requestId) керек' using errcode = '22023'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('a782.match:' || p_request_id::text, 0));
+  select * into m from public.tournament_matches where request_id = p_request_id;
+  if found then
+    if m.replay_of is distinct from p_match or m.score_a is distinct from p_score_a or m.score_b is distinct from p_score_b
+       or m.replay_reason is distinct from v_reason then
+      raise exception 'Бұл сұраныс кілті басқа матчқа қолданылған' using errcode = '23505';
+    end if;
+    return jsonb_build_object('id', m.id, 'replayed', true);
+  end if;
+  if length(v_reason) not between 5 and 500 then raise exception 'Қайта ойын себебін жазыңыз (5–500 таңба)' using errcode = '22023'; end if;
+  select tournament_id into v_t from public.tournament_matches where id = p_match;
+  if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
+  perform 1 from public.tournaments where id = v_t and status = 'ongoing' for update;
+  if not found then raise exception 'Қайта ойын тек жүріп жатқан турнирде' using errcode = 'P0001'; end if;
+  select * into m from public.tournament_matches where id = p_match for update;
+  if m.technical then raise exception 'Техникалық нәтиже қайта ойналмайды' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.tournament_fixtures fx where fx.match_id = p_match) then
+    raise exception 'Матч кестесі арқылы расталған нәтиже «Түзету» әрекетімен өзгертіледі' using errcode = 'P0001';
+  end if;
+  delete from public.tournament_matches where id = p_match;
+  v_id := public.a782_admin_record_match(p_actor, m.tournament_id, m.guild_a, m.guild_b, p_score_a, p_score_b, m.round);
+  update public.tournament_matches set request_id = p_request_id, replay_of = p_match, replay_reason = v_reason where id = v_id;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.match_replay', 'tournament', m.tournament_id::text,
+          jsonb_build_object('original', to_jsonb(m), 'replay', v_id, 'score_a', p_score_a, 'score_b', p_score_b, 'reason', v_reason));
+  return jsonb_build_object('id', v_id, 'replayed', false);
+end;
+$$;
+
+-- Жұмысшы (сағатына бір рет): Storage-тегі иесіз файлдарды тазалау кезегіне қосады.
+-- Тек: guild-media bucket, гильдия файлының пішімі, кемінде p_min_age_minutes (≥ 60) бұрын жүктелген,
+-- ешбір гильдияның логотипі/баннері емес, кезекте жоқ. Өшіруді жұмысшы жасайды; claim қолданыстағы файлды тағы тексереді.
+-- Қайта шақыру қауіпсіз (кезекте бар файл қайта қосылмайды).
+create function public.a782_media_orphans_enqueue(p_min_age_minutes integer)
+returns integer
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_n integer;
+begin
+  if p_min_age_minutes is null or p_min_age_minutes < 60 or p_min_age_minutes > 10080 then
+    raise exception 'Жас шегі 60–10080 минут' using errcode = '22023';
+  end if;
+  insert into public.guild_media_cleanup (object_path, reason, next_attempt_at)
+  select o.name, 'uncertain', now()
+    from storage.objects o
+   where o.bucket_id = 'guild-media'
+     and o.created_at < now() - make_interval(mins => p_min_age_minutes)
+     and o.name ~ '^guilds/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(logo|banner)-[a-f0-9]{16,64}\.(png|jpg|webp)$'
+     and not exists (select 1 from public.guilds g
+                      where right(g.logo_url, length(o.name) + 1) = '/' || o.name
+                         or right(g.banner_url, length(o.name) + 1) = '/' || o.name)
+     and not exists (select 1 from public.guild_media_cleanup c where c.object_path = o.name)
+  on conflict (object_path) do nothing;
+  get diagnostics v_n = row_count;
+  return v_n;
 end;
 $$;
 
@@ -1766,7 +1846,7 @@ revoke update on table public.fixture_reports from service_role;
 grant update (status, decided_at, decided_by) on table public.fixture_reports to service_role;
 grant delete on table public.guild_leader_permissions to service_role;
 -- Матчқа тек сұраныс кілті мен техникалық белгі жазылады (есеп өзгермейді)
-grant update (request_id, technical) on table public.tournament_matches to service_role;
+grant update (request_id, technical, replay_of, replay_reason) on table public.tournament_matches to service_role;
 
 do $$
 declare f text;
@@ -1813,6 +1893,8 @@ begin
     'public.a782_admin_set_tournament_timing(uuid, uuid, integer, integer, text)',
     'public.a782_tournament_meta(text, uuid)',
     'public.a782_admin_record_match_once(uuid, uuid, uuid, uuid, integer, integer, text, uuid)',
+    'public.a782_admin_record_replay(uuid, uuid, integer, integer, text, uuid)',
+    'public.a782_media_orphans_enqueue(integer)',
     'public.a782_admin_correct_fixture(uuid, uuid, integer, integer, text)'
   ] loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';
@@ -2428,13 +2510,23 @@ select pg_temp.fails('ФИ4. Сол кілт басқа есеппен — қа�
 select pg_temp.fails('ФИ5. Кілтсіз енгізу жоқ', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 2, 1, 'BO3', null)$$, '22023');
 select pg_temp.fails('ФИ6. Дерекқор деңгейінде де бір кілт — бір матч (бірегей индекс)', $$insert into public.tournament_matches (tournament_id, game, guild_a, guild_b, score_a, score_b, request_id)
   values (pg_temp.tid('test4-m1'), 'Test4 FF', pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 2, 1, 'a7820000-0000-4000-8000-00000000c001')$$, '23505');
-select pg_temp.fails('ФИ6а. Бетті жаңартып (жаңа кілт) сол турдағы сол жұпты қайта енгізу — қате, ұпай екі еселенбейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 1, 2, ' bo3 ', 'a7820000-0000-4000-8000-00000000c009')$$, '23505');
-select pg_temp.is_true('ФИ7. Заңды қайта ойын басқа тур атауымен жазылады (2 матч)', $$(public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 0, 2, 'Қайта ойын', 'a7820000-0000-4000-8000-00000000c002')->>'replayed')::boolean = false$$);
-select pg_temp.ok('ФИ7в. 60-шы таңбасы бос орын болатын ұзын тур атауымен матч', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, repeat('a', 59) || ' b', 'a7820000-0000-4000-8000-00000000c010')$$);
-select pg_temp.fails('ФИ7г. Сол ұзын атаумен жаңа кілт — қайталау ұсталады', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, repeat('a', 59) || ' b', 'a7820000-0000-4000-8000-00000000c011')$$, '23505');
+select pg_temp.fails('ФИ6а. Бетті жаңартып (жаңа кілт) сол жұпты басқа тур атауымен қайта енгізу — қате, ұпай екі еселенбейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 1, 2, 'Қайта ойын', 'a7820000-0000-4000-8000-00000000c009')$$, '23505');
+select pg_temp.fails('ФИ6б. Қайта ойын себепсіз жазылмайды', $$select public.a782_admin_record_replay(null, (select id from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c001'), 0, 2, '  ', 'a7820000-0000-4000-8000-00000000c002')$$, '22023');
+select set_config('a782.fi_orig', (select id::text from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c001'), false);
+select pg_temp.ok('ФИ7. «Қайта ойын» әрекеті себебімен орындалды', $$select public.a782_admin_record_replay(null, current_setting('a782.fi_orig')::uuid, 0, 2, 'Сервер үзілді, екі лидер келісіп қайта ойнады', 'a7820000-0000-4000-8000-00000000c002')$$);
+select pg_temp.is_true('ФИ7а0. Жаңа матч бастапқыға байланды, бастапқысы тізімнен алынды (жұпта 1 матч, есеп 0:2, тур сол)', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 1
+  and (select replay_of from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c002') = current_setting('a782.fi_orig')::uuid
+  and (select (score_a, score_b, round) from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c002') = (0, 2, 'BO3'::text)$$);
+select pg_temp.is_true('ФИ7в. Аудитте бастапқы матчтың толық жолы, жаңа матч пен себеп сақталды', $$exists (select 1 from public.audit_log where action = 'tournament.match_replay' and entity_id = pg_temp.tid('test4-m1')::text
+  and (details->'original'->>'id')::uuid = current_setting('a782.fi_orig')::uuid and (details->'original'->>'score_a')::int = 2 and details->>'reason' like 'Сервер үзілді%')$$);
+select pg_temp.is_true('ФИ7г. Сол сұраныс қайта жіберілді — сол қайта ойын қайтарылады, жаңасы жазылмайды', $$(public.a782_admin_record_replay(null, current_setting('a782.fi_orig')::uuid, 0, 2, 'Сервер үзілді, екі лидер келісіп қайта ойнады', 'a7820000-0000-4000-8000-00000000c002')->>'replayed')::boolean
+  and (select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 1$$);
+select pg_temp.fails('ФИ7д. Алынған бастапқы матчты екінші рет қайта ойнау — жоқ', $$select public.a782_admin_record_replay(null, current_setting('a782.fi_orig')::uuid, 1, 0, 'Тағы бір рет', 'a7820000-0000-4000-8000-00000000c003')$$, 'P0002');
+select pg_temp.fails('ФИ7е. Қолмен енгізу кілтін қайта ойынға қолдану — қате', $$select public.a782_admin_record_replay(null, (select id from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c002'), 1, 0, 'Кілт басқа', 'a7820000-0000-4000-8000-00000000c002')$$, '23505');
 select pg_temp.ok('ФИ7а. X1–X2 үшін матч кестесі құрылды', $$select public.a782_admin_create_fixture(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 'M1-кесте', now() + interval '1 day')$$);
 select pg_temp.fails('ФИ7б. Жоспарланған матчы бар жұпқа қолмен матч енгізілмейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, 'BO3', 'a7820000-0000-4000-8000-00000000c003')$$, 'P0001');
-select pg_temp.is_true('ФИ8. Барлығы 3 матч', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 3$$);
+select pg_temp.is_true('ФИ8. Барлығы 1 матч (қайта ойын бастапқыны алмастырды)', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 1$$);
+select pg_temp.denied('ФИ9а. anon қайта ойын жаза алмайды', 'anon', $$select public.a782_admin_record_replay(null, null, 0, 0, '', null)$$);
 select pg_temp.denied('ФИ9. anon қолмен матч енгізе алмайды', 'anon', $$select public.a782_admin_record_match_once(null, null, null, null, 0, 0, '', null)$$);
 select pg_temp.denied('ФИ10. authenticated мерзімді өзгерте алмайды', 'authenticated', $$select public.a782_admin_set_tournament_timing(null, null, 15, 60, 'x')$$);
 
@@ -2454,7 +2546,7 @@ select pg_temp.ok('ФК8. min_guilds: шеттетілген де бастапқ
 select pg_temp.is_true('ФК9. X3 ұпай алмайды; X1 = 50 (жартылай финал) + 0 (техникалық финал) + 100', $$pg_temp.pts('test4-q4', 'test4-x3') = 0 and pg_temp.pts('test4-q4', 'test4-x1') = 50 + 100$$);
 
 -- ФД. Codex 3-тексерісі (1ea9816)
-select pg_temp.fails('ФД1. Бұрынғы кілт, есеп NULL — replay емес, қате', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), null, 1, 'BO3', 'a7820000-0000-4000-8000-00000000c001')$$, '23505');
+select pg_temp.fails('ФД1. Бұрынғы кілт, есеп NULL — replay емес, қате', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), null, 2, 'BO3', 'a7820000-0000-4000-8000-00000000c002')$$, '23505');
 select pg_temp.fails('ФД2. Нәтиже тізімі NULL — турнир аяқталмайды', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-m1'), null)$$, '22023');
 select pg_temp.is_true('ФД3. test4-m1 әлі жүріп жатыр', $$(select status from public.tournaments where id = pg_temp.tid('test4-m1')) = 'ongoing'$$);
 select pg_temp.ok('ФД4. Есепсіз матчқа X1 қосымша дәлел жіберді', $$select public.a782_submit_fixture_evidence(pg_temp.acc(1001), 'guild_leader', (select id from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-m1') and status = 'scheduled'), pg_temp.gid('test4-x1'), 'https://example.com/m1.mp4', 'video', '')$$);
@@ -2466,6 +2558,27 @@ select pg_temp.is_true('ФД7. X1-дің 1-орны босады (басқаға
   and pg_temp.pts('test4-q4', 'test4-x1') = 0$$);select pg_temp.is_true('ФД8. Аудитте босатылған орын (1) жазылды', $$exists (select 1 from public.audit_log where action = 'tournament.sanction' and entity_id = pg_temp.tid('test4-q4')::text
   and (details->>'vacated_place')::int = 1 and details->>'guild' = pg_temp.gid('test4-x1')::text)$$);
 
+-- ФС. Storage-тегі иесіз файлдар
+select pg_temp.ok('ФС1. Storage: X1 логотипі (қолданыста, ескі), иесіз ескі файл, иесіз жаңа файл, кезектегі файл, бөтен bucket, басқа пішім', $$
+  insert into storage.buckets (id, name, public) values ('guild-media', 'guild-media', true) on conflict do nothing;
+  insert into storage.buckets (id, name, public) values ('other', 'other', true) on conflict do nothing;
+  update public.guilds set logo_url = 'https://abcdefghij0123456789.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png' where id = pg_temp.gid('test4-x1');
+  insert into storage.objects (bucket_id, name, created_at) values
+    ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png', now() - interval '3 days'),
+    ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('b', 32) || '.jpg', now() - interval '2 hours'),
+    ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('c', 32) || '.jpg', now() - interval '20 minutes'),
+    ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('d', 32) || '.png', now() - interval '5 hours'),
+    ('other', 'guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('e', 32) || '.png', now() - interval '5 hours'),
+    ('guild-media', 'readme.txt', now() - interval '5 hours');
+  insert into public.guild_media_cleanup (object_path, reason, next_attempt_at, state) values ('guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('d', 32) || '.png', 'rejected', now() + interval '1 hour', 'failed')$$);
+select pg_temp.fails('ФС2. 60 минуттан жас шек берілмейді (жүктеліп жатқан файл қорғалады)', $$select public.a782_media_orphans_enqueue(30)$$, '22023');
+select pg_temp.is_true('ФС3. Тек иесіз ескі файл кезекке түсті (1); қолданыстағы, жаңа, кезектегі, бөтен bucket, басқа пішім — жоқ', $$public.a782_media_orphans_enqueue(60) = 1$$);
+select pg_temp.is_true('ФС4. Кезекте дәл сол файл; қолданыстағы логотип кезекте жоқ', $$exists (select 1 from public.guild_media_cleanup where object_path = 'guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('b', 32) || '.jpg' and state = 'pending')
+  and not exists (select 1 from public.guild_media_cleanup where object_path like '%logo-' || repeat('a', 32) || '%')
+  and not exists (select 1 from public.guild_media_cleanup where object_path like '%' || repeat('c', 32) || '%')$$);
+select pg_temp.is_true('ФС5. Қайта шақыру қауіпсіз: жаңа жазба жоқ', $$public.a782_media_orphans_enqueue(60) = 0$$);
+select pg_temp.is_true('ФС6. Жұмысшы кезектен алғанда қолданыстағы файл бермейді, иесізін береді', $$(select jsonb_agg(j->>'path') from jsonb_array_elements(public.a782_media_cleanup_claim(100)) j) = jsonb_build_array('guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('b', 32) || '.jpg')$$);
+select pg_temp.denied('ФС7. anon шақыра алмайды', 'anon', $$select public.a782_media_orphans_enqueue(60)$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$

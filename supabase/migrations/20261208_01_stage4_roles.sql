@@ -319,8 +319,14 @@ alter table public.tournaments
 -- technical: шеттетуден туған техникалық нәтиже (ойналмаған) — рейтинг ұпайы берілмейді.
 alter table public.tournament_matches
   add column request_id uuid,
-  add column technical boolean not null default false;
+  add column technical boolean not null default false,
+  -- Қайта ойын: бастапқы матч тізімнен алынады (толық жолы аудитте сақталады), жаңасы оған replay_of арқылы байланады.
+  -- Сондықтан бір ойын рейтингте, статистикада және кестеде тек бір рет саналады.
+  add column replay_of uuid,
+  add column replay_reason text,
+  add constraint tournament_matches_replay_reason check ((replay_of is null) = (replay_reason is null) and (replay_reason is null or length(btrim(replay_reason)) between 5 and 500));
 create unique index tournament_matches_request_key on public.tournament_matches (request_id) where request_id is not null;
+create unique index tournament_matches_replay_key on public.tournament_matches (replay_of) where replay_of is not null;
 
 create table public.fixture_reports (
   id            uuid primary key default gen_random_uuid(),
@@ -661,16 +667,90 @@ begin
               and ((x.guild_a = p_guild_a and x.guild_b = p_guild_b) or (x.guild_a = p_guild_b and x.guild_b = p_guild_a))) then
     raise exception 'Бұл жұптың жоспарланған матчы бар: нәтижені сол матч арқылы растаңыз' using errcode = 'P0001';
   end if;
-  -- Бір жұптың бір турдағы матчы екі рет жазылмайды (бетті жаңартып қайта енгізу ұпайды екі еселемейді).
-  -- Заңды қайта ойын басқа тур атауымен енгізіледі (мысалы, «Қайта ойын»).
+  -- Бұл жұптың осы турнирде матчы бар болса, қолмен екінші рет жазылмайды (тур атауына қарамай).
+  -- Заңды қайта ойын — тек «Қайта ойын» әрекеті (a782_admin_record_replay: себеп, бастапқы матчпен байланыс, аудит).
+  -- Жаңа кездесу (мысалы, екі айналымды турнир) — матч кестесі арқылы.
   if exists (select 1 from public.tournament_matches x where x.tournament_id = p_tournament
-              and ((x.guild_a = p_guild_a and x.guild_b = p_guild_b) or (x.guild_a = p_guild_b and x.guild_b = p_guild_a))
-              and lower(btrim(x.round)) = lower(btrim(left(btrim(coalesce(p_round, '')), 60)))) then
-    raise exception 'Бұл жұптың осы турдағы матчы бұрын жазылған. Қайта ойын болса, турды басқаша атаңыз (мысалы, «Қайта ойын»)' using errcode = '23505';
+              and ((x.guild_a = p_guild_a and x.guild_b = p_guild_b) or (x.guild_a = p_guild_b and x.guild_b = p_guild_a))) then
+    raise exception 'Бұл жұптың матчы бұрын жазылған. Қайта ойын болса — «Қайта ойын» әрекеті (себебімен); жаңа кездесу болса — матч кестесі арқылы' using errcode = '23505';
   end if;
   v_id := public.a782_admin_record_match(p_actor, p_tournament, p_guild_a, p_guild_b, p_score_a, p_score_b, p_round);
   update public.tournament_matches set request_id = p_request_id where id = v_id;
   return jsonb_build_object('id', v_id, 'replayed', false);
+end;
+$$;
+
+-- Owner: қолмен енгізілген матчтың қайта ойыны. Бастапқы матч тізімнен алынады (толық жолы аудитке жазылады),
+-- жаңа матч replay_of арқылы оған байланады. Бір ойын рейтингте бір рет қана саналады.
+create function public.a782_admin_record_replay(p_actor uuid, p_match uuid, p_score_a integer, p_score_b integer, p_reason text, p_request_id uuid)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  m record;
+  v_t uuid;
+  v_id uuid;
+  v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  if p_request_id is null then raise exception 'Сұраныс кілті (requestId) керек' using errcode = '22023'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('a782.match:' || p_request_id::text, 0));
+  select * into m from public.tournament_matches where request_id = p_request_id;
+  if found then
+    if m.replay_of is distinct from p_match or m.score_a is distinct from p_score_a or m.score_b is distinct from p_score_b
+       or m.replay_reason is distinct from v_reason then
+      raise exception 'Бұл сұраныс кілті басқа матчқа қолданылған' using errcode = '23505';
+    end if;
+    return jsonb_build_object('id', m.id, 'replayed', true);
+  end if;
+  if length(v_reason) not between 5 and 500 then raise exception 'Қайта ойын себебін жазыңыз (5–500 таңба)' using errcode = '22023'; end if;
+  select tournament_id into v_t from public.tournament_matches where id = p_match;
+  if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
+  perform 1 from public.tournaments where id = v_t and status = 'ongoing' for update;
+  if not found then raise exception 'Қайта ойын тек жүріп жатқан турнирде' using errcode = 'P0001'; end if;
+  select * into m from public.tournament_matches where id = p_match for update;
+  if m.technical then raise exception 'Техникалық нәтиже қайта ойналмайды' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.tournament_fixtures fx where fx.match_id = p_match) then
+    raise exception 'Матч кестесі арқылы расталған нәтиже «Түзету» әрекетімен өзгертіледі' using errcode = 'P0001';
+  end if;
+  delete from public.tournament_matches where id = p_match;
+  v_id := public.a782_admin_record_match(p_actor, m.tournament_id, m.guild_a, m.guild_b, p_score_a, p_score_b, m.round);
+  update public.tournament_matches set request_id = p_request_id, replay_of = p_match, replay_reason = v_reason where id = v_id;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.match_replay', 'tournament', m.tournament_id::text,
+          jsonb_build_object('original', to_jsonb(m), 'replay', v_id, 'score_a', p_score_a, 'score_b', p_score_b, 'reason', v_reason));
+  return jsonb_build_object('id', v_id, 'replayed', false);
+end;
+$$;
+
+-- Жұмысшы (сағатына бір рет): Storage-тегі иесіз файлдарды тазалау кезегіне қосады.
+-- Тек: guild-media bucket, гильдия файлының пішімі, кемінде p_min_age_minutes (≥ 60) бұрын жүктелген,
+-- ешбір гильдияның логотипі/баннері емес, кезекте жоқ. Өшіруді жұмысшы жасайды; claim қолданыстағы файлды тағы тексереді.
+-- Қайта шақыру қауіпсіз (кезекте бар файл қайта қосылмайды).
+create function public.a782_media_orphans_enqueue(p_min_age_minutes integer)
+returns integer
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_n integer;
+begin
+  if p_min_age_minutes is null or p_min_age_minutes < 60 or p_min_age_minutes > 10080 then
+    raise exception 'Жас шегі 60–10080 минут' using errcode = '22023';
+  end if;
+  insert into public.guild_media_cleanup (object_path, reason, next_attempt_at)
+  select o.name, 'uncertain', now()
+    from storage.objects o
+   where o.bucket_id = 'guild-media'
+     and o.created_at < now() - make_interval(mins => p_min_age_minutes)
+     and o.name ~ '^guilds/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(logo|banner)-[a-f0-9]{16,64}\.(png|jpg|webp)$'
+     and not exists (select 1 from public.guilds g
+                      where right(g.logo_url, length(o.name) + 1) = '/' || o.name
+                         or right(g.banner_url, length(o.name) + 1) = '/' || o.name)
+     and not exists (select 1 from public.guild_media_cleanup c where c.object_path = o.name)
+  on conflict (object_path) do nothing;
+  get diagnostics v_n = row_count;
+  return v_n;
 end;
 $$;
 
@@ -1766,7 +1846,7 @@ revoke update on table public.fixture_reports from service_role;
 grant update (status, decided_at, decided_by) on table public.fixture_reports to service_role;
 grant delete on table public.guild_leader_permissions to service_role;
 -- Матчқа тек сұраныс кілті мен техникалық белгі жазылады (есеп өзгермейді)
-grant update (request_id, technical) on table public.tournament_matches to service_role;
+grant update (request_id, technical, replay_of, replay_reason) on table public.tournament_matches to service_role;
 
 do $$
 declare f text;
@@ -1813,6 +1893,8 @@ begin
     'public.a782_admin_set_tournament_timing(uuid, uuid, integer, integer, text)',
     'public.a782_tournament_meta(text, uuid)',
     'public.a782_admin_record_match_once(uuid, uuid, uuid, uuid, integer, integer, text, uuid)',
+    'public.a782_admin_record_replay(uuid, uuid, integer, integer, text, uuid)',
+    'public.a782_media_orphans_enqueue(integer)',
     'public.a782_admin_correct_fixture(uuid, uuid, integer, integer, text)'
   ] loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';

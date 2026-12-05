@@ -604,13 +604,23 @@ select pg_temp.fails('ФИ4. Сол кілт басқа есеппен — қа�
 select pg_temp.fails('ФИ5. Кілтсіз енгізу жоқ', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 2, 1, 'BO3', null)$$, '22023');
 select pg_temp.fails('ФИ6. Дерекқор деңгейінде де бір кілт — бір матч (бірегей индекс)', $$insert into public.tournament_matches (tournament_id, game, guild_a, guild_b, score_a, score_b, request_id)
   values (pg_temp.tid('test4-m1'), 'Test4 FF', pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 2, 1, 'a7820000-0000-4000-8000-00000000c001')$$, '23505');
-select pg_temp.fails('ФИ6а. Бетті жаңартып (жаңа кілт) сол турдағы сол жұпты қайта енгізу — қате, ұпай екі еселенбейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 1, 2, ' bo3 ', 'a7820000-0000-4000-8000-00000000c009')$$, '23505');
-select pg_temp.is_true('ФИ7. Заңды қайта ойын басқа тур атауымен жазылады (2 матч)', $$(public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 0, 2, 'Қайта ойын', 'a7820000-0000-4000-8000-00000000c002')->>'replayed')::boolean = false$$);
-select pg_temp.ok('ФИ7в. 60-шы таңбасы бос орын болатын ұзын тур атауымен матч', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, repeat('a', 59) || ' b', 'a7820000-0000-4000-8000-00000000c010')$$);
-select pg_temp.fails('ФИ7г. Сол ұзын атаумен жаңа кілт — қайталау ұсталады', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, repeat('a', 59) || ' b', 'a7820000-0000-4000-8000-00000000c011')$$, '23505');
+select pg_temp.fails('ФИ6а. Бетті жаңартып (жаңа кілт) сол жұпты басқа тур атауымен қайта енгізу — қате, ұпай екі еселенбейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 1, 2, 'Қайта ойын', 'a7820000-0000-4000-8000-00000000c009')$$, '23505');
+select pg_temp.fails('ФИ6б. Қайта ойын себепсіз жазылмайды', $$select public.a782_admin_record_replay(null, (select id from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c001'), 0, 2, '  ', 'a7820000-0000-4000-8000-00000000c002')$$, '22023');
+select set_config('a782.fi_orig', (select id::text from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c001'), false);
+select pg_temp.ok('ФИ7. «Қайта ойын» әрекеті себебімен орындалды', $$select public.a782_admin_record_replay(null, current_setting('a782.fi_orig')::uuid, 0, 2, 'Сервер үзілді, екі лидер келісіп қайта ойнады', 'a7820000-0000-4000-8000-00000000c002')$$);
+select pg_temp.is_true('ФИ7а0. Жаңа матч бастапқыға байланды, бастапқысы тізімнен алынды (жұпта 1 матч, есеп 0:2, тур сол)', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 1
+  and (select replay_of from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c002') = current_setting('a782.fi_orig')::uuid
+  and (select (score_a, score_b, round) from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c002') = (0, 2, 'BO3'::text)$$);
+select pg_temp.is_true('ФИ7в. Аудитте бастапқы матчтың толық жолы, жаңа матч пен себеп сақталды', $$exists (select 1 from public.audit_log where action = 'tournament.match_replay' and entity_id = pg_temp.tid('test4-m1')::text
+  and (details->'original'->>'id')::uuid = current_setting('a782.fi_orig')::uuid and (details->'original'->>'score_a')::int = 2 and details->>'reason' like 'Сервер үзілді%')$$);
+select pg_temp.is_true('ФИ7г. Сол сұраныс қайта жіберілді — сол қайта ойын қайтарылады, жаңасы жазылмайды', $$(public.a782_admin_record_replay(null, current_setting('a782.fi_orig')::uuid, 0, 2, 'Сервер үзілді, екі лидер келісіп қайта ойнады', 'a7820000-0000-4000-8000-00000000c002')->>'replayed')::boolean
+  and (select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 1$$);
+select pg_temp.fails('ФИ7д. Алынған бастапқы матчты екінші рет қайта ойнау — жоқ', $$select public.a782_admin_record_replay(null, current_setting('a782.fi_orig')::uuid, 1, 0, 'Тағы бір рет', 'a7820000-0000-4000-8000-00000000c003')$$, 'P0002');
+select pg_temp.fails('ФИ7е. Қолмен енгізу кілтін қайта ойынға қолдану — қате', $$select public.a782_admin_record_replay(null, (select id from public.tournament_matches where request_id = 'a7820000-0000-4000-8000-00000000c002'), 1, 0, 'Кілт басқа', 'a7820000-0000-4000-8000-00000000c002')$$, '23505');
 select pg_temp.ok('ФИ7а. X1–X2 үшін матч кестесі құрылды', $$select public.a782_admin_create_fixture(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 'M1-кесте', now() + interval '1 day')$$);
 select pg_temp.fails('ФИ7б. Жоспарланған матчы бар жұпқа қолмен матч енгізілмейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, 'BO3', 'a7820000-0000-4000-8000-00000000c003')$$, 'P0001');
-select pg_temp.is_true('ФИ8. Барлығы 3 матч', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 3$$);
+select pg_temp.is_true('ФИ8. Барлығы 1 матч (қайта ойын бастапқыны алмастырды)', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 1$$);
+select pg_temp.denied('ФИ9а. anon қайта ойын жаза алмайды', 'anon', $$select public.a782_admin_record_replay(null, null, 0, 0, '', null)$$);
 select pg_temp.denied('ФИ9. anon қолмен матч енгізе алмайды', 'anon', $$select public.a782_admin_record_match_once(null, null, null, null, 0, 0, '', null)$$);
 select pg_temp.denied('ФИ10. authenticated мерзімді өзгерте алмайды', 'authenticated', $$select public.a782_admin_set_tournament_timing(null, null, 15, 60, 'x')$$);
 
@@ -630,7 +640,7 @@ select pg_temp.ok('ФК8. min_guilds: шеттетілген де бастапқ
 select pg_temp.is_true('ФК9. X3 ұпай алмайды; X1 = 50 (жартылай финал) + 0 (техникалық финал) + 100', $$pg_temp.pts('test4-q4', 'test4-x3') = 0 and pg_temp.pts('test4-q4', 'test4-x1') = 50 + 100$$);
 
 -- ФД. Codex 3-тексерісі (1ea9816)
-select pg_temp.fails('ФД1. Бұрынғы кілт, есеп NULL — replay емес, қате', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), null, 1, 'BO3', 'a7820000-0000-4000-8000-00000000c001')$$, '23505');
+select pg_temp.fails('ФД1. Бұрынғы кілт, есеп NULL — replay емес, қате', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), null, 2, 'BO3', 'a7820000-0000-4000-8000-00000000c002')$$, '23505');
 select pg_temp.fails('ФД2. Нәтиже тізімі NULL — турнир аяқталмайды', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-m1'), null)$$, '22023');
 select pg_temp.is_true('ФД3. test4-m1 әлі жүріп жатыр', $$(select status from public.tournaments where id = pg_temp.tid('test4-m1')) = 'ongoing'$$);
 select pg_temp.ok('ФД4. Есепсіз матчқа X1 қосымша дәлел жіберді', $$select public.a782_submit_fixture_evidence(pg_temp.acc(1001), 'guild_leader', (select id from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-m1') and status = 'scheduled'), pg_temp.gid('test4-x1'), 'https://example.com/m1.mp4', 'video', '')$$);
@@ -642,6 +652,27 @@ select pg_temp.is_true('ФД7. X1-дің 1-орны босады (басқаға
   and pg_temp.pts('test4-q4', 'test4-x1') = 0$$);select pg_temp.is_true('ФД8. Аудитте босатылған орын (1) жазылды', $$exists (select 1 from public.audit_log where action = 'tournament.sanction' and entity_id = pg_temp.tid('test4-q4')::text
   and (details->>'vacated_place')::int = 1 and details->>'guild' = pg_temp.gid('test4-x1')::text)$$);
 
+-- ФС. Storage-тегі иесіз файлдар
+select pg_temp.ok('ФС1. Storage: X1 логотипі (қолданыста, ескі), иесіз ескі файл, иесіз жаңа файл, кезектегі файл, бөтен bucket, басқа пішім', $$
+  insert into storage.buckets (id, name, public) values ('guild-media', 'guild-media', true) on conflict do nothing;
+  insert into storage.buckets (id, name, public) values ('other', 'other', true) on conflict do nothing;
+  update public.guilds set logo_url = 'https://abcdefghij0123456789.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png' where id = pg_temp.gid('test4-x1');
+  insert into storage.objects (bucket_id, name, created_at) values
+    ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png', now() - interval '3 days'),
+    ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('b', 32) || '.jpg', now() - interval '2 hours'),
+    ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('c', 32) || '.jpg', now() - interval '20 minutes'),
+    ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('d', 32) || '.png', now() - interval '5 hours'),
+    ('other', 'guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('e', 32) || '.png', now() - interval '5 hours'),
+    ('guild-media', 'readme.txt', now() - interval '5 hours');
+  insert into public.guild_media_cleanup (object_path, reason, next_attempt_at, state) values ('guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('d', 32) || '.png', 'rejected', now() + interval '1 hour', 'failed')$$);
+select pg_temp.fails('ФС2. 60 минуттан жас шек берілмейді (жүктеліп жатқан файл қорғалады)', $$select public.a782_media_orphans_enqueue(30)$$, '22023');
+select pg_temp.is_true('ФС3. Тек иесіз ескі файл кезекке түсті (1); қолданыстағы, жаңа, кезектегі, бөтен bucket, басқа пішім — жоқ', $$public.a782_media_orphans_enqueue(60) = 1$$);
+select pg_temp.is_true('ФС4. Кезекте дәл сол файл; қолданыстағы логотип кезекте жоқ', $$exists (select 1 from public.guild_media_cleanup where object_path = 'guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('b', 32) || '.jpg' and state = 'pending')
+  and not exists (select 1 from public.guild_media_cleanup where object_path like '%logo-' || repeat('a', 32) || '%')
+  and not exists (select 1 from public.guild_media_cleanup where object_path like '%' || repeat('c', 32) || '%')$$);
+select pg_temp.is_true('ФС5. Қайта шақыру қауіпсіз: жаңа жазба жоқ', $$public.a782_media_orphans_enqueue(60) = 0$$);
+select pg_temp.is_true('ФС6. Жұмысшы кезектен алғанда қолданыстағы файл бермейді, иесізін береді', $$(select jsonb_agg(j->>'path') from jsonb_array_elements(public.a782_media_cleanup_claim(100)) j) = jsonb_build_array('guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('b', 32) || '.jpg')$$);
+select pg_temp.denied('ФС7. anon шақыра алмайды', 'anon', $$select public.a782_media_orphans_enqueue(60)$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$

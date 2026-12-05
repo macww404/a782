@@ -95,9 +95,19 @@ test("тіркеу: құрам міндетті емес; иесі қабылд�
   assert.deepEqual(both.map(x => x.body.id), [first.body.id, first.body.id], "қатар екі рет басу да бір матч");
   assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 0, scoreB: 1, round: "1", requestId: key }, admin)).status, 409, "кілт басқа нәтижемен");
   assert.equal(sql(`select count(*) from public.tournament_matches where tournament_id = '${cup}'`).out, "1");
-  const bad = await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff2, guildB: ff1, scoreA: 9, scoreB: 0, round: "қате", requestId: rid() }, admin);
-  assert.equal(bad.status, 200);
-  assert.equal((await s.call("DELETE", `/api/admin/tournaments/matches/${bad.body.id}`, undefined, admin)).status, 200);
+  // Сол жұпты басқа тур атауымен қолмен қайта енгізу — 409 (ұпай екі еселенбейді); заңды қайта ойын — тек арнайы әрекет, себебімен
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff2, guildB: ff1, scoreA: 9, scoreB: 0, round: "қате", requestId: rid() }, admin)).status, 409);
+  const rkey = rid(), reason = "Сервер үзілді, лидерлер келісіп қайта ойнады";
+  assert.equal((await s.call("POST", `/api/admin/tournaments/matches/${first.body.id}/replay`, { scoreA: 2, scoreB: 0, reason: "", requestId: rkey }, admin)).status, 400, "себеп міндетті");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/matches/${first.body.id}/replay`, { scoreA: 2, scoreB: 0, reason, requestId: rkey }, A)).status, 403);
+  const rp = await s.call("POST", `/api/admin/tournaments/matches/${first.body.id}/replay`, { scoreA: 2, scoreB: 0, reason, requestId: rkey }, admin);
+  assert.equal(rp.status, 200); assert.equal(rp.body.replayed, false);
+  const rp2 = await s.call("POST", `/api/admin/tournaments/matches/${first.body.id}/replay`, { scoreA: 2, scoreB: 0, reason, requestId: rkey }, admin);
+  assert.equal(rp2.body.id, rp.body.id, "қайта жіберу — сол қайта ойын");
+  assert.equal(sql(`select count(*) || ':' || bool_and(replay_of = '${first.body.id}') from public.tournament_matches where tournament_id = '${cup}'`).out, "1:true");
+  // Өшірілгеннен кейін жұп қайта енгізіледі
+  assert.equal((await s.call("DELETE", `/api/admin/tournaments/matches/${rp.body.id}`, undefined, admin)).status, 200);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 2, scoreB: 0, round: "1", requestId: rid() }, admin)).status, 200);
   const st = (await s.call("GET", "/api/tournaments/ff-cup")).body.tournament;
   assert.deepEqual(st.standings.map(x => [x.slug, x.wins, x.draws, x.losses]), [["ff-one", 1, 0, 0], ["ff-two", 0, 0, 1]]);
   assert.equal(st.matches.length, 1);

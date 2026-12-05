@@ -7,7 +7,7 @@ begin
   select (select count(*) from public.tournament_brackets) + (select count(*) from public.tournament_fixtures) + (select count(*) from public.fixture_reports) + (select count(*) from public.fixture_time_requests)
        + (select count(*) from public.guild_leader_permissions) + (select count(*) from public.a782_notifications)
        + (select count(*) from public.fixture_evidence) + (select count(*) from public.guild_sanctions)
-       + (select count(*) from public.tournament_matches where request_id is not null or technical)
+       + (select count(*) from public.tournament_matches where request_id is not null or technical or replay_of is not null)
        + (select count(*) from public.tournaments where late_wait_minutes <> 15 or report_deadline_minutes <> 60) into n;
   if n > 0 then raise exception '4-кезеңнің деректері бар (%). Кері қайтару тоқтатылды.', n; end if;
 end $$;
@@ -370,6 +370,8 @@ drop table if exists public.guild_sanctions;
 drop table if exists public.fixture_evidence;
 drop trigger if exists fixture_reports_immutable on public.fixture_reports;
 drop function if exists public.a782_admin_correct_fixture(uuid, uuid, integer, integer, text);
+drop function if exists public.a782_media_orphans_enqueue(integer);
+drop function if exists public.a782_admin_record_replay(uuid, uuid, integer, integer, text, uuid);
 drop function if exists public.a782_admin_record_match_once(uuid, uuid, uuid, uuid, integer, integer, text, uuid);
 drop function if exists public.a782_tournament_meta(text, uuid);
 drop function if exists public.a782_admin_set_tournament_timing(uuid, uuid, integer, integer, text);
@@ -415,7 +417,8 @@ drop table if exists public.fixture_reports;
 drop table if exists public.tournament_brackets;
 drop table if exists public.tournament_fixtures;
 drop index if exists public.tournament_matches_request_key;
-alter table public.tournament_matches drop column if exists request_id, drop column if exists technical;
+drop index if exists public.tournament_matches_replay_key;
+alter table public.tournament_matches drop constraint if exists tournament_matches_replay_reason, drop column if exists request_id, drop column if exists technical, drop column if exists replay_of, drop column if exists replay_reason;
 alter table public.tournaments drop column if exists late_wait_minutes, drop column if exists report_deadline_minutes;
 drop table if exists public.a782_notifications;
 drop table if exists public.guild_leader_permissions;
