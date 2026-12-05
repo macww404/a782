@@ -1,10 +1,10 @@
 -- A782 — 4-кезеңді кері қайтару. Хабар, матч кестесі, есеп не құқық жазбасы болса — тоқтайды (деректер жоғалмайды).
 begin;
-lock table public.tournament_fixtures, public.fixture_reports, public.fixture_time_requests, public.guild_leader_permissions, public.a782_notifications in exclusive mode;
+lock table public.tournament_brackets, public.tournament_fixtures, public.fixture_reports, public.fixture_time_requests, public.guild_leader_permissions, public.a782_notifications in exclusive mode;
 do $$
 declare n bigint;
 begin
-  select (select count(*) from public.tournament_fixtures) + (select count(*) from public.fixture_reports) + (select count(*) from public.fixture_time_requests)
+  select (select count(*) from public.tournament_brackets) + (select count(*) from public.tournament_fixtures) + (select count(*) from public.fixture_reports) + (select count(*) from public.fixture_time_requests)
        + (select count(*) from public.guild_leader_permissions) + (select count(*) from public.a782_notifications) into n;
   if n > 0 then raise exception '4-кезеңнің деректері бар (%). Кері қайтару тоқтатылды.', n; end if;
 end $$;
@@ -270,6 +270,8 @@ end;
 $$;
 
 drop trigger if exists guild_members_leader_perms_reset on public.guild_members;
+drop function if exists public.a782_admin_create_bracket(uuid, uuid, uuid[], timestamptz, integer);
+drop function if exists public.a782_bracket_round_name(integer, integer);
 drop function if exists public.a782_admin_fixtures(uuid);
 drop function if exists public.a782_tournament_fixtures(text, uuid);
 drop function if exists public.a782_enqueue_fixture_reminders(integer);
@@ -293,6 +295,7 @@ drop function if exists public.a782_require_perm(uuid, uuid, text, text);
 drop function if exists public.a782_leader_can(uuid, uuid, text);
 drop table if exists public.fixture_time_requests;
 drop table if exists public.fixture_reports;
+drop table if exists public.tournament_brackets;
 drop table if exists public.tournament_fixtures;
 drop table if exists public.a782_notifications;
 drop table if exists public.guild_leader_permissions;

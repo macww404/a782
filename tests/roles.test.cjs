@@ -85,3 +85,29 @@ test("матч кестесі: басшы нәтиже мен дәлел жіб�
   assert.ok(pub.fixtures[0].at.startsWith("2031-01-02"), "уақыт өзгерді");
   assert.deepEqual(pub.standings.map(x => [x.slug, x.wins]), [["role-b", 1], ["role-a", 0]]);
 });
+
+test("плей-офф торы: тек Owner құрады, жеңімпаз келесі турға өтеді", opts, async () => {
+  const mk = async (slug, tg) => (await s.call("POST", "/api/admin/guilds", { slug, name: slug.toUpperCase(), game: "Free Fire", leaderTelegramId: tg, leaderName: "L" + tg }, admin)).body.id;
+  const g3 = await mk("role-c", 444), g4 = await mk("role-d", 555);
+  const t = (await s.call("POST", "/api/admin/tournaments", { slug: "role-po", title: "Role PO", game: "free-fire", startsAt: "2031-02-01T10:00:00Z", maxGuilds: 8 }, admin)).body.id;
+  await s.call("POST", `/api/admin/tournaments/${t}/status`, { status: "registration" }, admin);
+  for (const g of [ffa, ffb, g3, g4]) assert.equal((await s.call("POST", `/api/admin/tournaments/${t}/guilds`, { guildId: g }, admin)).status, 200);
+  await s.call("POST", `/api/admin/tournaments/${t}/status`, { status: "ongoing" }, admin);
+  const order = [ffa, ffb, g3, g4];
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${t}/bracket`, { guilds: order, firstAt: "2031-02-01T12:00:00Z", gapMinutes: 30 }, B)).status, 403, "басшы тор құра алмайды");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${t}/bracket`, { guilds: order.slice(0, 3), gapMinutes: 30 }, admin)).status, 400);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${t}/bracket`, { guilds: ["x", ffb, g3, g4] }, admin)).status, 400);
+  const c = await s.call("POST", `/api/admin/tournaments/${t}/bracket`, { guilds: order, firstAt: "2031-02-01T12:00:00Z", gapMinutes: 30 }, admin);
+  assert.equal(c.status, 200); assert.equal(c.body.size, 4);
+  let fx = (await s.call("GET", "/api/tournaments/role-po")).body.tournament.fixtures;
+  assert.deepEqual(fx.map(f => [f.br, f.bs, f.bracket_size, f.round]), [[1, 0, 4, "1/2 финал"], [1, 1, 4, "1/2 финал"]]);
+  assert.equal(Date.parse(fx[1].at) - Date.parse(fx[0].at), 30 * 60e3, "аралық 30 минут");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fx[0].id}/confirm`, { scoreA: 1, scoreB: 1 }, admin)).status, 400, "тең нәтиже жоқ");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fx[0].id}/cancel`, {}, admin)).status, 409, "тордағы матч болдырылмайды");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fx[0].id}/confirm`, { scoreA: 0, scoreB: 2 }, admin)).status, 200);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/fixtures/${fx[1].id}/confirm`, { scoreA: 3, scoreB: 1 }, admin)).status, 200);
+  fx = (await s.call("GET", "/api/tournaments/role-po")).body.tournament.fixtures;
+  const fin = fx.find(f => f.br === 2);
+  assert.deepEqual([fin.bs, fin.round, fin.a.slug, fin.b.slug, fin.at], [0, "Финал", "role-b", "role-c", null]);
+  assert.equal((await s.call("PUT", `/api/admin/tournaments/fixtures/${fin.id}/time`, { at: "2031-02-02T15:00:00Z" }, admin)).status, 200, "Owner финал уақытын қояды");
+});

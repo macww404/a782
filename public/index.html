@@ -6291,6 +6291,44 @@ body.calm .gd-pod.p1{animation:none}
 .gd-pod.has-bn .gd-podlogo{box-shadow:0 6px 20px rgba(0,0,0,.45)}.gd-pod.has-bn .gd-wl,.gd-pod.has-bn h3{text-shadow:0 1px 3px rgba(0,0,0,.6)}
 .gd-pod.p1.has-bn{min-height:240px}
 .gd-bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px}
+.gd-bkbox{margin-bottom:16px}.gd-bkbox>h2:first-child{margin-top:0!important}
+.gd-bk{position:relative;overflow:hidden;touch-action:none;border-radius:16px;border:1px solid var(--line);background:radial-gradient(120% 80% at 50% 50%,color-mix(in srgb,var(--acc) 10%,transparent),transparent 70%),color-mix(in srgb,var(--bg) 80%,#000);cursor:grab;user-select:none;-webkit-user-select:none}
+.gd-bk.drag{cursor:grabbing}
+.gd-bk-cv{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.gd-bk-cv svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.gd-bk-ln{fill:none;stroke:color-mix(in srgb,var(--mute) 45%,transparent);stroke-width:2}
+.gd-bk-ln.win{stroke:#ffd166;stroke-width:3;filter:drop-shadow(0 0 6px #ffd166aa)}
+.gd-bk-rh{position:absolute;text-align:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.gd-bk-m{position:absolute;border-radius:12px;background:color-mix(in srgb,var(--card,#14141f) 92%,transparent);border:1px solid var(--line);overflow:hidden;box-shadow:0 6px 18px #0006}
+.gd-bk-m.done{border-color:color-mix(in srgb,#ffd166 45%,var(--line))}
+.gd-bk-m.mine{box-shadow:0 0 0 2px var(--acc),0 6px 18px #0006}
+.gd-bk-t{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;color:inherit;text-decoration:none;font-size:13px}
+.gd-bk-t+.gd-bk-t{border-top:1px solid var(--line)}
+.gd-bk-t span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gd-bk-t b{min-width:20px;text-align:right;font-variant-numeric:tabular-nums}
+.gd-bk-t.w{background:linear-gradient(90deg,#ffd16633,transparent);font-weight:700}
+.gd-bk-t.w b{color:#ffd166}
+.gd-bk-t.l{opacity:.5}
+.gd-bk-t.tbd{color:var(--mute);font-style:italic}
+.gd-bk-lg{width:22px;height:22px;flex:none;border-radius:7px;display:grid;place-items:center;font-size:10px;font-weight:800;background:color-mix(in srgb,var(--acc) 30%,#222);overflow:hidden}
+.gd-bk-lg img{width:100%;height:100%;object-fit:cover}
+.gd-bk-at{position:absolute;font-size:11px;color:var(--mute);white-space:nowrap;display:flex;gap:6px;align-items:center}
+.gd-bk-at button{border:1px solid var(--line);background:transparent;color:inherit;border-radius:6px;font-size:11px;padding:1px 6px;cursor:pointer}
+.gd-bk-gf{position:absolute;text-align:center;font-weight:900;letter-spacing:.14em;font-size:15px;background:linear-gradient(90deg,#ffd166,#ff8fab,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gd-bk-ch{position:absolute;border-radius:18px;padding:12px;text-align:center;border:1px solid #ffd16688;background:radial-gradient(100% 100% at 50% 0,#ffd16633,transparent 70%),color-mix(in srgb,var(--card,#14141f) 95%,transparent);box-shadow:0 0 28px #ffd16644;color:inherit;text-decoration:none;display:block}
+.gd-bk-ch .gd-bk-lg{width:56px;height:56px;margin:6px auto;border-radius:14px;font-size:18px}
+.gd-bk-ch small{display:block;letter-spacing:.2em;font-weight:800;color:#ffd166;font-size:11px}
+.gd-bk-ch b{display:block;font-size:15px;margin-top:2px}
+.gd-bk-ch.empty{border-style:dashed;box-shadow:none;opacity:.8}
+.gd-bk-ctl{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;z-index:2}
+.gd-bk-ctl button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 85%,transparent);color:inherit;font-size:16px;cursor:pointer;backdrop-filter:blur(6px)}
+.gd-bk.full{position:fixed!important;inset:0;z-index:9999;border-radius:0;height:100%!important}
+.gd-bk:fullscreen{border-radius:0;height:100%!important}
+.gd-bk-hint{position:absolute;left:12px;bottom:12px;font-size:11px;color:var(--mute);pointer-events:none}
+.gd-cdbox{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--acc) 50%,transparent)}
+.gd-cdbox .gd-cds{font-size:1.4rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--acc)}
+.gd-bk-edit{margin-top:10px}
+@media(max-width:560px){.gd-bk-hint{display:none}}
 .gd-round h3{margin:0 0 8px;font-size:.9rem;color:var(--mute)}
 .gd-fx{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--panel)}.gd-fx.st-confirmed{opacity:.85}
 .gd-fxrow{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}.gd-fxrow a:last-child{text-align:right}.gd-fxsc{font-variant-numeric:tabular-nums}
@@ -6377,7 +6415,7 @@ function pGuilds(){
   queueMicrotask(()=>gdLoad());
   return `<div id="gd-root">${r.view==="hub"?gdHubHtml():`<div class="gd-skel" style="height:240px"></div>`}</div>`;
 }
-function gdPaint(html){const el=document.getElementById("gd-root");if(el)el.innerHTML=html}
+function gdPaint(html){const el=document.getElementById("gd-root");if(el){el.innerHTML=html;if(el.querySelector(".gd-bk"))requestAnimationFrame(gdBkInit)}}
 async function gdLoadTab(game,tab,force){
   if(!game)return;
   if(tab==="guilds"&&(!GD.byGame[game]||force))GD.byGame[game]=(await api("GET",`/api/games/${encodeURIComponent(game)}/guilds`)).guilds;
@@ -6498,8 +6536,9 @@ function gdToursHtml(){
 function gdCd(iso){const ms=new Date(iso)-Date.now();if(!(ms>0))return tri("басталды","началось","started");const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;
   return (d?d+tri(" күн "," д "," d "):"")+(d||h?h+tri(" сағ "," ч "," h "):"")+mm+tri(" мин"," мин"," min")}
 function gdFixturesHtml(t){
-  const fx=t.fixtures||[];if(!fx.length)return "";
-  const next=fx.filter(f=>f.status==="scheduled"&&f.at&&new Date(f.at)>Date.now()).sort((a,b)=>new Date(a.at)-new Date(b.at))[0];
+  const all=t.fixtures||[];if(!all.length)return "";
+  const hasBk=all.some(f=>f.br),fx=hasBk?all.filter(f=>!f.br||(f.mine&&f.status==="scheduled")):all;
+  const next=hasBk?null:fx.filter(f=>f.status==="scheduled"&&f.at&&new Date(f.at)>Date.now()).sort((a,b)=>new Date(a.at)-new Date(b.at))[0];
   const rounds=[...new Set(fx.map(f=>f.round||"—"))];
   const card=f=>{const mine=f.mine&&f.status==="scheduled"&&t.status==="ongoing",rep=f.my_report;
     return `<div class="gd-fx st-${esc(f.status)}"><div class="gd-fxrow"><a href="#guilds/${esc(f.a.slug)}" class="gd-link">${esc(f.a.name)}</a>
@@ -6512,10 +6551,96 @@ function gdFixturesHtml(t){
           <input name="note" maxlength="500" placeholder="${tri("Ескертпе (міндетті емес)","Заметка (необязательно)","Note (optional)")}"><button class="gd-btn pri">${tri("Жіберу","Отправить","Send")}</button></form></details>`)+
         `<details class="gd-fxact"><summary>${tri("Уақытты ауыстыруға өтінім","Запрос переноса","Request reschedule")}</summary><form class="gd-form gd-fx-treq" data-fx="${esc(f.id)}" data-g="${esc(f.mine)}">
           <input name="at" type="datetime-local" required><input name="reason" required minlength="3" maxlength="300" placeholder="${tri("Себебі","Причина","Reason")}"><button class="gd-btn">${tri("Өтінім жіберу","Отправить запрос","Send request")}</button></form></details>`:""}</div>`};
+  if(hasBk)return gdBracketHtml(t)+(fx.length?`<h2 style="margin-top:16px">${tri("Менің матчым","Мой матч","My match")}</h2><div class="gd-bracket">${fx.map(card).join("")}</div>`:"");
   return `<h2 style="margin-top:16px">${tri("Турнир торы","Турнирная сетка","Bracket")}</h2>
     ${next?`<div class="gd-next"><span>${tri("Келесі матч","Следующий матч","Next match")}: <b>${esc(next.a.name)} — ${esc(next.b.name)}</b></span><b class="gd-cd" data-cd="${esc(next.at)}">${gdCd(next.at)}</b></div>`:""}
     <div class="gd-bracket">${rounds.map(r=>`<div class="gd-round"><h3>${esc(r)}</h3>${fx.filter(f=>(f.round||"—")===r).map(card).join("")}</div>`).join("")}</div>`;
 }
+// ---------- Екі жақты Single Elimination торы ----------
+// Сол жақ — жоғарғы жарты, оң жақ — төменгі жарты; жеңімпаздар ортаға жылжиды, ортада GRAND FINAL және CHAMPION.
+const GDBK={W:188,H:64,G:56,P:92,TOP:56,CW:250};
+function gdCdS(iso){const ms=new Date(iso)-Date.now();if(!(ms>0))return tri("басталды","началось","started");let x=Math.floor(ms/1e3);const d=Math.floor(x/86400);x%=86400;
+  const p=n=>String(n).padStart(2,"0");return (d?d+" "+tri("күн","дн","d")+" ":"")+p(Math.floor(x/3600))+":"+p(Math.floor(x%3600/60))+":"+p(x%60)}
+setInterval(()=>document.querySelectorAll("[data-cds]").forEach(el=>{el.textContent=gdCdS(el.dataset.cds)}),1e3);
+function gdBkWin(f){return f&&f.status==="confirmed"?(Number(f.score_a)>Number(f.score_b)?f.a:f.b):null}
+function gdBracketHtml(t){
+  const fx=(t.fixtures||[]).filter(f=>f.br),N=Number(fx[0]&&fx[0].bracket_size)||0;if(!N)return "";
+  const {W,H,G,P,TOP,CW}=GDBK,R=Math.round(Math.log2(N)),by={};fx.forEach(f=>{by[f.br+":"+f.bs]=f});
+  const own=gdOwner(),M1=N/4,bodyH=Math.max(M1*P,360),oy=(bodyH-M1*P)/2,HT=TOP+bodyH+40,col=W+G,TW=2*(R-1)*col+CW;
+  const cx=(R-1)*col,yc=(r,k)=>TOP+oy+(k+.5)*P*Math.pow(2,r-1);
+  // Тордағы орны: (раунд, слот) → {x, y, side}
+  const pos=(r,s)=>{if(r===R)return {x:cx+(CW-W)/2,y:TOP+bodyH/2,side:0};const half=N>>(r+1);
+    return s<half?{x:(r-1)*col,y:yc(r,s),side:-1}:{x:TW-W-(r-1)*col,y:yc(r,s-half),side:1}};
+  // Матч жоқ болса: бала матчтардың жеңімпаздары (белгілі болса) көрсетіледі
+  const teams=(r,s)=>{const f=by[r+":"+s];if(f)return [f.a,f.b];if(r===1)return [null,null];return [gdBkWin(by[(r-1)+":"+2*s]),gdBkWin(by[(r-1)+":"+(2*s+1)])]};
+  const lg=g=>{const u=g&&gdImg(g.logo_url);return `<i class="gd-bk-lg">${u?`<img src="${esc(u)}" alt="" loading="lazy" draggable="false">`:gdInit(g?g.name:"?")}</i>`};
+  const row=(g,sc,cls)=>g?`<a class="gd-bk-t ${cls}" href="#guilds/${esc(g.slug)}" draggable="false">${lg(g)}<span>${esc(g.name)}</span><b>${sc}</b></a>`
+    :`<div class="gd-bk-t tbd">${lg(null)}<span>${tri("Белгісіз","TBD","TBD")}</span><b></b></div>`;
+  let cards="",lines="",heads="";
+  for(let r=1;r<=R;r++)for(let s=0;s<(N>>r);s++){
+    const {x,y,side}=pos(r,s),f=by[r+":"+s],[a,b]=teams(r,s),w=gdBkWin(f),done=f&&f.status==="confirmed";
+    const cl=g=>!done||!g?"":(w&&g.id===w.id?"w":"l"),sc=k=>done?Number(f["score_"+k]):"";
+    cards+=`<div class="gd-bk-m${done?" done":""}${f&&f.mine?" mine":""}" style="left:${x}px;top:${y-H/2}px;width:${W}px">${row(a,sc("a"),cl(a))}${row(b,sc("b"),cl(b))}</div>`;
+    if(f&&!done)cards+=`<div class="gd-bk-at" style="left:${x}px;top:${y+H/2+3}px;width:${W}px">${f.at?gdDate(f.at):tri("Уақыты белгіленбеген","Время не назначено","Time TBD")}${own?`<button data-bk-time="${esc(f.id)}" title="${tri("Уақытты өзгерту","Изменить время","Change time")}">⏰</button>`:""}</div>`;
+    if(r<R){const p=pos(r+1,s>>1),win=done?" win":"";
+      const x1=side<0?x+W:x,x2=side<0?p.x:p.x+W,xm=r+1===R?(side<0?x1+G/2:x1-G/2):(x1+x2)/2;
+      lines+=`<path class="gd-bk-ln${win}" d="M${x1} ${y}H${xm}V${p.y}H${x2}"/>`}
+  }
+  for(let r=1;r<R;r++){const q=N>>r,name=q===2?tri("1/2 финал","1/2 финала","Semifinal"):q===4?tri("1/4 финал","1/4 финала","Quarterfinal"):"1/"+q+" "+tri("финал","финала","final");
+    heads+=`<div class="gd-bk-rh" style="left:${(r-1)*col}px;top:14px;width:${W}px">${name}</div><div class="gd-bk-rh" style="left:${TW-W-(r-1)*col}px;top:14px;width:${W}px">${name}</div>`}
+  const fy=TOP+bodyH/2,ch=gdBkWin(by[R+":0"]);
+  heads+=`<div class="gd-bk-gf" style="left:${cx}px;top:${fy-H/2-34}px;width:${CW}px">GRAND FINAL</div>`;
+  const chTop=fy-H/2-34-14-140;
+  cards+=ch?`<a class="gd-bk-ch" href="#guilds/${esc(ch.slug)}" draggable="false" style="left:${cx+(CW-180)/2}px;top:${chTop}px;width:180px"><small>👑 CHAMPION</small>${lg(ch)}<b>${esc(ch.name)}</b></a>`
+    :`<div class="gd-bk-ch empty" style="left:${cx+(CW-180)/2}px;top:${chTop}px;width:180px"><small>👑 CHAMPION</small>${lg(null)}<b>?</b></div>`;
+  const next=(t.fixtures||[]).filter(f=>f.status==="scheduled"&&f.at&&new Date(f.at)>Date.now()).sort((a,b)=>new Date(a.at)-new Date(b.at))[0];
+  return `<h2 style="margin-top:16px">${tri("Турнир торы","Турнирная сетка","Bracket")}</h2>
+  <div class="gd-bk" data-bk-w="${TW}" data-bk-h="${HT}"><div class="gd-bk-ctl">
+    <button type="button" data-bk="in" aria-label="Zoom in">＋</button><button type="button" data-bk="out" aria-label="Zoom out">－</button>
+    <button type="button" data-bk="reset" aria-label="Reset">⟲</button><button type="button" data-bk="full" aria-label="Fullscreen">⛶</button></div>
+    <div class="gd-bk-cv" style="width:${TW}px;height:${HT}px"><svg width="${TW}" height="${HT}">${lines}</svg>${heads}${cards}</div>
+    <div class="gd-bk-hint">${tri("Жылжыту: сүйреңіз · Масштаб: екі саусақ","Перемещение: тяните · Масштаб: два пальца","Drag to pan · Pinch to zoom")}</div></div>
+  <div class="gd-bk-edit"></div>
+  ${next?`<div class="gd-cdbox"><span>${tri("Келесі матч","Следующий матч","Next match")}: <b>${esc(next.a.name)} — ${esc(next.b.name)}</b><br><small class="gd-sub">${esc(next.round||"")} · ${gdDate(next.at)}</small></span><b class="gd-cds" data-cds="${esc(next.at)}">${gdCdS(next.at)}</b></div>`:""}`;
+}
+// Zoom / pan / pinch / fullscreen — әр сызылғаннан кейін қайта байланады
+const gdBkState=new WeakMap();
+function gdBkInit(){document.querySelectorAll(".gd-bk").forEach(el=>{if(gdBkState.has(el))return;
+  const cv=el.querySelector(".gd-bk-cv"),TW=+el.dataset.bkW,HT=+el.dataset.bkH,st={s:1,x:0,y:0,fit:1};gdBkState.set(el,st);
+  const apply=()=>{cv.style.transform=`translate(${st.x}px,${st.y}px) scale(${st.s})`};
+  const fit=()=>{const full=el.classList.contains("full")||document.fullscreenElement===el;
+    if(!full)el.style.height=Math.max(260,Math.min(HT*Math.min(1,(el.clientWidth-16)/TW)+24,window.innerHeight*.8))+"px";
+    st.fit=Math.min(1.2,(el.clientWidth-16)/TW,(el.clientHeight-16)/HT);st.s=st.fit;st.x=(el.clientWidth-TW*st.s)/2;st.y=(el.clientHeight-HT*st.s)/2;apply()};
+  const zoomAt=(k,px,py)=>{const ns=Math.min(3,Math.max(st.fit*.6,st.s*k));st.x=px-(px-st.x)*ns/st.s;st.y=py-(py-st.y)*ns/st.s;st.s=ns;apply()};
+  st.fitFn=fit;fit();
+  el.querySelector(".gd-bk-ctl").addEventListener("click",e=>{const b=e.target.closest("[data-bk]");if(!b)return;const a=b.dataset.bk,cxp=el.clientWidth/2,cyp=el.clientHeight/2;
+    if(a==="in")zoomAt(1.25,cxp,cyp);else if(a==="out")zoomAt(.8,cxp,cyp);else if(a==="reset")fit();
+    else if(a==="full"){if(document.fullscreenElement===el||el.classList.contains("full")){if(document.fullscreenElement)document.exitFullscreen();el.classList.remove("full");document.body.style.overflow="";setTimeout(fit,60)}
+      else if(el.requestFullscreen&&matchMedia("(pointer:fine)").matches)el.requestFullscreen().then(()=>setTimeout(()=>{if(document.fullscreenElement!==el){el.classList.add("full");document.body.style.overflow="hidden"}fit()},250)).catch(()=>{el.classList.add("full");document.body.style.overflow="hidden";fit()});
+      else{el.classList.add("full");document.body.style.overflow="hidden";fit()}}});
+  el.addEventListener("fullscreenchange",()=>setTimeout(fit,60));
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&el.classList.contains("full")){el.classList.remove("full");document.body.style.overflow="";setTimeout(fit,60)}});
+  const pts=new Map();let moved=0,last=null,pinch=null;
+  el.addEventListener("pointerdown",e=>{if(e.target.closest(".gd-bk-ctl"))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
+    if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:st.s}}last={x:e.clientX,y:e.clientY}});
+  el.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const r=el.getBoundingClientRect();
+    if(pts.size>=2&&pinch){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);moved=99;zoomAt(pinch.s*d/pinch.d/st.s,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);return}
+    const dx=e.clientX-last.x,dy=e.clientY-last.y;moved+=Math.abs(dx)+Math.abs(dy);last={x:e.clientX,y:e.clientY};
+    if(moved>6){if(!el.classList.contains("drag")){el.classList.add("drag");try{el.setPointerCapture(e.pointerId)}catch{}}st.x+=dx;st.y+=dy;apply()}});
+  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(pts.size===1)last=[...pts.values()][0];if(!pts.size)el.classList.remove("drag")};
+  el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+  el.addEventListener("click",e=>{if(moved>6){e.preventDefault();e.stopPropagation();moved=0}},true); // сүйреу сілтемені ашпайды
+  el.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const r=el.getBoundingClientRect();zoomAt(e.deltaY<0?1.1:.9,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+})}
+window.addEventListener("resize",()=>document.querySelectorAll(".gd-bk").forEach(el=>{const st=gdBkState.get(el);if(st&&st.fitFn)st.fitFn()}));
+// Owner: тордағы ⏰ → уақыт өзгерту формасы (бар gd-fx-time өңдеушісі қолданылады)
+document.addEventListener("click",e=>{const b=e.target.closest("[data-bk-time]");if(!b)return;e.preventDefault();
+  const bk=b.closest(".gd-bk"),box=bk&&bk.nextElementSibling;if(!box)return;
+  if(bk.classList.contains("full")||document.fullscreenElement===bk){if(document.fullscreenElement)document.exitFullscreen();bk.classList.remove("full");document.body.style.overflow=""}
+  const slug=gdRoute().tslug,f=((GD.tour[slug]&&GD.tour[slug].tournament.fixtures)||[]).find(x=>x.id===b.dataset.bkTime);if(!f)return;
+  const loc=iso=>{if(!iso)return "";const d=new Date(iso);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+  box.innerHTML=`<form class="gd-form gd-row gd-fx-time" data-fx="${esc(f.id)}"><b>${esc(f.a.name)} — ${esc(f.b.name)}</b><input name="at" type="datetime-local" required value="${loc(f.at)}"><button class="gd-btn pri">${tri("Уақытты сақтау","Сохранить время","Save time")}</button></form>`;
+  box.scrollIntoView({block:"nearest",behavior:"smooth"});box.querySelector("input").focus()});
 setInterval(()=>document.querySelectorAll("[data-cd]").forEach(el=>{el.textContent=gdCd(el.dataset.cd)}),3e4);
 function gdStandHtml(t){
   const st=t.standings||[],ms=t.matches||[];if(!ms.length)return "";
@@ -6523,7 +6648,7 @@ function gdStandHtml(t){
   <ul class="gd-list">${ms.map(m=>`<li><span>${m.round?`<small class="gd-sub">${esc(m.round)}</small> `:""}${esc(m.a.name)} <b>${Number(m.score_a)}:${Number(m.score_b)}</b> ${esc(m.b.name)}</span></li>`).join("")}</ul>`;
 }
 function gdTourHtml(slug){
-  const {tournament:t}=GD.tour[slug];const my=t.my;
+  const {tournament:t}=GD.tour[slug];const my=t.my,hasBk=(t.fixtures||[]).some(f=>f.br);
   const back=`<p><a class="gd-btn" href="${gdHubHref(t.game_slug,"tournaments")}">← ${esc(t.game)} · ${gdT.tours()}</a></p>`;
   const res=(t.results||[]).length?`<ul class="gd-list">${t.results.map(r=>`<li><a href="#guilds/${esc(r.slug)}" class="gd-link"><span class="gd-place p${Math.min(Number(r.place),4)}">${Number(r.place)}</span> ${esc(r.name)}</a></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Нәтиже әлі жоқ","Результатов пока нет","No results yet")}</p>`;
   const guilds=(t.guilds||[]).length?`<ul class="gd-list">${t.guilds.map(g=>`<li><a href="#guilds/${esc(g.slug)}" class="gd-link">${esc(g.name)}</a></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Қабылданған гильдия әлі жоқ","Принятых гильдий пока нет","No accepted guilds yet")}</p>`;
@@ -6538,13 +6663,14 @@ function gdTourHtml(slug){
   }else if(t.status==="registration")mine=`<p class="gd-sub" style="margin-top:12px">${tri("Гильдияны тек оның басшысы тіркей алады (Telegram байланысқан аккаунт).","Регистрирует только лидер гильдии (с привязанным Telegram).","Only the guild leader (with linked Telegram) can register.")}</p>`;
   return back+`<div class="gd-head"><div><span class="gd-tst st-${esc(t.status)}">${gdTStatus(t.status)}</span><h1>${esc(t.title)}</h1>
     <div class="gd-chips"><span class="gd-chip">${esc(t.game)}</span><span class="gd-chip">${gdT.free()}</span>${t.rating_awarded?`<span class="gd-chip">${tri("Рейтинг ұпайы берілді","Очки рейтинга начислены","Rating points awarded")}</span>`:""}</div></div></div>
+  ${hasBk?`<div class="gd-box gd-bkbox">${gdFixturesHtml(t)}</div>`:""}
   <div class="gd-cols"><div class="gd-box"><div class="gd-kv"><span>${tri("Басталуы","Начало","Starts")}</span><b>${gdDate(t.starts_at)}</b>
     <span>${tri("Тіркеу","Регистрация","Registration")}</span><b>${gdDate(t.registration_opens_at)} → ${gdDate(t.registration_closes_at)}</b>
     <span>${tri("Гильдия саны","Гильдий","Guilds")}</span><b>${(t.guilds||[]).length}${t.max_guilds?" / "+Number(t.max_guilds):""}</b></div>
     ${t.description?`<h2 style="margin-top:16px">${tri("Сипаттама","Описание","About")}</h2><div class="gd-desc">${esc(t.description)}</div>`:""}
     ${t.rules?`<h2 style="margin-top:16px">${tri("Ереже","Правила","Rules")}</h2><div class="gd-desc">${esc(t.rules)}</div>`:""}
     ${t.prizes?`<h2 style="margin-top:16px">${tri("Жүлде","Призы","Prizes")}</h2><div class="gd-desc">${esc(t.prizes)}</div>`:""}</div>
-  <div class="gd-box"><h2>${tri("Нәтиже","Результаты","Results")}</h2>${res}${gdFixturesHtml(t)}${gdStandHtml(t)}<h2 style="margin-top:16px">${tri("Қатысушылар","Участники","Participants")}</h2>${guilds}</div></div>${mine}`;
+  <div class="gd-box"><h2>${tri("Нәтиже","Результаты","Results")}</h2>${res}${hasBk?"":gdFixturesHtml(t)}${gdStandHtml(t)}<h2 style="margin-top:16px">${tri("Қатысушылар","Участники","Participants")}</h2>${guilds}</div></div>${mine}`;
 }
 function gdFxAdminHtml(t,appr){
   const fx=t.fixtures||[],sel=(n,l)=>`<select name="${n}" required aria-label="${l}"><option value="">${l}</option>${appr.map(r=>`<option value="${esc(r.guild.id)}">${esc(r.guild.name)}</option>`).join("")}</select>`;
@@ -6558,9 +6684,15 @@ function gdFxAdminHtml(t,appr){
       <button class="gd-btn pri" data-gd="tr-decide" data-id="${esc(q.id)}" data-ok="1">✓</button><button class="gd-btn bad" data-gd="tr-decide" data-id="${esc(q.id)}" data-ok="0">✕</button></div>`).join("")}
     ${f.status==="scheduled"?`<div class="gd-row"><form class="gd-row gd-fx-time" data-fx="${esc(f.id)}"><input name="at" type="datetime-local" required value="${loc(f.at)}"><button class="gd-btn">${tri("Уақыт","Время","Time")}</button></form>
       ${t.status==="ongoing"?`<form class="gd-row gd-fx-confirm" data-fx="${esc(f.id)}"><input name="scoreA" type="number" min="0" max="999" required style="width:64px" value="${rp?Number(rp.score_a):""}" aria-label="A"><input name="scoreB" type="number" min="0" max="999" required style="width:64px" value="${rp?Number(rp.score_b):""}" aria-label="B"><button class="gd-btn pri">${tri("Растау","Подтвердить","Confirm")}</button></form>`:""}
-      <button class="gd-btn bad" data-gd="fx-cancel" data-id="${esc(f.id)}">${tri("Болдырмау","Отменить","Cancel")}</button></div>`:""}</li>`};
+      ${f.br?"":`<button class="gd-btn bad" data-gd="fx-cancel" data-id="${esc(f.id)}">${tri("Болдырмау","Отменить","Cancel")}</button>`}</div>`:""}</li>`};
+  const bkNew=t.status==="ongoing"&&!fx.some(f=>f.br)&&appr.length>=4?`<form class="gd-form gd-bk-new" data-t="${esc(t.id)}" style="margin-top:12px"><b>${tri("Плей-офф торын құру (4/8/16/32/64)","Создать плей-офф сетку (4/8/16/32/64)","Create playoff bracket (4/8/16/32/64)")}</b>
+    <p class="gd-sub">${tri("Белгіленген гильдиялар осы ретпен жұпталады: 1–2, 3–4, ...","Отмеченные гильдии встают в пары по порядку: 1–2, 3–4, ...","Checked guilds pair in order: 1–2, 3–4, ...")}</p>
+    <div class="gd-chips">${appr.map(r=>`<label class="gd-check"><input type="checkbox" name="g" value="${esc(r.guild.id)}" checked> ${esc(r.guild.name)}</label>`).join("")}</div>
+    <div class="gd-row"><label class="gd-check"><input type="checkbox" name="shuffle"> ${tri("Кездейсоқ жеребе","Случайная жеребьёвка","Random draw")}</label>
+    <input name="firstAt" type="datetime-local" aria-label="${tri("Бірінші матч","Первый матч","First match")}"><input name="gap" type="number" min="0" max="10080" value="60" style="width:90px" aria-label="${tri("Аралық, мин","Интервал, мин","Gap, min")}">
+    <button class="gd-btn pri">${tri("Торды құру","Создать сетку","Create bracket")}</button></div></form>`:"";
   return `<div class="gd-fxbox"><b>${tri("Турнир торы","Турнирная сетка","Bracket")}</b>${fx.length?`<ul class="gd-list">${fx.map(row).join("")}</ul>`:""}
-    ${appr.length>1?`<form class="gd-form gd-row gd-fx-new" data-t="${esc(t.id)}">${sel("guildA","A")}${sel("guildB","B")}<input name="round" maxlength="60" placeholder="${tri("Тур","Тур","Round")}" style="width:90px"><input name="at" type="datetime-local"><button class="gd-btn pri">${tri("Матч қосу","Добавить матч","Add match")}</button></form>`:""}</div>`;
+    ${appr.length>1?`<form class="gd-form gd-row gd-fx-new" data-t="${esc(t.id)}">${sel("guildA","A")}${sel("guildB","B")}<input name="round" maxlength="60" placeholder="${tri("Тур","Тур","Round")}" style="width:90px"><input name="at" type="datetime-local"><button class="gd-btn pri">${tri("Матч қосу","Добавить матч","Add match")}</button></form>`:""}${bkNew}</div>`;
 }
 function gdTourAdminHtml(a){
   const g=GD.game,dt=`type="datetime-local"`;
@@ -6701,6 +6833,10 @@ document.addEventListener("submit",e=>{
   if(f.classList.contains("gd-fx-new")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
     if(o.guildA===o.guildB)return toast(tri("Екі түрлі гильдия таңдаңыз","Выберите две разные гильдии","Pick two different guilds"),true);
     return gdDo(()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/fixtures`,{guildA:o.guildA,guildB:o.guildB,round:o.round,at:iso(o.at)},true),tri("Матч қосылды, басшыларға хабар кетеді","Матч добавлен, лидеры получат уведомление","Match added, leaders will be notified"))}
+  if(f.classList.contains("gd-bk-new")){e.preventDefault();const ids=[...f.querySelectorAll("input[name=g]:checked")].map(x=>x.value);
+    if(![4,8,16,32,64].includes(ids.length))return toast(tri("4, 8, 16, 32 не 64 гильдия белгілеңіз","Отметьте 4, 8, 16, 32 или 64 гильдии","Select 4, 8, 16, 32 or 64 guilds"),true);
+    if(f.shuffle.checked)for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
+    return gdDo(()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/bracket`,{guilds:ids,firstAt:f.firstAt.value?new Date(f.firstAt.value).toISOString():null,gapMinutes:Number(f.gap.value)||0},true),tri("Тор құрылды","Сетка создана","Bracket created"))}
   if(f.classList.contains("gd-fx-time")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
     return gdDo(()=>api("PUT",`/api/admin/tournaments/fixtures/${f.dataset.fx}/time`,{at:iso(o.at)},true),tri("Уақыт өзгерді, басшыларға хабар кетеді","Время изменено, лидеры получат уведомление","Time changed, leaders notified"))}
   if(f.classList.contains("gd-fx-confirm")){e.preventDefault();const o=Object.fromEntries(new FormData(f));

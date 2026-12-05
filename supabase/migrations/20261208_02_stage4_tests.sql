@@ -234,6 +234,31 @@ select pg_temp.is_true('Т33. Әрекеттер тарихы: тағайынд�
 select pg_temp.denied('Т34. anon торды Owner көрінісімен оқи алмайды', 'anon', $$select public.a782_admin_fixtures(null)$$);
 select pg_temp.denied('Т35. authenticated хабар кезегін оқи алмайды', 'authenticated', $$select * from public.a782_notifications$$);
 
+-- Б. Плей-офф торы (Single Elimination): құру, тең нәтиже жоқ, жеңімпаз келесі турға өтеді
+create function pg_temp.bfx(r int, s int) returns uuid language sql as $f$ select id from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-po') and bracket_round = r and bracket_slot = s and status <> 'cancelled' $f$;
+select pg_temp.ok('Б0. 4 гильдия, турнир басталды', $$select public.a782_create_guild(null, 'test4-b' || i, 'Test4 B' || i, 'Test4 FF', '', '', '', 999999990000206 + i, 'L' || i, '') from generate_series(1, 4) i;
+  select public.a782_admin_save_tournament(null, null, 'test4-po', 'Test4 PO', 'test4-ff', '', '', '', 8, 1, 5, 2, null, null, now() + interval '1 day', null);
+  select public.a782_admin_set_tournament_status(null, pg_temp.tid('test4-po'), 'registration');
+  select public.a782_admin_add_guild(null, pg_temp.tid('test4-po'), pg_temp.gid('test4-b' || i)) from generate_series(1, 4) i;
+  select public.a782_admin_set_tournament_status(null, pg_temp.tid('test4-po'), 'ongoing')$$);
+select pg_temp.fails('Б1. 3 гильдиямен тор құрылмайды', $$select public.a782_admin_create_bracket(null, pg_temp.tid('test4-po'), array[pg_temp.gid('test4-b1'), pg_temp.gid('test4-b2'), pg_temp.gid('test4-b3')], now(), 60)$$, '22023');
+select pg_temp.fails('Б2. Қайталанған гильдия', $$select public.a782_admin_create_bracket(null, pg_temp.tid('test4-po'), array[pg_temp.gid('test4-b1'), pg_temp.gid('test4-b1'), pg_temp.gid('test4-b3'), pg_temp.gid('test4-b4')], now(), 60)$$, '22023');
+select pg_temp.fails('Б3. Турнирге қабылданбаған гильдия', $$select public.a782_admin_create_bracket(null, pg_temp.tid('test4-po'), array[pg_temp.gid('test4-f1'), pg_temp.gid('test4-b2'), pg_temp.gid('test4-b3'), pg_temp.gid('test4-b4')], now(), 60)$$, '23514');
+select pg_temp.ok('Б4. Owner 4 гильдиялық тор құрады', $$select public.a782_admin_create_bracket(null, pg_temp.tid('test4-po'), array[pg_temp.gid('test4-b1'), pg_temp.gid('test4-b2'), pg_temp.gid('test4-b3'), pg_temp.gid('test4-b4')], now() + interval '1 day', 60)$$);
+select pg_temp.is_true('Б5. 1-тур: 2 матч, жартылай финал, 60 минут аралық', $$(select count(*) from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-po') and bracket_round = 1 and round = '1/2 финал') = 2
+  and (select scheduled_at from public.tournament_fixtures where id = pg_temp.bfx(1, 1)) - (select scheduled_at from public.tournament_fixtures where id = pg_temp.bfx(1, 0)) = interval '60 minutes'$$);
+select pg_temp.fails('Б6. Екінші тор құрылмайды', $$select public.a782_admin_create_bracket(null, pg_temp.tid('test4-po'), array[pg_temp.gid('test4-b1'), pg_temp.gid('test4-b2'), pg_temp.gid('test4-b3'), pg_temp.gid('test4-b4')], now(), 60)$$, '23505');
+select pg_temp.fails('Б7. Тордағы матч болдырылмайды', $$select public.a782_admin_cancel_fixture(null, pg_temp.bfx(1, 0))$$, 'P0001');
+select pg_temp.fails('Б8. Плей-оффта тең нәтиже жоқ', $$select public.a782_admin_confirm_fixture(null, pg_temp.bfx(1, 0), 1, 1)$$, '22023');
+select pg_temp.ok('Б9. 1-матч: B1 жеңді', $$select public.a782_admin_confirm_fixture(null, pg_temp.bfx(1, 0), 2, 1)$$);
+select pg_temp.is_true('Б10. Көрші матч расталмаған: финал әлі жоқ', $$pg_temp.bfx(2, 0) is null$$);
+select pg_temp.ok('Б11. 2-матч: B4 жеңді', $$select public.a782_admin_confirm_fixture(null, pg_temp.bfx(1, 1), 0, 3)$$);
+select pg_temp.is_true('Б12. Финал: B1 — B4, уақыты белгіленбеген', $$(select guild_a = pg_temp.gid('test4-b1') and guild_b = pg_temp.gid('test4-b4') and round = 'Финал' and scheduled_at is null from public.tournament_fixtures where id = pg_temp.bfx(2, 0))$$);
+select pg_temp.is_true('Б13. Жария торда тор өлшемі және орын бар', $$(select bool_and((x->>'bracket_size')::int = 4 and x ? 'br') from jsonb_array_elements(public.a782_tournament_fixtures('test4-po', null)) x)$$);
+select pg_temp.ok('Б14. Финал расталды', $$select public.a782_admin_confirm_fixture(null, pg_temp.bfx(2, 0), 1, 0)$$);
+select pg_temp.is_true('Б15. Финалдан кейін жаңа матч құрылмайды', $$(select count(*) from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-po')) = 3$$);
+select pg_temp.denied('Б16. anon тор құра алмайды', 'anon', $$select public.a782_admin_create_bracket(null, null, null, null, 0)$$);
+
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$
 declare v_total int; v_passed int; v_failed text;

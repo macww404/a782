@@ -1,17 +1,17 @@
 -- A782 — 4-кезең: НАҚТЫ SQL-ден КЕЙІН тексеру. ТЕК ОҚИДЫ.
-with fns(name) as (values ('a782_perm_keys'), ('a782_leader_can'), ('a782_require_perm'), ('a782_leader_perms_reset'), ('a782_leader_permissions'), ('a782_admin_set_leader_perms'), ('a782_admin_assign_leader'), ('a782_admin_account_by_telegram'), ('a782_admin_audit_recent'), ('a782_notify_leader'), ('a782_notifications_claim'), ('a782_notifications_result'), ('a782_admin_create_fixture'), ('a782_admin_reschedule_fixture'), ('a782_submit_fixture_report'), ('a782_request_fixture_time'), ('a782_admin_decide_time_request'), ('a782_admin_confirm_fixture'), ('a782_admin_cancel_fixture'), ('a782_enqueue_fixture_reminders'), ('a782_tournament_fixtures'), ('a782_admin_fixtures')
+with fns(name) as (values ('a782_perm_keys'), ('a782_leader_can'), ('a782_require_perm'), ('a782_leader_perms_reset'), ('a782_leader_permissions'), ('a782_admin_set_leader_perms'), ('a782_admin_assign_leader'), ('a782_admin_account_by_telegram'), ('a782_admin_audit_recent'), ('a782_notify_leader'), ('a782_notifications_claim'), ('a782_notifications_result'), ('a782_admin_create_fixture'), ('a782_admin_reschedule_fixture'), ('a782_submit_fixture_report'), ('a782_request_fixture_time'), ('a782_admin_decide_time_request'), ('a782_admin_confirm_fixture'), ('a782_admin_cancel_fixture'), ('a782_enqueue_fixture_reminders'), ('a782_tournament_fixtures'), ('a782_admin_fixtures'), ('a782_bracket_round_name'), ('a782_admin_create_bracket')
 ), procs as (
   select p.* from pg_proc p join pg_namespace n on n.oid = p.pronamespace join fns f on f.name = p.proname where n.nspname = 'public'
 ), checks (name, expected, actual) as (
-  select '22 жаңа функция бар', '22', (select count(*)::text from procs)
+  select '24 жаңа функция бар', '24', (select count(*)::text from procs)
   union all select 'SECURITY DEFINER жоқ', '0', (select count(*)::text from procs where prosecdef)
   union all select 'search_path дәл бос мән', '0', (select count(*)::text from procs where coalesce(array_to_string(proconfig, ','), '') <> 'search_path=""')
   union all select 'anon/authenticated/PUBLIC EXECUTE құқығы жоқ', '0', (select count(*)::text from procs p
       where has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE')
          or exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE'))
-  union all select 'Жаңа кестелерде RLS қосулы (5)', '5', (select count(*)::text from pg_class where relrowsecurity and oid in (to_regclass('public.guild_leader_permissions'),
-      to_regclass('public.a782_notifications'), to_regclass('public.tournament_fixtures'), to_regclass('public.fixture_reports'), to_regclass('public.fixture_time_requests')))
-  union all select 'anon/authenticated кесте құқығы жоқ', '-', (select coalesce(string_agg(t || ':' || r, ','), '-') from unnest(array['guild_leader_permissions','a782_notifications','tournament_fixtures','fixture_reports','fixture_time_requests']) t,
+  union all select 'Жаңа кестелерде RLS қосулы (6)', '6', (select count(*)::text from pg_class where relrowsecurity and oid in (to_regclass('public.guild_leader_permissions'),
+      to_regclass('public.a782_notifications'), to_regclass('public.tournament_fixtures'), to_regclass('public.fixture_reports'), to_regclass('public.fixture_time_requests'), to_regclass('public.tournament_brackets')))
+  union all select 'anon/authenticated кесте құқығы жоқ', '-', (select coalesce(string_agg(t || ':' || r, ','), '-') from unnest(array['guild_leader_permissions','a782_notifications','tournament_fixtures','fixture_reports','fixture_time_requests','tournament_brackets']) t,
       unnest(array['anon','authenticated']) r where has_table_privilege(r, 'public.' || t, 'SELECT') or has_table_privilege(r, 'public.' || t, 'INSERT') or has_table_privilege(r, 'public.' || t, 'UPDATE'))
   union all select 'Бар функцияларда құқық тексерісі (7)', '7', (select count(*)::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'
       and p.proname in ('a782_update_guild_profile','a782_set_guild_media','a782_decide_application','a782_manage_member','a782_register_guild','a782_withdraw_registration','a782_set_roster')
