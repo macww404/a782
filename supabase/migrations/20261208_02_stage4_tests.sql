@@ -652,11 +652,20 @@ select pg_temp.is_true('ФД7. X1-дің 1-орны босады (басқаға
   and pg_temp.pts('test4-q4', 'test4-x1') = 0$$);select pg_temp.is_true('ФД8. Аудитте босатылған орын (1) жазылды', $$exists (select 1 from public.audit_log where action = 'tournament.sanction' and entity_id = pg_temp.tid('test4-q4')::text
   and (details->>'vacated_place')::int = 1 and details->>'guild' = pg_temp.gid('test4-x1')::text)$$);
 
+-- ФШ. 10 000-нан асатын ұпайды шеттетуде қайтару (бір жазба шегі ±10000)
+select pg_temp.ok('ФШ1. X2-нің осы турнирдегі ұпайы 14 000-нан асты (тест үшін тікелей түзету жазбалары)', $$
+  insert into public.rating_events (guild_id, game, kind, points, tournament_id, reason) values
+    (pg_temp.gid('test4-x2'), 'Test4 FF', 'manual_adjustment', 9000, pg_temp.tid('test4-q4'), 'тест: үлкен ұпай 1'),
+    (pg_temp.gid('test4-x2'), 'Test4 FF', 'manual_adjustment', 5000, pg_temp.tid('test4-q4'), 'тест: үлкен ұпай 2')$$);
+select pg_temp.is_true('ФШ2. Аяқталған турнирде X2 шеттетілді (қате жоқ)', $$public.a782_admin_sanction_guild(null, pg_temp.tid('test4-q4'), pg_temp.gid('test4-x2'), 'disqualify', 'Кейін дәлелденген алаяқтық (үлкен ұпай)', null) = 0$$);
+select pg_temp.is_true('ФШ3. Ұпай толық қайтарылды (жиыны 0), әр түзету ±10000 шегінде', $$pg_temp.pts('test4-q4', 'test4-x2') = 0
+  and not exists (select 1 from public.rating_events where tournament_id = pg_temp.tid('test4-q4') and guild_id = pg_temp.gid('test4-x2') and abs(points) > 10000)$$);
+
 -- ФС. Storage-тегі иесіз файлдар
-select pg_temp.ok('ФС1. Storage: X1 логотипі (қолданыста, ескі), иесіз ескі файл, иесіз жаңа файл, кезектегі файл, бөтен bucket, басқа пішім', $$
+select pg_temp.ok('ФС1. Storage: X1 логотипі (қолданыста, URL соңында ?v=2, ескі), иесіз ескі файл, иесіз жаңа файл, кезектегі файл, бөтен bucket, басқа пішім', $$
   insert into storage.buckets (id, name, public) values ('guild-media', 'guild-media', true) on conflict do nothing;
   insert into storage.buckets (id, name, public) values ('other', 'other', true) on conflict do nothing;
-  update public.guilds set logo_url = 'https://abcdefghij0123456789.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png' where id = pg_temp.gid('test4-x1');
+  update public.guilds set logo_url = 'https://abcdefghij0123456789.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png?v=2' where id = pg_temp.gid('test4-x1');
   insert into storage.objects (bucket_id, name, created_at) values
     ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png', now() - interval '3 days'),
     ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('b', 32) || '.jpg', now() - interval '2 hours'),

@@ -99,6 +99,7 @@ test("тіркеу: құрам міндетті емес; иесі қабылд�
   assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff2, guildB: ff1, scoreA: 9, scoreB: 0, round: "қате", requestId: rid() }, admin)).status, 409);
   const rkey = rid(), reason = "Сервер үзілді, лидерлер келісіп қайта ойнады";
   assert.equal((await s.call("POST", `/api/admin/tournaments/matches/${first.body.id}/replay`, { scoreA: 2, scoreB: 0, reason: "", requestId: rkey }, admin)).status, 400, "себеп міндетті");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/matches/${first.body.id}/replay`, { scoreA: false, scoreB: true, reason: "Сервер үзілді, қайта ойналды", requestId: rid() }, admin)).status, 400, "true/false есеп емес");
   assert.equal((await s.call("POST", `/api/admin/tournaments/matches/${first.body.id}/replay`, { scoreA: 2, scoreB: 0, reason, requestId: rkey }, A)).status, 403);
   const rp = await s.call("POST", `/api/admin/tournaments/matches/${first.body.id}/replay`, { scoreA: 2, scoreB: 0, reason, requestId: rkey }, admin);
   assert.equal(rp.status, 200); assert.equal(rp.body.replayed, false);

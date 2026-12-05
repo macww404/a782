@@ -709,6 +709,7 @@ begin
   perform 1 from public.tournaments where id = v_t and status = 'ongoing' for update;
   if not found then raise exception 'Қайта ойын тек жүріп жатқан турнирде' using errcode = 'P0001'; end if;
   select * into m from public.tournament_matches where id = p_match for update;
+  if not found then raise exception 'Матч бұрын ауыстырылған не өшірілген: тізімді жаңартыңыз' using errcode = 'P0002'; end if;
   if m.technical then raise exception 'Техникалық нәтиже қайта ойналмайды' using errcode = 'P0001'; end if;
   if exists (select 1 from public.tournament_fixtures fx where fx.match_id = p_match) then
     raise exception 'Матч кестесі арқылы расталған нәтиже «Түзету» әрекетімен өзгертіледі' using errcode = 'P0001';
@@ -745,8 +746,9 @@ begin
      and o.created_at < now() - make_interval(mins => p_min_age_minutes)
      and o.name ~ '^guilds/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(logo|banner)-[a-f0-9]{16,64}\.(png|jpg|webp)$'
      and not exists (select 1 from public.guilds g
-                      where right(g.logo_url, length(o.name) + 1) = '/' || o.name
-                         or right(g.banner_url, length(o.name) + 1) = '/' || o.name)
+                      where right(split_part(split_part(g.logo_url, '#', 1), '?', 1), length(o.name) + 1) = '/' || o.name
+                         or right(split_part(split_part(g.banner_url, '#', 1), '?', 1), length(o.name) + 1) = '/' || o.name
+                         or position(o.name in coalesce(g.logo_url, '') || ' ' || coalesce(g.banner_url, '')) > 0)
      and not exists (select 1 from public.guild_media_cleanup c where c.object_path = o.name)
   on conflict (object_path) do nothing;
   get diagnostics v_n = row_count;
@@ -1189,8 +1191,10 @@ begin
     if exists (select 1 from public.tournament_awards a where a.tournament_id = p_tournament) then
       select coalesce(sum(e.points), 0) into v_sum from public.rating_events e where e.tournament_id = p_tournament and e.guild_id = p_guild;
       if v_sum > 0 then
+        -- Бір рейтинг жазбасы ±10000 шегінде: үлкен сома бірнеше түзетуге бөлінеді (жиыны дәл -v_sum)
         insert into public.rating_events (guild_id, game, kind, points, tournament_id, reason, created_by)
-        values (p_guild, t.game, 'manual_adjustment', -v_sum, p_tournament, left('Турнирден шеттетілді, ұпай қайтарылды: ' || t.title, 300), p_actor);
+        select p_guild, t.game, 'manual_adjustment', -least(10000, v_sum - (k - 1) * 10000), p_tournament, left('Турнирден шеттетілді, ұпай қайтарылды: ' || t.title, 300), p_actor
+          from generate_series(1, ceil(v_sum / 10000.0)::int) k;
       else
         v_sum := 0;
       end if;

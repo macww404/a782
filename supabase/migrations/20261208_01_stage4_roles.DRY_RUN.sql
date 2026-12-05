@@ -709,6 +709,7 @@ begin
   perform 1 from public.tournaments where id = v_t and status = 'ongoing' for update;
   if not found then raise exception 'Қайта ойын тек жүріп жатқан турнирде' using errcode = 'P0001'; end if;
   select * into m from public.tournament_matches where id = p_match for update;
+  if not found then raise exception 'Матч бұрын ауыстырылған не өшірілген: тізімді жаңартыңыз' using errcode = 'P0002'; end if;
   if m.technical then raise exception 'Техникалық нәтиже қайта ойналмайды' using errcode = 'P0001'; end if;
   if exists (select 1 from public.tournament_fixtures fx where fx.match_id = p_match) then
     raise exception 'Матч кестесі арқылы расталған нәтиже «Түзету» әрекетімен өзгертіледі' using errcode = 'P0001';
@@ -745,8 +746,9 @@ begin
      and o.created_at < now() - make_interval(mins => p_min_age_minutes)
      and o.name ~ '^guilds/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(logo|banner)-[a-f0-9]{16,64}\.(png|jpg|webp)$'
      and not exists (select 1 from public.guilds g
-                      where right(g.logo_url, length(o.name) + 1) = '/' || o.name
-                         or right(g.banner_url, length(o.name) + 1) = '/' || o.name)
+                      where right(split_part(split_part(g.logo_url, '#', 1), '?', 1), length(o.name) + 1) = '/' || o.name
+                         or right(split_part(split_part(g.banner_url, '#', 1), '?', 1), length(o.name) + 1) = '/' || o.name
+                         or position(o.name in coalesce(g.logo_url, '') || ' ' || coalesce(g.banner_url, '')) > 0)
      and not exists (select 1 from public.guild_media_cleanup c where c.object_path = o.name)
   on conflict (object_path) do nothing;
   get diagnostics v_n = row_count;
@@ -1189,8 +1191,10 @@ begin
     if exists (select 1 from public.tournament_awards a where a.tournament_id = p_tournament) then
       select coalesce(sum(e.points), 0) into v_sum from public.rating_events e where e.tournament_id = p_tournament and e.guild_id = p_guild;
       if v_sum > 0 then
+        -- Бір рейтинг жазбасы ±10000 шегінде: үлкен сома бірнеше түзетуге бөлінеді (жиыны дәл -v_sum)
         insert into public.rating_events (guild_id, game, kind, points, tournament_id, reason, created_by)
-        values (p_guild, t.game, 'manual_adjustment', -v_sum, p_tournament, left('Турнирден шеттетілді, ұпай қайтарылды: ' || t.title, 300), p_actor);
+        select p_guild, t.game, 'manual_adjustment', -least(10000, v_sum - (k - 1) * 10000), p_tournament, left('Турнирден шеттетілді, ұпай қайтарылды: ' || t.title, 300), p_actor
+          from generate_series(1, ceil(v_sum / 10000.0)::int) k;
       else
         v_sum := 0;
       end if;
@@ -2558,11 +2562,20 @@ select pg_temp.is_true('ФД7. X1-дің 1-орны босады (басқаға
   and pg_temp.pts('test4-q4', 'test4-x1') = 0$$);select pg_temp.is_true('ФД8. Аудитте босатылған орын (1) жазылды', $$exists (select 1 from public.audit_log where action = 'tournament.sanction' and entity_id = pg_temp.tid('test4-q4')::text
   and (details->>'vacated_place')::int = 1 and details->>'guild' = pg_temp.gid('test4-x1')::text)$$);
 
+-- ФШ. 10 000-нан асатын ұпайды шеттетуде қайтару (бір жазба шегі ±10000)
+select pg_temp.ok('ФШ1. X2-нің осы турнирдегі ұпайы 14 000-нан асты (тест үшін тікелей түзету жазбалары)', $$
+  insert into public.rating_events (guild_id, game, kind, points, tournament_id, reason) values
+    (pg_temp.gid('test4-x2'), 'Test4 FF', 'manual_adjustment', 9000, pg_temp.tid('test4-q4'), 'тест: үлкен ұпай 1'),
+    (pg_temp.gid('test4-x2'), 'Test4 FF', 'manual_adjustment', 5000, pg_temp.tid('test4-q4'), 'тест: үлкен ұпай 2')$$);
+select pg_temp.is_true('ФШ2. Аяқталған турнирде X2 шеттетілді (қате жоқ)', $$public.a782_admin_sanction_guild(null, pg_temp.tid('test4-q4'), pg_temp.gid('test4-x2'), 'disqualify', 'Кейін дәлелденген алаяқтық (үлкен ұпай)', null) = 0$$);
+select pg_temp.is_true('ФШ3. Ұпай толық қайтарылды (жиыны 0), әр түзету ±10000 шегінде', $$pg_temp.pts('test4-q4', 'test4-x2') = 0
+  and not exists (select 1 from public.rating_events where tournament_id = pg_temp.tid('test4-q4') and guild_id = pg_temp.gid('test4-x2') and abs(points) > 10000)$$);
+
 -- ФС. Storage-тегі иесіз файлдар
-select pg_temp.ok('ФС1. Storage: X1 логотипі (қолданыста, ескі), иесіз ескі файл, иесіз жаңа файл, кезектегі файл, бөтен bucket, басқа пішім', $$
+select pg_temp.ok('ФС1. Storage: X1 логотипі (қолданыста, URL соңында ?v=2, ескі), иесіз ескі файл, иесіз жаңа файл, кезектегі файл, бөтен bucket, басқа пішім', $$
   insert into storage.buckets (id, name, public) values ('guild-media', 'guild-media', true) on conflict do nothing;
   insert into storage.buckets (id, name, public) values ('other', 'other', true) on conflict do nothing;
-  update public.guilds set logo_url = 'https://abcdefghij0123456789.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png' where id = pg_temp.gid('test4-x1');
+  update public.guilds set logo_url = 'https://abcdefghij0123456789.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png?v=2' where id = pg_temp.gid('test4-x1');
   insert into storage.objects (bucket_id, name, created_at) values
     ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/logo-' || repeat('a', 32) || '.png', now() - interval '3 days'),
     ('guild-media', 'guilds/' || pg_temp.gid('test4-x1') || '/banner-' || repeat('b', 32) || '.jpg', now() - interval '2 hours'),
