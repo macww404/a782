@@ -504,6 +504,9 @@ select pg_temp.is_true('Ф20. Чемпион X1; 8 матч, үшінші оры
   and (select count(*) from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-f8') and status = 'confirmed') = 8
   and (select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-f8')) = 8$$);
 select pg_temp.fails('Ф21. Орындар торға сәйкес болмаса нәтиже қабылданбайды', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-f8'), jsonb_build_array(jsonb_build_object('guild_id', pg_temp.gid('test4-x7'), 'place', 1), jsonb_build_object('guild_id', pg_temp.gid('test4-x1'), 'place', 2)))$$, '23514');
+select pg_temp.fails('Ф21а. Чемпионсыз нәтиже (тек 5-орын) қабылданбайды', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-f8'), jsonb_build_array(jsonb_build_object('guild_id', pg_temp.gid('test4-x1'), 'place', 5)))$$, '23514');
+select pg_temp.fails('Ф21б. Үшінші орын ойналса 3–4 орын міндетті', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-f8'), jsonb_build_array(jsonb_build_object('guild_id', pg_temp.gid('test4-x1'), 'place', 1), jsonb_build_object('guild_id', pg_temp.gid('test4-x7'), 'place', 2)))$$, '23514');
+select pg_temp.fails('Ф21в. Торы бар турнирге қолмен матч енгізілмейді (бір матч екі рет саналмайды)', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-f8'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 2, 0, 'қосымша', 'a7820000-0000-4000-8000-00000000c0f8')$$, 'P0001');
 select pg_temp.ok('Ф22. Нәтиже: 1 X1, 2 X7, 3 X5, 4 X3, 5–8 X2/X4/X6/X8', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-f8'), (select jsonb_agg(jsonb_build_object('guild_id', pg_temp.gid('test4-x' || g), 'place', p))
   from unnest(array[1, 7, 5, 3, 2, 4, 6, 8], array[1, 2, 3, 4, 5, 6, 7, 8]) u(g, p)))$$);
 select pg_temp.is_true('Ф23. Ұпай берілді: 3 орын бонусы + 4 гильдияның матч жеңістері = 7 оқиға', $$public.a782_admin_award_tournament_rating(null, pg_temp.tid('test4-f8')) = 7$$);
@@ -529,7 +532,7 @@ select pg_temp.fails('Ф30. Аяқталған турнирде ескерту �
 select pg_temp.is_true('Ф31. Кейін дәлелденген алаяқтық: X7 шеттетілді', $$public.a782_admin_sanction_guild(null, pg_temp.tid('test4-f8'), pg_temp.gid('test4-x7'), 'disqualify', 'Жартылай финалда бөгде ойыншы ойнағаны дәлелденді', null) = 0$$);
 select pg_temp.is_true('Ф32. X7-нің 120 ұпайы аудиттелетін түзетумен қайтарылды; басқаларға тимейді; себеп сақталған', $$pg_temp.pts('test4-f8', 'test4-x7') = 0
   and (select points from public.rating_events where tournament_id = pg_temp.tid('test4-f8') and guild_id = pg_temp.gid('test4-x7') and kind = 'manual_adjustment') = -120
-  and (select reason from public.rating_events where tournament_id = pg_temp.tid('test4-f8') and guild_id = pg_temp.gid('test4-x7') and kind = 'manual_adjustment') like '%бөгде ойыншы%'
+  and (select reason from public.rating_events where tournament_id = pg_temp.tid('test4-f8') and guild_id = pg_temp.gid('test4-x7') and kind = 'manual_adjustment') = 'Турнирден шеттетілді, ұпай қайтарылды: Test4 8'
   and pg_temp.pts('test4-f8', 'test4-x1') = 190 and pg_temp.pts('test4-f8', 'test4-x5') = 90
   and exists (select 1 from public.guild_sanctions where tournament_id = pg_temp.tid('test4-f8') and guild_id = pg_temp.gid('test4-x7') and kind = 'disqualify' and reason like '%бөгде%')
   and exists (select 1 from public.audit_log where action = 'tournament.sanction' and entity_id = pg_temp.tid('test4-f8')::text and (details->>'revoked_points')::int = 120)$$);
@@ -554,10 +557,15 @@ select pg_temp.fails('ФБ4. Мерзім шектен тыс (5 минут) б�
 select pg_temp.ok('ФБ5. Себебімен өзгертілді (60 мин), аудитке жазылды', $$select public.a782_admin_set_tournament_timing(null, pg_temp.tid('test4-b6'), 15, 60, 'Лидерлер келісімімен қайтарылды')$$);
 select pg_temp.is_true('ФБ6. Аудитте ескі/жаңа мән мен себеп', $$exists (select 1 from public.audit_log where action = 'tournament.timing' and entity_id = pg_temp.tid('test4-b6')::text and details->>'deadline_from' = '90' and details->>'deadline_to' = '60' and details->>'reason' like 'Лидерлер%')$$);
 select pg_temp.fails('ФБ7. BYE алған X14 келесі қарсыласын күтіп тұр: шеттету кейінге қалады', $$select public.a782_admin_sanction_guild(null, pg_temp.tid('test4-b6'), pg_temp.gid('test4-x14'), 'disqualify', 'тексеру үшін шеттету', null)$$, 'P0001');
-select pg_temp.ok('ФБ8. X16 есебі 61 минут бұрын жіберілген (мерзім 60)', $$insert into public.fixture_reports (fixture_id, guild_id, score_a, score_b, proof_url, proof_kind, note, submitted_by, created_at)
+select pg_temp.ok('ФБ8. Матч 2 сағат бұрын басталған; X16 есебі 61 минут бұрын жіберілген (мерзім 60)', $$select public.a782_admin_reschedule_fixture(null, pg_temp.ff('test4-b6', 1, 3), now() - interval '2 hours');
+  insert into public.fixture_reports (fixture_id, guild_id, score_a, score_b, proof_url, proof_kind, note, submitted_by, created_at)
   values (pg_temp.ff('test4-b6', 1, 3), pg_temp.gid('test4-x16'), 0, 2, 'https://example.com/x16.png', 'screenshot', '', pg_temp.acc(1016), now() - interval '61 minutes')$$);
 select pg_temp.fails('ФБ9. Мерзім өткен соң X15 есебі қабылданбайды (Owner шешеді)', $$select public.a782_submit_fixture_report(pg_temp.acc(1015), 'guild_leader', pg_temp.ff('test4-b6', 1, 3), pg_temp.gid('test4-x15'), 2, 0, 'https://example.com/x15.png', '', 'screenshot')$$, 'P0001');
 select pg_temp.is_true('ФБ10. Owner кезегінде мерзімі өткені белгіленген', $$(select (q->>'overdue')::boolean and (q->>'late_wait_minutes')::int = 15 from jsonb_array_elements(public.a782_admin_review_queue()) q where q->>'id' = pg_temp.ff('test4-b6', 1, 3)::text)$$);
+select pg_temp.ok('ФБ10а. X12–X13 матчы ертеңге ауыстырылды; X13 алдын ала есеп жіберді', $$select public.a782_admin_reschedule_fixture(null, pg_temp.ff('test4-b6', 1, 1), now() + interval '1 day');
+  insert into public.fixture_reports (fixture_id, guild_id, score_a, score_b, proof_url, proof_kind, note, submitted_by, created_at)
+  values (pg_temp.ff('test4-b6', 1, 1), pg_temp.gid('test4-x13'), 2, 0, 'https://example.com/x13.png', 'screenshot', '', pg_temp.acc(1013), now() - interval '3 hours')$$);
+select pg_temp.ok('ФБ10б. Матч басталмағандықтан мерзім әлі санала бастаған жоқ: X12 есебі қабылданады', $$select public.a782_submit_fixture_report(pg_temp.acc(1012), 'guild_leader', pg_temp.ff('test4-b6', 1, 1), pg_temp.gid('test4-x12'), 2, 0, 'https://example.com/x12.png', '', 'screenshot')$$);
 select pg_temp.ok('ФБ11. Owner дәлел бойынша X15 2:0; X12 2:0 X13', $$select public.a782_admin_confirm_fixture(null, pg_temp.ff('test4-b6', 1, 3), 2, 0);
   select public.a782_admin_confirm_fixture(null, pg_temp.ff('test4-b6', 1, 1), 2, 0)$$);
 select pg_temp.is_true('ФБ12. Жартылай финалдар: X11 (BYE) – X12, X14 (BYE) – X15', $$(select guild_a = pg_temp.gid('test4-x11') and guild_b = pg_temp.gid('test4-x12') from public.tournament_fixtures where id = pg_temp.ff('test4-b6', 2, 0))
@@ -569,7 +577,10 @@ select pg_temp.ok('ФБ15. Жартылай финал: X14 2:1 X15', $$select p
 select pg_temp.is_true('ФБ16. Финал X11–X14; үшінші орын матчы жоқ (X12 шеттетілген), аудитте белгі', $$(select guild_a = pg_temp.gid('test4-x11') and guild_b = pg_temp.gid('test4-x14') from public.tournament_fixtures where id = pg_temp.ff('test4-b6', 3, 0))
   and pg_temp.ff('test4-b6', 3, 1) is null
   and exists (select 1 from public.audit_log where action = 'tournament.third_place_walkover' and entity_id = pg_temp.tid('test4-b6')::text)$$);
-select pg_temp.ok('ФБ17. Финал X14 2:0; нәтиже 1 X14, 2 X11, 3 X15, 4 X13, 5 X16', $$select public.a782_admin_confirm_fixture(null, pg_temp.ff('test4-b6', 3, 0), 0, 2);
+select pg_temp.ok('ФБ16а. Финал X14 2:0', $$select public.a782_admin_confirm_fixture(null, pg_temp.ff('test4-b6', 3, 0), 0, 2)$$);
+select pg_temp.fails('ФБ16б. Үшінші орын матчсыз: 3-орын басқа гильдияға (X13) берілмейді', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-b6'), (select jsonb_agg(jsonb_build_object('guild_id', pg_temp.gid('test4-x' || g), 'place', p))
+    from unnest(array[14, 11, 13, 15], array[1, 2, 3, 4]) u(g, p)))$$, '23514');
+select pg_temp.ok('ФБ17. Нәтиже: 1 X14, 2 X11, 3 X15, 4 X13, 5 X16', $$
   select public.a782_admin_record_results(null, pg_temp.tid('test4-b6'), (select jsonb_agg(jsonb_build_object('guild_id', pg_temp.gid('test4-x' || g), 'place', p))
     from unnest(array[14, 11, 15, 13, 16], array[1, 2, 3, 4, 5]) u(g, p)))$$);
 select pg_temp.is_true('ФБ18. v2 бойынша (жеңіс +50) берілді: 3 бонус + X14, X15 жеңістері = 5 оқиға', $$public.a782_admin_award_tournament_rating(null, pg_temp.tid('test4-b6')) = 5$$);
@@ -592,6 +603,8 @@ select pg_temp.fails('ФИ5. Кілтсіз енгізу жоқ', $$select publi
 select pg_temp.fails('ФИ6. Дерекқор деңгейінде де бір кілт — бір матч (бірегей индекс)', $$insert into public.tournament_matches (tournament_id, game, guild_a, guild_b, score_a, score_b, request_id)
   values (pg_temp.tid('test4-m1'), 'Test4 FF', pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 2, 1, 'a7820000-0000-4000-8000-00000000c001')$$, '23505');
 select pg_temp.is_true('ФИ7. Басқа кілтпен екінші матч жазылады (2 матч)', $$(public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 0, 2, 'BO3', 'a7820000-0000-4000-8000-00000000c002')->>'replayed')::boolean = false$$);
+select pg_temp.ok('ФИ7а. X1–X2 үшін матч кестесі құрылды', $$select public.a782_admin_create_fixture(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x2'), pg_temp.gid('test4-x1'), 'M1-кесте', now() + interval '1 day')$$);
+select pg_temp.fails('ФИ7б. Жоспарланған матчы бар жұпқа қолмен матч енгізілмейді', $$select public.a782_admin_record_match_once(null, pg_temp.tid('test4-m1'), pg_temp.gid('test4-x1'), pg_temp.gid('test4-x2'), 1, 0, 'BO3', 'a7820000-0000-4000-8000-00000000c003')$$, 'P0001');
 select pg_temp.is_true('ФИ8. Барлығы 2 матч', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 2$$);
 select pg_temp.denied('ФИ9. anon қолмен матч енгізе алмайды', 'anon', $$select public.a782_admin_record_match_once(null, null, null, null, 0, 0, '', null)$$);
 select pg_temp.denied('ФИ10. authenticated мерзімді өзгерте алмайды', 'authenticated', $$select public.a782_admin_set_tournament_timing(null, null, 15, 60, 'x')$$);

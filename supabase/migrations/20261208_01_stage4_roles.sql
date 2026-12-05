@@ -642,6 +642,13 @@ declare
   v_id uuid;
 begin
   if p_request_id is null then raise exception 'Сұраныс кілті (requestId) керек' using errcode = '22023'; end if;
+  if exists (select 1 from public.tournament_brackets b where b.tournament_id = p_tournament) then
+    raise exception 'Торы бар турнирде нәтиже тек матч кестесі арқылы расталады' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.tournament_fixtures x where x.tournament_id = p_tournament and x.status = 'scheduled'
+              and ((x.guild_a = p_guild_a and x.guild_b = p_guild_b) or (x.guild_a = p_guild_b and x.guild_b = p_guild_a))) then
+    raise exception 'Бұл жұптың жоспарланған матчы бар: нәтижені сол матч арқылы растаңыз' using errcode = 'P0001';
+  end if;
   perform pg_advisory_xact_lock(hashtextextended('a782.match:' || p_request_id::text, 0));
   select * into m from public.tournament_matches where request_id = p_request_id;
   if found then
@@ -738,6 +745,7 @@ begin
   end if;
   -- Нәтиже жіберу мерзімі: қарсылас алғашқы есебін жібергеннен бастап санайды. Мерзім өтсе — шешімді Owner қабылдайды (автоматты жеңіс жоқ).
   select r.created_at into v_first from public.fixture_reports r where r.fixture_id = p_fixture and r.status = 'pending' and r.guild_id <> p_guild order by r.created_at limit 1;
+  v_first := greatest(v_first, f.scheduled_at);  -- матч басталмай мерзім санала бастамайды
   if v_first is not null and now() > v_first + make_interval(mins => (select tt.report_deadline_minutes from public.tournaments tt where tt.id = f.tournament_id)) then
     raise exception 'Нәтиже жіберу мерзімі өтті: шешімді Owner қабылдайды (қосымша дәлел жіберуге болады)' using errcode = 'P0001';
   end if;
@@ -1086,7 +1094,7 @@ begin
       select coalesce(sum(e.points), 0) into v_sum from public.rating_events e where e.tournament_id = p_tournament and e.guild_id = p_guild;
       if v_sum > 0 then
         insert into public.rating_events (guild_id, game, kind, points, tournament_id, reason, created_by)
-        values (p_guild, t.game, 'manual_adjustment', -v_sum, p_tournament, left('Шеттету (ұпай қайтарылды): ' || left(t.title, 120) || ' — ' || v_reason, 300), p_actor);
+        values (p_guild, t.game, 'manual_adjustment', -v_sum, p_tournament, left('Турнирден шеттетілді, ұпай қайтарылды: ' || t.title, 300), p_actor);
       else
         v_sum := 0;
       end if;
@@ -1641,6 +1649,22 @@ begin
                       and (e->>'guild_id')::uuid is distinct from public.a782_bracket_loser(p_tournament, public.a782_bracket_rounds(b.size), 1)))) then
       raise exception 'Орындар тор нәтижесіне сәйкес емес (1–4 орын)' using errcode = '23514';
     end if;
+    if exists (select 1 from public.tournament_brackets b where b.tournament_id = p_tournament
+                 and ((select count(*) from jsonb_array_elements(p_results) e where (e->>'place')::int in (1, 2)) < 2
+                   or (public.a782_bracket_winner(p_tournament, public.a782_bracket_rounds(b.size), 1) is not null
+                       and (select count(*) from jsonb_array_elements(p_results) e where (e->>'place')::int in (3, 4)) < 2))) then
+      raise exception 'Тор нәтижесінде 1–2 орын (үшінші орын матчы ойналса, 3–4 орын да) міндетті' using errcode = '23514';
+    end if;
+    -- Үшінші орын матчсыз (жартылай финалшының бірі шеттетілген): 3-орын тек шеттетілмеген жартылай финалшыға
+    if exists (select 1 from public.tournament_brackets b where b.tournament_id = p_tournament
+                 and public.a782_bracket_winner(p_tournament, public.a782_bracket_rounds(b.size), 1) is null
+                 and not exists (select 1 from jsonb_array_elements(p_results) e cross join (
+                        select x.g from (select public.a782_bracket_loser(p_tournament, public.a782_bracket_rounds(b.size) - 1, 0) g
+                                         union all select public.a782_bracket_loser(p_tournament, public.a782_bracket_rounds(b.size) - 1, 1)) x
+                         where x.g is not null and not exists (select 1 from public.guild_sanctions s where s.tournament_id = p_tournament and s.guild_id = x.g and s.kind = 'disqualify')) ok
+                       where (e->>'place')::int = 3 and (e->>'guild_id')::uuid = ok.g)) then
+      raise exception '3-орын шеттетілмеген жартылай финалшыға беріледі' using errcode = '23514';
+    end if;
   end if;
   insert into public.tournament_results (tournament_id, guild_id, game, place, recorded_by)
   select p_tournament, (e->>'guild_id')::uuid, t.game, (e->>'place')::int, p_actor from jsonb_array_elements(p_results) e;
@@ -1671,7 +1695,8 @@ begin
      or exists (select 1 from public.rating_events where tournament_id = p_tournament) then
     raise exception 'Бұл турнирдің ұпайы бұрын берілген' using errcode = 'P0001';
   end if;
-  if (select count(*) from public.tournament_registrations where tournament_id = p_tournament and status = 'approved') < (f.config->>'min_guilds')::int then
+  if (select count(*) from public.tournament_registrations r where r.tournament_id = p_tournament and (r.status = 'approved'
+        or exists (select 1 from public.guild_sanctions s where s.tournament_id = p_tournament and s.guild_id = r.guild_id and s.kind = 'disqualify'))) < (f.config->>'min_guilds')::int then
     raise exception 'Қатысушы гильдиялар саны формуладағы ең аз саннан аз' using errcode = 'P0001';
   end if;
   v_places := f.config->'places';
