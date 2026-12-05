@@ -11,6 +11,7 @@ const sql = pg.sqlFor(DB);
 const opts = { skip: ready ? false : "жергілікті PostgreSQL жоқ (127.0.0.1:54329)" };
 const SUPA = "https://abcdefghijklmnopqrst.supabase.co";
 const tgKey = ch => "IBX-" + ch.repeat(32);
+const rid = () => require("node:crypto").randomUUID();
 
 let s, admin, A, B, C, D, ff1, ff2, so1, cup;
 const ids = {};
@@ -69,14 +70,32 @@ test("тіркеу: құрам міндетті емес; иесі қабылд�
   assert.equal((await s.call("PUT", `/api/tournaments/registrations/${regA}/roster`, { main: [ids.A, ids.B] }, A)).status, 400, "басқа гильдияның басшысы құрамға кірмейді");
   assert.equal((await s.call("PUT", `/api/tournaments/registrations/${regA}/roster`, { main: [ids.A, ids.D] }, A)).status, 200);
   for (const reg of [regA, regB]) assert.equal((await s.call("POST", `/api/admin/tournaments/registrations/${reg}/decide`, { approve: true }, admin)).status, 200);
-  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 1, scoreB: 0 }, admin)).status, 409, "басталмаған турнир");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 1, scoreB: 0, requestId: rid() }, admin)).status, 409, "басталмаған турнир");
   assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/status`, { status: "ongoing" }, admin)).status, 200);
+  // Мерзімдер: жария бетте көрінеді; басталғаннан кейін тек себебімен, тек иесі
+  assert.deepEqual((await s.call("GET", "/api/tournaments/ff-cup")).body.tournament.meta, { late_wait_minutes: 15, report_deadline_minutes: 60, byes: [] });
+  assert.equal((await s.call("PUT", `/api/admin/tournaments/${cup}/timing`, { lateWaitMinutes: 10, reportDeadlineMinutes: 45 }, admin)).status, 400, "басталған: себеп керек");
+  assert.equal((await s.call("PUT", `/api/admin/tournaments/${cup}/timing`, { lateWaitMinutes: 10, reportDeadlineMinutes: 45, reason: "Лидерлермен келісілді" }, A)).status, 403);
+  assert.equal((await s.call("PUT", `/api/admin/tournaments/${cup}/timing`, { lateWaitMinutes: 10, reportDeadlineMinutes: 5, reason: "Лидерлермен келісілді" }, admin)).status, 400, "шектен тыс");
+  assert.equal((await s.call("PUT", `/api/admin/tournaments/${cup}/timing`, { lateWaitMinutes: 10, reportDeadlineMinutes: 45, reason: "Лидерлермен келісілді" }, admin)).status, 200);
+  assert.equal((await s.call("GET", "/api/tournaments/ff-cup")).body.tournament.meta.report_deadline_minutes, 45);
+  assert.equal((await s.call("GET", `/api/admin/tournaments/${cup}/fixtures`, undefined, admin)).body.meta.late_wait_minutes, 10);
   // Матчтар гильдияға есептеледі
-  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: so1, scoreA: 1, scoreB: 0 }, admin)).status, 400, "басқа ойынның гильдиясы");
-  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 1, scoreB: 0 }, A)).status, 403);
-  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: -1, scoreB: 0 }, admin)).status, 400);
-  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 3, scoreB: 1, round: "1" }, admin)).status, 200);
-  const bad = await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff2, guildB: ff1, scoreA: 9, scoreB: 0, round: "қате" }, admin);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: so1, scoreA: 1, scoreB: 0, requestId: rid() }, admin)).status, 400, "басқа ойынның гильдиясы");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 1, scoreB: 0, requestId: rid() }, A)).status, 403);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: -1, scoreB: 0, requestId: rid() }, admin)).status, 400);
+  // Қайталанатын сұраныс: requestId жоқ — 400; сол requestId қайта жіберілсе — сол матч, жаңасы жазылмайды; басқа деректермен — 409
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 3, scoreB: 1, round: "1" }, admin)).status, 400, "requestId міндетті");
+  const key = rid();
+  const first = await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 3, scoreB: 1, round: "1", requestId: key }, admin);
+  assert.equal(first.status, 200); assert.equal(first.body.replayed, false);
+  const again = await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 3, scoreB: 1, round: "1", requestId: key }, admin);
+  assert.equal(again.status, 200); assert.equal(again.body.replayed, true); assert.equal(again.body.id, first.body.id, "сол матч қайтарылды");
+  const both = await Promise.all([0, 1].map(() => s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 3, scoreB: 1, round: "1", requestId: key }, admin)));
+  assert.deepEqual(both.map(x => x.body.id), [first.body.id, first.body.id], "қатар екі рет басу да бір матч");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff1, guildB: ff2, scoreA: 0, scoreB: 1, round: "1", requestId: key }, admin)).status, 409, "кілт басқа нәтижемен");
+  assert.equal(sql(`select count(*) from public.tournament_matches where tournament_id = '${cup}'`).out, "1");
+  const bad = await s.call("POST", `/api/admin/tournaments/${cup}/matches`, { guildA: ff2, guildB: ff1, scoreA: 9, scoreB: 0, round: "қате", requestId: rid() }, admin);
   assert.equal(bad.status, 200);
   assert.equal((await s.call("DELETE", `/api/admin/tournaments/matches/${bad.body.id}`, undefined, admin)).status, 200);
   const st = (await s.call("GET", "/api/tournaments/ff-cup")).body.tournament;

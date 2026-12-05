@@ -157,6 +157,22 @@ test("тазалау кезегі: Storage істен шықса файл кез
   assert.equal(sql("select count(*) from public.guild_media_cleanup").out, "0", "жазба кезектен алынды");
 });
 
+test("иесіз файл: кезек жазбасы жүктеуден бұрын жасалады; кезек қолжетімсіз болса файл жүктелмейді", opts, async () => {
+  const files = storage().length;
+  sql("alter function public.a782_media_cleanup_enqueue(text, text, int) rename to a782_media_cleanup_enqueue_off"); // кезек уақытша жоқ
+  try {
+    const r = await upload(A, guildId, "logo", png(256, 256));
+    assert.equal(r.status, 503); assert.equal(r.body.error, "storage_queue_unavailable");
+    assert.equal(storage().length, files, "Storage-ке ештеңе жүктелмеді");
+  } finally { sql("alter function public.a782_media_cleanup_enqueue_off(text, text, int) rename to a782_media_cleanup_enqueue"); }
+  // SQL: алдын ала қойылған (алынбаған, мерзімі жетпеген) жазба файл орнатылғанда алынады; жұмысшы алған жазбадағы файл орнатылмайды
+  const p1 = `guilds/${guildId}/logo-${"b".repeat(32)}.png`, p2 = `guilds/${guildId}/logo-${"c".repeat(32)}.png`;
+  sql(`select public.a782_media_cleanup_enqueue('${p1}', 'uncertain', 900), public.a782_media_cleanup_enqueue('${p2}', 'uncertain', 900)`);
+  assert.equal(sql(`select public.a782_set_guild_media(null, 'owner', '${guildId}', 'logo', public.a782_media_prefix() || '${p1}')`).error, undefined);
+  assert.equal(sql(`select count(*) from public.guild_media_cleanup where object_path = '${p1}'`).out, "0", "сақтық жазбасы алынды, файл өшпейді");
+  sql(`update public.guild_media_cleanup set attempts = 1 where object_path = '${p2}'`); // жұмысшы алды (өшіріп жатыр)
+  assert.equal(sql(`select public.a782_set_guild_media(null, 'owner', '${guildId}', 'logo', public.a782_media_prefix() || '${p2}')`).error.code, "23514", "өшіріліп жатқан файл орнатылмайды");
+});
 
 test("басшылықты беру: B басшы болады, A енді басқара алмайды; иесі тоқтатса басшы өзгерте алмайды", opts, async () => {
   const view = await s.call("GET", `/api/guilds/${guildId}/manage`, undefined, s.auth(A));
@@ -204,3 +220,18 @@ test("Storage хосты: SUPABASE_URL нақты *.supabase.co жобасы б�
   const other = `https://zzzzzzzzzzzzzzzzzzzz.supabase.co/storage/v1/object/public/guild-media/guilds/${guildId}/logo-${"a".repeat(32)}.png`;
   assert.equal(sql(`select public.a782_set_guild_media(null, 'owner', '${guildId}', 'logo', '${other}')`).error.code, "23514");
 });
+
+test("оқу шегі: кірген пайдаланушы өз аккаунты бойынша санайды, бір IP-дің жалпы шегі бөлек (бір Wi-Fi/CGNAT)", opts, async () => {
+  await s.stop();
+  s = await start(dir, { ADMIN_EMAIL: "owner@gmail.com", ADMIN_PIN: "123456", SUPABASE_URL: SUPA, PG_TEST_DB: DB, GUILD_READ_PER_IP: "300" });
+  const get = h => s.call("GET", "/api/games", undefined, h);
+  for (let i = 0; i < 120; i++) assert.equal((await get(s.auth(A))).status, 200);
+  assert.equal((await get(s.auth(A))).status, 429, "A өз шегіне (120/мин) жетті");
+  assert.equal((await get(s.auth(C))).status, 200, "сол IP-дегі C-ге A-ның шегі әсер етпейді");
+  for (let i = 0; i < 119; i++) assert.equal((await get(s.auth(C))).status, 200);
+  assert.equal((await get(s.auth(C))).status, 429);
+  for (let i = 0; i < 60; i++) assert.equal((await get()).status, 200, "кірмеген қонақ IP бойынша");
+  assert.equal((await get()).status, 429, "IP-дің жалпы шегі (тестте 300)");
+  assert.equal((await get(s.auth(B))).status, 429, "IP жалпы шегіне жеткенде кірген пайдаланушыға да 429");
+});
+
