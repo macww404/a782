@@ -368,6 +368,33 @@ select pg_temp.is_true('Д32. Жазалар журналда, басшылар�
 select pg_temp.ok('Д33. Owner кез келген матчқа видео талабын қояды', $$select public.a782_admin_set_fixture_video(null, (select id from public.tournament_fixtures where status = 'scheduled' order by created_at limit 1), true)$$);
 select pg_temp.denied('Д34. authenticated шешім қабылдай алмайды', 'authenticated', $$select public.a782_admin_resolve_fixture(null, null, 'approve', 0, 0, 'x')$$);
 select pg_temp.denied('Д35. anon дәлел жібере алмайды', 'anon', $$select public.a782_submit_fixture_evidence(null, 'guild_leader', null, null, 'https://example.com/a.png', 'video', '')$$);
+-- Codex тексеруінен кейінгі түзетулер
+select pg_temp.ok('Д36. Екінші даулы тор: test4-dz2 (B1–B2, B3–B4)', $$
+  select public.a782_admin_save_tournament(null, null, 'test4-dz2', 'Test4 DZ2', 'test4-ff', '', '', '', 8, 1, 5, 2, null, null, now() + interval '1 day', null);
+  select public.a782_admin_set_tournament_status(null, pg_temp.tid('test4-dz2'), 'registration');
+  select public.a782_admin_add_guild(null, pg_temp.tid('test4-dz2'), pg_temp.gid('test4-b' || i)) from generate_series(1, 4) i;
+  select public.a782_admin_set_tournament_status(null, pg_temp.tid('test4-dz2'), 'ongoing');
+  select public.a782_admin_create_bracket(null, pg_temp.tid('test4-dz2'), array[pg_temp.gid('test4-b1'), pg_temp.gid('test4-b2'), pg_temp.gid('test4-b3'), pg_temp.gid('test4-b4')], now() + interval '1 hour', 60);
+  select public.a782_submit_fixture_report(pg_temp.acc(207), 'guild_leader', f.id, pg_temp.gid('test4-b1'), 2, 0, 'https://example.com/z1.png', '', 'screenshot'),
+         public.a782_submit_fixture_report(pg_temp.acc(208), 'guild_leader', f.id, pg_temp.gid('test4-b2'), 2, 0, 'https://example.com/z2.png', '', 'screenshot')
+    from public.tournament_fixtures f where f.tournament_id = pg_temp.tid('test4-dz2') and f.bracket_round = 1 and f.bracket_slot = 0$$);
+create function pg_temp.dz2(r int, sl int) returns uuid language sql as $f$ select id from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-dz2') and bracket_round = r and bracket_slot = sl and status <> 'cancelled' $f$;
+select pg_temp.fails('Д37. Сәйкес есептерге қарсы нәтижені тікелей растауға болмайды', $$select public.a782_admin_confirm_fixture(null, pg_temp.dz2(1, 0), 0, 2)$$, 'P0001');
+select pg_temp.ok('Д38. Owner видео талабын қосады (есептер тек скриншот)', $$select public.a782_admin_set_fixture_video(null, pg_temp.dz2(1, 0), true)$$);
+select pg_temp.is_true('Д38а. Матч видео дәлелін күтеді, басшыларға хабар', $$(select review from public.tournament_fixtures where id = pg_temp.dz2(1, 0)) = 'evidence_requested'
+  and (select count(*) from public.a782_notifications where kind = 'fixture.review' and payload->>'tournament' = 'Test4 DZ2') = 2$$);
+select pg_temp.fails('Д38б. Видеосыз тікелей растау жоқ', $$select public.a782_admin_confirm_fixture(null, pg_temp.dz2(1, 0), 2, 0)$$, 'P0001');
+select pg_temp.ok('Д39. Видео келді, Owner себебімен бекітеді (B1 жеңді)', $$
+  select public.a782_submit_fixture_evidence(pg_temp.acc(207), 'guild_leader', pg_temp.dz2(1, 0), pg_temp.gid('test4-b1'), 'https://example.com/z1.mp4', 'video', '');
+  select public.a782_admin_resolve_fixture(null, pg_temp.dz2(1, 0), 'approve', 2, 0, 'Видео 2:0 көрсетеді')$$);
+select pg_temp.fails('Д40. Келесі турды күтіп тұрған B1-ді шеттету тоқтатылады', $$select public.a782_admin_sanction_guild(null, pg_temp.tid('test4-dz2'), pg_temp.gid('test4-b1'), 'disqualify', 'Жалған видео жіберді', null)$$, 'P0001');
+select pg_temp.ok('Д41. B3 есепсіз қосымша дәлел жібереді', $$select public.a782_submit_fixture_evidence(pg_temp.acc(209), 'guild_leader', pg_temp.dz2(1, 1), pg_temp.gid('test4-b3'), 'https://example.com/z3.mp4', 'video', 'алдын ала')$$);
+select pg_temp.is_true('Д41а. Есепсіз дәлел де Owner кезегінде', $$exists (select 1 from jsonb_array_elements(public.a782_admin_review_queue()) q where (q->>'id')::uuid = pg_temp.dz2(1, 1))$$);
+select pg_temp.ok('Д42. Қатар матч расталды → финал құрылды → енді B1 шеттетіледі', $$
+  select public.a782_admin_confirm_fixture(null, pg_temp.dz2(1, 1), 1, 0);
+  select public.a782_admin_sanction_guild(null, pg_temp.tid('test4-dz2'), pg_temp.gid('test4-b1'), 'disqualify', 'Жалған видео жіберді', null)$$);
+select pg_temp.is_true('Д42а. Финал B1 үшін 0:3 техникалық жеңіліс', $$(select case when f.guild_a = pg_temp.gid('test4-b1') then m.score_a || ':' || m.score_b else m.score_b || ':' || m.score_a end
+  from public.tournament_fixtures f join public.tournament_matches m on m.id = f.match_id where f.id = pg_temp.dz2(2, 0)) = '0:3'$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$

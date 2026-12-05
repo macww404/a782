@@ -531,6 +531,9 @@ begin
   if not exists (select 1 from public.tournament_registrations r where r.tournament_id = f.tournament_id and r.guild_id = p_guild and r.status = 'approved') then
     raise exception 'Гильдия бұл турнирден шеттетілген' using errcode = '42501';
   end if;
+  if exists (select 1 from public.fixture_reports r where r.fixture_id = p_fixture and r.status = 'pending' and r.submitted_by = p_actor and r.guild_id <> p_guild) then
+    raise exception 'Бір адам матчқа екі тараптан есеп жібере алмайды' using errcode = '42501';
+  end if;
   insert into public.fixture_reports (fixture_id, guild_id, score_a, score_b, proof_url, proof_kind, note, submitted_by)
   values (p_fixture, p_guild, p_score_a, p_score_b, p_proof_url, p_proof_kind, left(coalesce(p_note, ''), 500), p_actor) returning id into v_id;
   v_review := public.a782_fixture_review_refresh(p_fixture);
@@ -626,6 +629,10 @@ begin
   -- Даулы не дәлел күтіп тұрған матч тікелей расталмайды: тек Owner шешімі (себебімен) арқылы
   if f.review in ('disputed', 'evidence_requested') and coalesce(current_setting('a782.resolving', true), '') <> 'on' then
     raise exception 'Матч даулы: нәтижені тек себебін жазып, шешім арқылы бекітуге болады' using errcode = 'P0001';
+  end if;
+  if f.review = 'awaiting_owner' and coalesce(current_setting('a782.resolving', true), '') <> 'on'
+     and exists (select 1 from public.fixture_reports r where r.fixture_id = p_fixture and r.status = 'pending' and (r.score_a, r.score_b) <> (p_score_a, p_score_b)) then
+    raise exception 'Есептер басқа нәтижені көрсетеді: өзгеше нәтижені тек себебін жазып, шешім арқылы бекітуге болады' using errcode = 'P0001';
   end if;
   v_match := public.a782_admin_record_match(p_actor, f.tournament_id, f.guild_a, f.guild_b, p_score_a, p_score_b, f.round);
   update public.tournament_fixtures set status = 'confirmed', match_id = v_match where id = p_fixture;
@@ -818,6 +825,15 @@ begin
   select * into f from public.tournament_fixtures where id = p_fixture for update;
   if f.status <> 'scheduled' then raise exception 'Тек расталмаған матч' using errcode = 'P0001'; end if;
   update public.tournament_fixtures set require_video = p_required where id = p_fixture;
+  if p_required and f.review <> 'evidence_requested'
+     and exists (select 1 from public.fixture_reports r where r.fixture_id = p_fixture and r.status = 'pending')
+     and not exists (select 1 from public.fixture_reports r where r.fixture_id = p_fixture and r.status = 'pending' and r.proof_kind in ('video', 'stream'))
+     and not exists (select 1 from public.fixture_evidence e where e.fixture_id = p_fixture and e.kind in ('video', 'stream')) then
+    update public.tournament_fixtures set review = 'evidence_requested', review_note = 'Толық экран видеосы не стрим жазбасы міндетті' where id = p_fixture;
+    perform public.a782_notify_leader(g, 'fixture.review', jsonb_build_object('tournament', (select title from public.tournaments where id = f.tournament_id), 'round', f.round,
+              'decision', 'request_evidence', 'reason', 'Толық экран видеосы не стрим жазбасы міндетті', 'video', true))
+       from unnest(array[f.guild_a, f.guild_b]) g;
+  end if;
   insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
   values (p_actor, 'owner', 'fixture.video_rule', 'tournament', f.tournament_id::text, jsonb_build_object('fixture', p_fixture, 'required', p_required));
 end;
@@ -847,6 +863,16 @@ begin
   end if;
   if p_fixture is not null and not exists (select 1 from public.tournament_fixtures x where x.id = p_fixture and x.tournament_id = p_tournament and p_guild in (x.guild_a, x.guild_b)) then
     raise exception 'Матч осы гильдияныкі емес' using errcode = '22023';
+  end if;
+  if p_kind = 'disqualify' and exists (
+       select 1 from public.tournament_fixtures x join public.tournament_matches m on m.id = x.match_id
+         join public.tournament_brackets b on b.tournament_id = x.tournament_id
+        where x.tournament_id = p_tournament and x.status = 'confirmed' and x.bracket_round is not null
+          and (b.size >> x.bracket_round) > 1
+          and p_guild = case when m.score_a > m.score_b then x.guild_a else x.guild_b end
+          and not exists (select 1 from public.tournament_fixtures y where y.tournament_id = p_tournament
+                           and y.bracket_round = x.bracket_round + 1 and y.bracket_slot = x.bracket_slot / 2)) then
+    raise exception 'Гильдия келесі турды күтіп тұр: қатар матч расталып, келесі матч құрылғаннан кейін шеттетіңіз (әзірге ескерту беруге болады)' using errcode = 'P0001';
   end if;
   insert into public.guild_sanctions (tournament_id, guild_id, fixture_id, kind, reason, created_by) values (p_tournament, p_guild, p_fixture, p_kind, v_reason, p_actor);
   if p_kind = 'disqualify' then
@@ -888,7 +914,8 @@ as $$
       from public.tournament_fixtures fx join public.tournaments t on t.id = fx.tournament_id
       join public.guilds ga on ga.id = fx.guild_a join public.guilds gb on gb.id = fx.guild_b
      where t.status = 'ongoing' and fx.status = 'scheduled'
-       and (fx.review <> 'open' or exists (select 1 from public.fixture_reports r where r.fixture_id = fx.id and r.status = 'pending'))
+       and (fx.review <> 'open' or exists (select 1 from public.fixture_reports r where r.fixture_id = fx.id and r.status = 'pending')
+            or exists (select 1 from public.fixture_evidence e where e.fixture_id = fx.id))
   ) q
 $$;
 
@@ -1709,6 +1736,33 @@ select pg_temp.is_true('Д32. Жазалар журналда, басшылар�
 select pg_temp.ok('Д33. Owner кез келген матчқа видео талабын қояды', $$select public.a782_admin_set_fixture_video(null, (select id from public.tournament_fixtures where status = 'scheduled' order by created_at limit 1), true)$$);
 select pg_temp.denied('Д34. authenticated шешім қабылдай алмайды', 'authenticated', $$select public.a782_admin_resolve_fixture(null, null, 'approve', 0, 0, 'x')$$);
 select pg_temp.denied('Д35. anon дәлел жібере алмайды', 'anon', $$select public.a782_submit_fixture_evidence(null, 'guild_leader', null, null, 'https://example.com/a.png', 'video', '')$$);
+-- Codex тексеруінен кейінгі түзетулер
+select pg_temp.ok('Д36. Екінші даулы тор: test4-dz2 (B1–B2, B3–B4)', $$
+  select public.a782_admin_save_tournament(null, null, 'test4-dz2', 'Test4 DZ2', 'test4-ff', '', '', '', 8, 1, 5, 2, null, null, now() + interval '1 day', null);
+  select public.a782_admin_set_tournament_status(null, pg_temp.tid('test4-dz2'), 'registration');
+  select public.a782_admin_add_guild(null, pg_temp.tid('test4-dz2'), pg_temp.gid('test4-b' || i)) from generate_series(1, 4) i;
+  select public.a782_admin_set_tournament_status(null, pg_temp.tid('test4-dz2'), 'ongoing');
+  select public.a782_admin_create_bracket(null, pg_temp.tid('test4-dz2'), array[pg_temp.gid('test4-b1'), pg_temp.gid('test4-b2'), pg_temp.gid('test4-b3'), pg_temp.gid('test4-b4')], now() + interval '1 hour', 60);
+  select public.a782_submit_fixture_report(pg_temp.acc(207), 'guild_leader', f.id, pg_temp.gid('test4-b1'), 2, 0, 'https://example.com/z1.png', '', 'screenshot'),
+         public.a782_submit_fixture_report(pg_temp.acc(208), 'guild_leader', f.id, pg_temp.gid('test4-b2'), 2, 0, 'https://example.com/z2.png', '', 'screenshot')
+    from public.tournament_fixtures f where f.tournament_id = pg_temp.tid('test4-dz2') and f.bracket_round = 1 and f.bracket_slot = 0$$);
+create function pg_temp.dz2(r int, sl int) returns uuid language sql as $f$ select id from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-dz2') and bracket_round = r and bracket_slot = sl and status <> 'cancelled' $f$;
+select pg_temp.fails('Д37. Сәйкес есептерге қарсы нәтижені тікелей растауға болмайды', $$select public.a782_admin_confirm_fixture(null, pg_temp.dz2(1, 0), 0, 2)$$, 'P0001');
+select pg_temp.ok('Д38. Owner видео талабын қосады (есептер тек скриншот)', $$select public.a782_admin_set_fixture_video(null, pg_temp.dz2(1, 0), true)$$);
+select pg_temp.is_true('Д38а. Матч видео дәлелін күтеді, басшыларға хабар', $$(select review from public.tournament_fixtures where id = pg_temp.dz2(1, 0)) = 'evidence_requested'
+  and (select count(*) from public.a782_notifications where kind = 'fixture.review' and payload->>'tournament' = 'Test4 DZ2') = 2$$);
+select pg_temp.fails('Д38б. Видеосыз тікелей растау жоқ', $$select public.a782_admin_confirm_fixture(null, pg_temp.dz2(1, 0), 2, 0)$$, 'P0001');
+select pg_temp.ok('Д39. Видео келді, Owner себебімен бекітеді (B1 жеңді)', $$
+  select public.a782_submit_fixture_evidence(pg_temp.acc(207), 'guild_leader', pg_temp.dz2(1, 0), pg_temp.gid('test4-b1'), 'https://example.com/z1.mp4', 'video', '');
+  select public.a782_admin_resolve_fixture(null, pg_temp.dz2(1, 0), 'approve', 2, 0, 'Видео 2:0 көрсетеді')$$);
+select pg_temp.fails('Д40. Келесі турды күтіп тұрған B1-ді шеттету тоқтатылады', $$select public.a782_admin_sanction_guild(null, pg_temp.tid('test4-dz2'), pg_temp.gid('test4-b1'), 'disqualify', 'Жалған видео жіберді', null)$$, 'P0001');
+select pg_temp.ok('Д41. B3 есепсіз қосымша дәлел жібереді', $$select public.a782_submit_fixture_evidence(pg_temp.acc(209), 'guild_leader', pg_temp.dz2(1, 1), pg_temp.gid('test4-b3'), 'https://example.com/z3.mp4', 'video', 'алдын ала')$$);
+select pg_temp.is_true('Д41а. Есепсіз дәлел де Owner кезегінде', $$exists (select 1 from jsonb_array_elements(public.a782_admin_review_queue()) q where (q->>'id')::uuid = pg_temp.dz2(1, 1))$$);
+select pg_temp.ok('Д42. Қатар матч расталды → финал құрылды → енді B1 шеттетіледі', $$
+  select public.a782_admin_confirm_fixture(null, pg_temp.dz2(1, 1), 1, 0);
+  select public.a782_admin_sanction_guild(null, pg_temp.tid('test4-dz2'), pg_temp.gid('test4-b1'), 'disqualify', 'Жалған видео жіберді', null)$$);
+select pg_temp.is_true('Д42а. Финал B1 үшін 0:3 техникалық жеңіліс', $$(select case when f.guild_a = pg_temp.gid('test4-b1') then m.score_a || ':' || m.score_b else m.score_b || ':' || m.score_a end
+  from public.tournament_fixtures f join public.tournament_matches m on m.id = f.match_id where f.id = pg_temp.dz2(2, 0)) = '0:3'$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$
