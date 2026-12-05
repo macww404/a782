@@ -1,6 +1,6 @@
 -- A782 — 4-кезеңді кері қайтару. Хабар, матч кестесі, есеп не құқық жазбасы болса — тоқтайды (деректер жоғалмайды).
 begin;
-lock table public.tournament_brackets, public.tournament_fixtures, public.fixture_reports, public.fixture_time_requests, public.guild_leader_permissions, public.a782_notifications, public.fixture_evidence, public.guild_sanctions, public.tournaments, public.tournament_matches in exclusive mode;
+lock table public.tournaments, public.tournament_matches, public.tournament_brackets, public.tournament_fixtures, public.fixture_reports, public.fixture_time_requests, public.guild_leader_permissions, public.a782_notifications, public.fixture_evidence, public.guild_sanctions in exclusive mode;
 do $$
 declare n bigint;
 begin

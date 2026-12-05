@@ -580,9 +580,11 @@ select pg_temp.is_true('ФБ16. Финал X11–X14; үшінші орын ма
 select pg_temp.ok('ФБ16а. Финал X14 2:0', $$select public.a782_admin_confirm_fixture(null, pg_temp.ff('test4-b6', 3, 0), 0, 2)$$);
 select pg_temp.fails('ФБ16б. Үшінші орын матчсыз: 3-орын басқа гильдияға (X13) берілмейді', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-b6'), (select jsonb_agg(jsonb_build_object('guild_id', pg_temp.gid('test4-x' || g), 'place', p))
     from unnest(array[14, 11, 13, 15], array[1, 2, 3, 4]) u(g, p)))$$, '23514');
-select pg_temp.ok('ФБ17. Нәтиже: 1 X14, 2 X11, 3 X15, 4 X13, 5 X16', $$
+select pg_temp.fails('ФБ16в. 4-орын шеттетілген X12-нікі: оны X13 алмайды', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-b6'), (select jsonb_agg(jsonb_build_object('guild_id', pg_temp.gid('test4-x' || g), 'place', p))
+    from unnest(array[14, 11, 15, 13], array[1, 2, 3, 4]) u(g, p)))$$, '23514');
+select pg_temp.ok('ФБ17. Нәтиже: 1 X14, 2 X11, 3 X15, 4-орын бос, 5 X13, 6 X16', $$
   select public.a782_admin_record_results(null, pg_temp.tid('test4-b6'), (select jsonb_agg(jsonb_build_object('guild_id', pg_temp.gid('test4-x' || g), 'place', p))
-    from unnest(array[14, 11, 15, 13, 16], array[1, 2, 3, 4, 5]) u(g, p)))$$);
+    from unnest(array[14, 11, 15, 13, 16], array[1, 2, 3, 5, 6]) u(g, p)))$$);
 select pg_temp.is_true('ФБ18. v2 бойынша (жеңіс +50) берілді: 3 бонус + X14, X15 жеңістері = 5 оқиға', $$public.a782_admin_award_tournament_rating(null, pg_temp.tid('test4-b6')) = 5$$);
 select pg_temp.is_true('ФБ19. X14 = 2×50 + 100 = 200 (BYE 0); X11 = 60 (техникалық жеңіс 0); X15 = 50 + 30 = 80 (адал жеңіс сақталды); X12 = 0 (шеттетілген); X13 = X16 = 0', $$
   pg_temp.pts('test4-b6', 'test4-x14') = 200 and pg_temp.pts('test4-b6', 'test4-x11') = 60 and pg_temp.pts('test4-b6', 'test4-x15') = 80
@@ -608,6 +610,21 @@ select pg_temp.fails('ФИ7б. Жоспарланған матчы бар жұп
 select pg_temp.is_true('ФИ8. Барлығы 2 матч', $$(select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-m1')) = 2$$);
 select pg_temp.denied('ФИ9. anon қолмен матч енгізе алмайды', 'anon', $$select public.a782_admin_record_match_once(null, null, null, null, 0, 0, '', null)$$);
 select pg_temp.denied('ФИ10. authenticated мерзімді өзгерте алмайды', 'authenticated', $$select public.a782_admin_set_tournament_timing(null, null, 15, 60, 'x')$$);
+
+-- ФК. Codex қайта тексерісі: финалшы шеттетілсе 2-орын бос қалады; бірінші есепке мерзім жоқ
+select pg_temp.ok('ФК1. 4 гильдиялық тор (X1–X4), бірінші жартылай финал 3 сағат бұрын басталған', $$select pg_temp.make_bracket('test4-q4', 4);
+  select public.a782_admin_reschedule_fixture(null, pg_temp.ff('test4-q4', 1, 0), now() - interval '3 hours')$$);
+select pg_temp.ok('ФК2. Қарсылас есебі жоқ: матч уақыты көптен өтсе де бірінші есеп қабылданады', $$select public.a782_submit_fixture_report(pg_temp.acc(1001), 'guild_leader', pg_temp.ff('test4-q4', 1, 0), pg_temp.gid('test4-x1'), 2, 0, 'https://example.com/q1.png', '', 'screenshot')$$);
+select pg_temp.ok('ФК3. Жартылай финалдар: X1 2:0 X2, X3 2:0 X4', $$select public.a782_admin_confirm_fixture(null, pg_temp.ff('test4-q4', 1, 0), 2, 0);
+  select public.a782_admin_confirm_fixture(null, pg_temp.ff('test4-q4', 1, 1), 2, 0)$$);
+select pg_temp.is_true('ФК4. Финалист X3 шеттетілді: финал техникалық жеңіліс', $$public.a782_admin_sanction_guild(null, pg_temp.tid('test4-q4'), pg_temp.gid('test4-x3'), 'disqualify', 'Финалда бөгде аккаунт ойнады', null) = 1$$);
+select pg_temp.ok('ФК5. Үшінші орын X2 2:1 X4', $$select public.a782_admin_confirm_fixture(null, pg_temp.ff('test4-q4', 2, 1), 2, 1)$$);
+select pg_temp.fails('ФК6. 2-орынды басқа гильдияға (X2) беруге болмайды', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-q4'), (select jsonb_agg(jsonb_build_object('guild_id', pg_temp.gid('test4-x' || g), 'place', p))
+    from unnest(array[1, 2, 4], array[1, 2, 3]) u(g, p)))$$, '23514');
+select pg_temp.ok('ФК7. Нәтиже: 1 X1, 2-орын бос, 3 X2, 4 X4', $$select public.a782_admin_record_results(null, pg_temp.tid('test4-q4'), (select jsonb_agg(jsonb_build_object('guild_id', pg_temp.gid('test4-x' || g), 'place', p))
+    from unnest(array[1, 2, 4], array[1, 3, 4]) u(g, p)))$$);
+select pg_temp.ok('ФК8. min_guilds: шеттетілген де бастапқы құрамда саналады (4) — ұпай беріледі', $$select public.a782_admin_award_tournament_rating(null, pg_temp.tid('test4-q4'))$$);
+select pg_temp.is_true('ФК9. X3 ұпай алмайды; X1 = 50 (жартылай финал) + 0 (техникалық финал) + 100', $$pg_temp.pts('test4-q4', 'test4-x3') = 0 and pg_temp.pts('test4-q4', 'test4-x1') = 50 + 100$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$
