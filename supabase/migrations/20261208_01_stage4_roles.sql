@@ -595,8 +595,11 @@ begin
         if nx.status = 'confirmed' then
           raise exception 'Келесі тур матчы расталған: алдымен соның нәтижесін түзетіңіз' using errcode = 'P0001';
         end if;
-        if f.bracket_slot % 2 = 0 then update public.tournament_fixtures set guild_a = v_new_win where id = nx.id;
-        else update public.tournament_fixtures set guild_b = v_new_win where id = nx.id; end if;
+        -- Жұп өзгерді: ескі еске салу жарамсыз, екі гильдия да жаңадан хабар алады
+        if f.bracket_slot % 2 = 0 then update public.tournament_fixtures set guild_a = v_new_win, reminded_at = null where id = nx.id;
+        else update public.tournament_fixtures set guild_b = v_new_win, reminded_at = null where id = nx.id; end if;
+        perform public.a782_notify_leader(case when f.bracket_slot % 2 = 0 then nx.guild_b else nx.guild_a end, 'fixture.new', jsonb_build_object('tournament', t.title,
+                  'opponent', (select name from public.guilds where id = v_new_win), 'at', nx.scheduled_at, 'round', nx.round));
         update public.fixture_reports set status = 'rejected', decided_at = now(), decided_by = p_actor where fixture_id = nx.id and status = 'pending';
         update public.fixture_time_requests set status = 'closed', decided_at = now(), decided_by = p_actor where fixture_id = nx.id and status = 'pending';
         perform public.a782_notify_leader(v_new_win, 'fixture.new', jsonb_build_object('tournament', t.title,

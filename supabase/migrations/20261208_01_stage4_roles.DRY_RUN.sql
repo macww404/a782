@@ -595,8 +595,11 @@ begin
         if nx.status = 'confirmed' then
           raise exception 'Келесі тур матчы расталған: алдымен соның нәтижесін түзетіңіз' using errcode = 'P0001';
         end if;
-        if f.bracket_slot % 2 = 0 then update public.tournament_fixtures set guild_a = v_new_win where id = nx.id;
-        else update public.tournament_fixtures set guild_b = v_new_win where id = nx.id; end if;
+        -- Жұп өзгерді: ескі еске салу жарамсыз, екі гильдия да жаңадан хабар алады
+        if f.bracket_slot % 2 = 0 then update public.tournament_fixtures set guild_a = v_new_win, reminded_at = null where id = nx.id;
+        else update public.tournament_fixtures set guild_b = v_new_win, reminded_at = null where id = nx.id; end if;
+        perform public.a782_notify_leader(case when f.bracket_slot % 2 = 0 then nx.guild_b else nx.guild_a end, 'fixture.new', jsonb_build_object('tournament', t.title,
+                  'opponent', (select name from public.guilds where id = v_new_win), 'at', nx.scheduled_at, 'round', nx.round));
         update public.fixture_reports set status = 'rejected', decided_at = now(), decided_by = p_actor where fixture_id = nx.id and status = 'pending';
         update public.fixture_time_requests set status = 'closed', decided_at = now(), decided_by = p_actor where fixture_id = nx.id and status = 'pending';
         perform public.a782_notify_leader(v_new_win, 'fixture.new', jsonb_build_object('tournament', t.title,
@@ -1343,6 +1346,8 @@ select pg_temp.ok('Ж1. Owner F1-ді жоба турнирге қосады', $
   select public.a782_admin_add_guild(null, pg_temp.tid('test4-secret'), pg_temp.gid('test4-f1'))$$);
 select pg_temp.is_true('Ж2. Гильдия профилінде жоба турнир жоқ', $$not exists (select 1 from jsonb_array_elements(public.a782_guild_profile('test4-f1')->'tournaments') x where x->>'slug' = 'test4-secret')
   and exists (select 1 from public.tournament_registrations where tournament_id = pg_temp.tid('test4-secret') and status = 'approved')$$);
+select pg_temp.is_true('К14. Жұп ауысқанда финалдағы қарсылас та жаңа хабар алады, еске салу қайта қосылады', $$(select count(*) from public.a782_notifications where kind = 'fixture.new' and payload->>'opponent' = 'Test4 B4' and payload->>'tournament' = 'Test4 PQ') = 2
+  and (select reminded_at is null from public.tournament_fixtures where tournament_id = pg_temp.tid('test4-pq') and bracket_round = 2)$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$
