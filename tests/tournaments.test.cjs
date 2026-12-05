@@ -1,0 +1,107 @@
+// Турнирлер және ойын бойынша тәуелсіз рейтинг: нақты SQL (жергілікті PostgreSQL) арқылы API тесттері.
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { ROOT, workspace, start } = require("./support/server.cjs");
+const pg = require("./support/pg-supabase.cjs");
+
+const DB = "a782_tournament_api_test";
+const ready = pg.setupDb(DB, ROOT);
+const sql = pg.sqlFor(DB);
+const opts = { skip: ready ? false : "жергілікті PostgreSQL жоқ (127.0.0.1:54329)" };
+const SUPA = "https://abcdefghijklmnopqrst.supabase.co";
+const tgKey = ch => "IBX-" + ch.repeat(32);
+
+let s, admin, A, B, C, D, ff1, ff2, so1, cup;
+const ids = {};
+
+test.before(async () => {
+  if (!ready) return;
+  const dir = workspace();
+  const owner = { email: "owner@gmail.com", password: "owner-pass-1", nick: "Owner" };
+  s = await start(dir, { SUPABASE_URL: SUPA, PG_TEST_DB: DB });
+  await s.call("POST", "/api/register", owner); await s.stop();
+  s = await start(dir, { ADMIN_EMAIL: "owner@gmail.com", ADMIN_PIN: "123456", SUPABASE_URL: SUPA, PG_TEST_DB: DB });
+  const o = s.auth((await s.call("POST", "/api/login", owner)).body.token);
+  admin = { ...o, "x-admin-token": (await s.call("POST", "/api/admin/login", { pin: "123456" }, o)).body.token };
+  const login = async ch => s.auth((await s.call("POST", "/api/telegram/login", { identifier: "x", key: tgKey(ch) })).body.token);
+  A = await login("A"); B = await login("B"); C = await login("C"); D = await login("D"); // Telegram 111, 222, 333, 444
+  const mk = async (slug, game, tg) => (await s.call("POST", "/api/admin/guilds", { slug, name: slug.toUpperCase(), game, leaderTelegramId: tg, leaderName: "L" + tg }, admin)).body.id;
+  ff1 = await mk("ff-one", "Free Fire", 111); ff2 = await mk("ff-two", "Free Fire", 222); so1 = await mk("so-one", "Standoff 2", 333);
+  // D екі ойында: ff-one және so-one мүшесі
+  for (const g of [ff1, so1]) {
+    const app = (await s.call("POST", `/api/guilds/${g}/apply`, { message: "hi" }, D)).body.application;
+    assert.equal((await s.call("POST", `/api/guilds/applications/${app}/decide`, { approve: true }, admin)).status, 200);
+  }
+  for (const [k, g, h] of [["A", ff1, A], ["B", ff2, B]]) ids[k] = (await s.call("GET", `/api/guilds/${g}/manage`, undefined, h)).body.members.find(m => m.role === "leader").account_id;
+  ids.D = (await s.call("GET", `/api/guilds/${ff1}/manage`, undefined, A)).body.members.find(m => m.role === "member").account_id;
+});
+test.after(async () => { if (s) await s.stop(); if (ready) pg.dropDb(DB); });
+
+test("ойыншы әр ойында бір гильдияда: D екінші Free Fire гильдиясына кіре алмайды", opts, async () => {
+  const ap = await s.call("POST", `/api/guilds/${ff2}/apply`, { message: "x" }, D);
+  if (ap.status === 200) assert.equal((await s.call("POST", `/api/guilds/applications/${ap.body.application}/decide`, { approve: true }, admin)).status, 409, "бір ойын бойынша екінші гильдия");
+  else assert.equal(ap.status, 409, "өтінімнің өзі тоқтатылды: " + JSON.stringify(ap.body));
+  assert.equal(sql(`select count(*) from public.guild_members m join public.accounts a on a.id = m.account_id where a.telegram_id = 444 and m.left_at is null`).out, "2", "D — екі түрлі ойында екі гильдияда");
+});
+
+test("турнир: жоба жасырын; тек өз ойынының тізімінде; басқа ойынның гильдиясы тіркелмейді", opts, async () => {
+  assert.equal((await s.call("POST", "/api/admin/tournaments", { slug: "ff-cup", title: "FF Cup", game: "free-fire", startsAt: "2030-01-01T10:00:00Z", rosterMin: 1, rosterMax: 2, substitutesMax: 1, maxGuilds: 8 }, A)).status, 403, "басшы турнир құра алмайды");
+  const c = await s.call("POST", "/api/admin/tournaments", { slug: "ff-cup", title: "FF Cup", game: "free-fire", startsAt: "2030-01-01T10:00:00Z", rosterMin: 1, rosterMax: 2, substitutesMax: 1, maxGuilds: 8 }, admin);
+  assert.equal(c.status, 200, JSON.stringify(c.body)); cup = c.body.id;
+  assert.deepEqual((await s.call("GET", "/api/games/free-fire/tournaments")).body.tournaments, [], "жоба көрінбейді");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/status`, { status: "registration" }, admin)).status, 200);
+  assert.equal((await s.call("GET", "/api/games/free-fire/tournaments")).body.tournaments.length, 1);
+  assert.deepEqual((await s.call("GET", "/api/games/standoff-2/tournaments")).body.tournaments, [], "Standoff 2 бөлімінде Free Fire турнирі жоқ");
+  assert.equal((await s.call("POST", `/api/tournaments/${cup}/register`, { guildId: so1 }, C)).status, 400, "басқа ойынның гильдиясы");
+  assert.equal((await s.call("POST", `/api/tournaments/${cup}/register`, { guildId: ff2 }, A)).status, 403, "бөтен басшы");
+  assert.equal((await s.call("POST", `/api/tournaments/${cup}/register`, { guildId: ff1 }, A)).status, 200);
+  assert.equal((await s.call("POST", `/api/tournaments/${cup}/register`, { guildId: ff2 }, B)).status, 200);
+});
+
+test("құрам: тек өз гильдиясының мүшелері; иесі қабылдайды; нәтижеде басқа ойын жоқ", opts, async () => {
+  const det = (await s.call("GET", "/api/tournaments/ff-cup", undefined, A)).body.tournament;
+  assert.equal(det.my.guild.slug, "ff-one"); assert.ok(det.my.registration.id);
+  assert.ok(!/(111|222|333|444)\b/.test(JSON.stringify(det)), "Telegram ID жоқ");
+  const regA = det.my.registration.id;
+  const regB = (await s.call("GET", "/api/tournaments/ff-cup", undefined, B)).body.tournament.my.registration.id;
+  assert.equal((await s.call("PUT", `/api/tournaments/registrations/${regA}/roster`, { main: [ids.A, ids.B] }, A)).status, 400, "басқа гильдияның басшысы құрамға кірмейді");
+  assert.equal((await s.call("PUT", `/api/tournaments/registrations/${regA}/roster`, { main: ["not-a-uuid"] }, A)).status, 400);
+  assert.equal((await s.call("PUT", `/api/tournaments/registrations/${regA}/roster`, { main: [ids.A, ids.D] }, B)).status, 403);
+  assert.equal((await s.call("PUT", `/api/tournaments/registrations/${regA}/roster`, { main: [ids.A, ids.D] }, A)).status, 200);
+  assert.equal((await s.call("PUT", `/api/tournaments/registrations/${regB}/roster`, { main: [ids.B] }, B)).status, 200);
+  for (const reg of [regA, regB]) assert.equal((await s.call("POST", `/api/admin/tournaments/registrations/${reg}/decide`, { approve: true }, admin)).status, 200);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/status`, { status: "ongoing" }, admin)).status, 200);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/results`, { results: [{ guildId: so1, place: 1 }] }, admin)).status, 400, "Standoff 2 гильдиясы Free Fire нәтижесіне кірмейді");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/results`, { results: [{ guildId: ff1, place: 1 }, { guildId: ff2, place: 2 }] }, admin)).status, 200);
+});
+
+test("рейтинг: формула бекітілмейінше ұпай жоқ; бекітілгеннен кейін тек Free Fire рейтингі өзгереді", opts, async () => {
+  assert.deepEqual((await s.call("GET", "/api/games/free-fire/rating")).body.entries, [], "бос рейтинг (жалған орын жоқ)");
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/award`, {}, admin)).status, 409, "формула бекітілмеген");
+  const f = await s.call("POST", "/api/admin/rating-formulas", { game: "free-fire", config: { places: [100, 60], participation: 10, min_guilds: 2 }, note: "test" }, admin);
+  assert.equal(f.status, 200);
+  assert.equal((await s.call("POST", "/api/admin/rating-formulas", { game: "free-fire", config: { places: [10, 60], participation: 10, min_guilds: 2 } }, admin)).status, 400, "өсетін кесте");
+  assert.equal((await s.call("POST", `/api/admin/rating-formulas/${f.body.id}/approve`, {}, admin)).status, 400, "растаусыз бекітілмейді");
+  assert.equal((await s.call("POST", `/api/admin/rating-formulas/${f.body.id}/approve`, { confirm: true }, A)).status, 403);
+  assert.equal((await s.call("POST", `/api/admin/rating-formulas/${f.body.id}/approve`, { confirm: true }, admin)).status, 200);
+  assert.equal((await s.call("POST", `/api/admin/tournaments/${cup}/award`, {}, admin)).body.events, 4);
+  const ff = (await s.call("GET", "/api/games/free-fire/rating")).body;
+  assert.equal(ff.formula_version, 1);
+  assert.deepEqual(ff.entries.map(e => [e.slug, e.points, e.rank]), [["ff-one", 110, 1], ["ff-two", 70, 2]]);
+  const so = (await s.call("GET", "/api/games/standoff-2/rating")).body;
+  assert.deepEqual(so.entries, [], "Standoff 2 рейтингіне Free Fire нәтижесі әсер етпеді");
+  assert.equal((await s.call("GET", "/api/games/standoff-2/guilds")).body.guilds.find(g => g.slug === "so-one").points, 0);
+  const games = (await s.call("GET", "/api/games")).body.games;
+  assert.equal(games[0].slug, "free-fire"); assert.equal(games.find(g => g.slug === "standoff-2").formula_version, null);
+  assert.equal(sql("select count(*) from public.rating_events e join public.guilds g on g.id = e.guild_id where g.game <> e.game").out, "0");
+});
+
+test("иесінің панелі тек иесіне; бұрынғы /api/guilds басқа ойынды араластырмайды", opts, async () => {
+  assert.equal((await s.call("GET", "/api/admin/tournaments?game=free-fire", undefined, A)).status, 403);
+  const panel = (await s.call("GET", "/api/admin/tournaments?game=free-fire", undefined, admin)).body;
+  assert.equal(panel.tournaments[0].registrations.length, 2); assert.equal(panel.formulas[0].status, "approved");
+  const so = (await s.call("GET", "/api/admin/tournaments?game=standoff-2", undefined, admin)).body;
+  assert.deepEqual(so.tournaments, []);
+  assert.ok((await s.call("GET", "/api/guilds")).body.guilds.every(g => g.game === "Free Fire"));
+});

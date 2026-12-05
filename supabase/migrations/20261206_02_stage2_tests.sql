@@ -365,6 +365,8 @@ select pg_temp.ok('11щ. Баптауды алып тастау (тест)', $$d
 select pg_temp.fails('11ы. Storage мекенжайы бапталмаса сурет орнатылмайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-eeeeeeeeeeeeeeee.png')$$, '55000');
 select pg_temp.ok('11і. Суретті алып тастау баптаусыз да жұмыс істейді', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', null)$$);
 
+select pg_temp.is_true('12а. 6 негізгі ойын бар, әдепкі бөлім — Free Fire', $$(select string_agg(slug, ',' order by sort_order, name) from public.games where slug in ('free-fire','brawl-stars','roblox','minecraft','clash-of-clans','standoff-2')) = 'free-fire,brawl-stars,roblox,minecraft,clash-of-clans,standoff-2' and (select slug from public.games where status = 'active' order by sort_order, name limit 1) = 'free-fire'$$);
+
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$
 declare v_total int; v_passed int; v_failed text;

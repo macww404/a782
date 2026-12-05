@@ -51,16 +51,21 @@ test.before(async () => {
 test.after(async () => { if (s) await s.stop(); if (ready) pg.dropDb(DB); });
 
 test("каталог ашық: бос, кейін иесі құрған гильдия көрінеді; фильтр мен іздеу; Telegram ID жоқ", opts, async () => {
-  assert.deepEqual((await s.call("GET", "/api/guilds")).body.guilds, []);
-  assert.equal((await s.call("POST", "/api/admin/guild-games", { slug: "free-fire", name: "Free Fire" }, admin)).status, 200);
-  await s.call("POST", "/api/admin/guild-games", { slug: "standoff-2", name: "Standoff 2" }, admin);
+  const empty = await s.call("GET", "/api/guilds");
+  assert.deepEqual(empty.body.guilds, []); assert.equal(empty.body.game.slug, "free-fire", "әдепкі бөлім — Free Fire");
+  assert.deepEqual(empty.body.games.map(g => g.slug), ["free-fire", "brawl-stars", "roblox", "minecraft", "clash-of-clans", "standoff-2"]);
+  assert.equal((await s.call("POST", "/api/admin/guild-games", { slug: "free-fire", name: "Free Fire" }, admin)).status, 409, "негізгі ойын бұрыннан бар");
+  assert.equal((await s.call("POST", "/api/admin/guild-games", { slug: "test-game", name: "Test Game", sortOrder: 900 }, admin)).status, 200, "жаңа ойын архитектураны өзгертпей қосылады");
   const r = await s.call("POST", "/api/admin/guilds", { slug: "alpha-squad", name: "Alpha Squad", game: "Free Fire", leaderTelegramId: 111, leaderName: "Leader A", accentColor: "#E11D48" }, admin);
   assert.equal(r.status, 200); guildId = r.body.id;
   await s.call("POST", "/api/admin/guilds", { slug: "beta-team", name: "Beta Team", game: "Standoff 2", leaderTelegramId: 333, leaderName: "Leader C" }, admin);
   const all = await s.call("GET", "/api/guilds");
-  assert.equal(all.body.guilds.length, 2); assert.deepEqual(all.body.games, ["Free Fire", "Standoff 2"]);
-  assert.equal((await s.call("GET", "/api/guilds?game=Free%20Fire")).body.guilds.length, 1);
-  assert.equal((await s.call("GET", "/api/guilds?q=beta")).body.guilds[0].slug, "beta-team");
+  assert.deepEqual(all.body.guilds.map(g => g.slug), ["alpha-squad"], "әдепкі каталогта тек Free Fire гильдиялары");
+  assert.deepEqual((await s.call("GET", "/api/games/standoff-2/guilds")).body.guilds.map(g => g.slug), ["beta-team"]);
+  assert.deepEqual((await s.call("GET", "/api/guilds?game=standoff-2&q=beta")).body.guilds.map(g => g.slug), ["beta-team"]);
+  assert.deepEqual((await s.call("GET", "/api/guilds?q=beta")).body.guilds, [], "іздеу басқа ойынға өтпейді");
+  assert.equal((await s.call("GET", "/api/games/no-such/guilds")).status, 404);
+  assert.equal((await s.call("GET", "/api/games/test-game/guilds")).status, 200);
   const prof = await s.call("GET", "/api/guilds/alpha-squad");
   assert.equal(prof.status, 200);
   assert.ok(!/"111"|:111[,}]/.test(all.text + prof.text), "ашық жауаптарда Telegram ID жоқ");

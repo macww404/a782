@@ -15,9 +15,15 @@ create table public.games (
   slug        text primary key check (slug ~ '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'),
   name        text not null unique check (length(name) between 1 and 60 and name = btrim(name)),
   status      text not null default 'active' check (status in ('active', 'archived')),
+  sort_order  integer not null default 100 check (sort_order between 0 and 10000),
   created_at  timestamptz not null default now()
 );
 create unique index games_name_lower_key on public.games (lower(name));
+
+-- Әр ойынның жеке бөлімі. Ең кіші sort_order — әдепкі бөлім (Free Fire). Жаңа ойынды иесі админ панельден қосады.
+insert into public.games (slug, name, sort_order) values
+  ('free-fire', 'Free Fire', 10), ('brawl-stars', 'Brawl Stars', 20), ('roblox', 'Roblox', 30),
+  ('minecraft', 'Minecraft', 40), ('clash-of-clans', 'Clash of Clans', 50), ('standoff-2', 'Standoff 2', 60);
 
 -- Базада гильдия/турнир бұрыннан болса, FK құлатпауы үшін олардың ойындары тізімге алдымен енгізіледі.
 -- Атаулар әріп өлшемі бойынша қайталанса, миграция тоқтайды (қолмен біріздендіру керек).
@@ -26,11 +32,17 @@ begin
   if exists (select 1 from public.guilds where game <> btrim(game)) or exists (select 1 from public.tournaments where game <> btrim(game)) then
     raise exception 'Ойын атауында артық бос орын бар: алдымен біріздендіріңіз' using errcode = '23514';
   end if;
+  -- «free fire» сияқты әріп өлшемі басқа нұсқа негізгі ойынмен араласпауы керек
+  if exists (select 1 from (select game from public.guilds union select game from public.tournaments) g
+             join public.games x on lower(x.name) = lower(g.game) and x.name <> g.game) then
+    raise exception 'Ойын атауы негізгі тізіммен әріп өлшемі бойынша сәйкес емес (мыс. «free fire» → «Free Fire»): алдымен біріздендіріңіз' using errcode = '23514';
+  end if;
 end $$;
 insert into public.games (slug, name)
 select coalesce(nullif(btrim(left(regexp_replace(lower(g.game), '[^a-z0-9]+', '-', 'g'), 30), '-'), ''), 'game')
          || '-' || substr(md5(g.game), 1, 6), g.game
-  from (select game from public.guilds union select game from public.tournaments) g;
+  from (select game from public.guilds union select game from public.tournaments) g
+ where not exists (select 1 from public.games x where x.name = g.game);
 
 alter table public.guilds
   add constraint guilds_game_registry_fkey foreign key (game) references public.games (name) on update cascade on delete restrict;
@@ -1120,6 +1132,8 @@ select pg_temp.denied('11ш. anon кезек функциясын шақыра �
 select pg_temp.ok('11щ. Баптауды алып тастау (тест)', $$delete from public.a782_settings where key = 'storage_origin'$$);
 select pg_temp.fails('11ы. Storage мекенжайы бапталмаса сурет орнатылмайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-eeeeeeeeeeeeeeee.png')$$, '55000');
 select pg_temp.ok('11і. Суретті алып тастау баптаусыз да жұмыс істейді', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', null)$$);
+
+select pg_temp.is_true('12а. 6 негізгі ойын бар, әдепкі бөлім — Free Fire', $$(select string_agg(slug, ',' order by sort_order, name) from public.games where slug in ('free-fire','brawl-stars','roblox','minecraft','clash-of-clans','standoff-2')) = 'free-fire,brawl-stars,roblox,minecraft,clash-of-clans,standoff-2' and (select slug from public.games where status = 'active' order by sort_order, name limit 1) = 'free-fire'$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$

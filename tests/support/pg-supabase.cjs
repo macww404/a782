@@ -8,8 +8,12 @@ const { spawnSync } = require("child_process");
 const PSQL = process.env.PG_PSQL || "/opt/homebrew/opt/postgresql@16/bin/psql";
 const PORT = process.env.PG_TEST_PORT || "54329";
 
+const q = s => "'" + String(s).replace(/'/g, "''") + "'";
 const lit = v => v === null || v === undefined ? "NULL" : typeof v === "boolean" ? (v ? "true" : "false")
-  : typeof v === "number" ? String(v) : "'" + String(v).replace(/'/g, "''") + "'";
+  : typeof v === "number" ? String(v)
+  : Array.isArray(v) && v.every(x => typeof x === "string") ? q("{" + v.map(x => '"' + x.replace(/["\\]/g, "") + '"').join(",") + "}") // uuid[]
+  : typeof v === "object" ? q(JSON.stringify(v)) // jsonb
+  : q(v);
 
 function sql(query, db = process.env.PG_TEST_DB) {
   const r = spawnSync(PSQL, ["-h", "127.0.0.1", "-p", PORT, "-U", "postgres", "-d", db, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"],
@@ -23,6 +27,7 @@ function sql(query, db = process.env.PG_TEST_DB) {
 const parse = out => {
   if (out === "") return null;
   if (out[0] === "{" || out[0] === "[") return JSON.parse(out);
+  if (/^-?\d{1,15}$/.test(out)) return Number(out); // PostgREST сияқты: integer/bigint → сан
   return out === "t" ? true : out === "f" ? false : out;
 };
 
@@ -98,7 +103,8 @@ function setupDb(name, root) {
   const admin = args => spawnSync(PSQL, ["-h", "127.0.0.1", "-p", PORT, "-U", "postgres", "-X", "-q", ...args], { encoding: "utf8" });
   if (admin(["-c", "select 1"]).status !== 0) return false;
   admin(["-c", `drop database if exists ${name}`]); admin(["-c", `create database ${name}`]);
-  for (const f of ["supabase/tests/local/supabase_shim.sql", "supabase/migrations/20261205_01_stage1_schema.sql", "supabase/migrations/20261206_01_stage2_guilds.sql"]) {
+  for (const f of ["supabase/tests/local/supabase_shim.sql", "supabase/migrations/20261205_01_stage1_schema.sql", "supabase/migrations/20261206_01_stage2_guilds.sql",
+    "supabase/migrations/20261207_01_stage3_tournaments.sql"]) {
     const r = admin(["-d", name, "-v", "ON_ERROR_STOP=1", "-f", path.join(root, f)]);
     if (r.status !== 0) throw new Error(f + ": " + r.stderr.slice(0, 500));
   }

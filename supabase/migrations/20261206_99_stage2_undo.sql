@@ -11,8 +11,9 @@ begin
   select count(*) into n from public.guilds;
   if n > 0 then raise exception 'Гильдиялар бар (%). Кері қайтару тоқтатылды.', n; end if;
   if to_regclass('public.games') is not null then
-    execute 'select count(*) from public.games' into n;
-    if n > 0 then raise exception 'Ойындар тізімі бос емес (%). Кері қайтару тоқтатылды.', n; end if;
+    -- 6 негізгі ойын миграциямен келді; иесі қосқан басқа ойын болса, тоқтаймыз
+    execute $q$select count(*) from public.games where slug not in ('free-fire','brawl-stars','roblox','minecraft','clash-of-clans','standoff-2')$q$ into n;
+    if n > 0 then raise exception 'Иесі қосқан ойындар бар (%). Кері қайтару тоқтатылды.', n; end if;
   end if;
   select count(*) into n from storage.objects where bucket_id = 'guild-media';
   if n > 0 then raise exception 'guild-media ішінде % файл бар. Кері қайтару тоқтатылды.', n; end if;
