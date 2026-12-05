@@ -1,0 +1,1116 @@
+-- A782 DIGITAL — 4-кезең: СЫНАУ НҰСҚАСЫ (тесттер + ROLLBACK: ештеңе сақталмайды) — басқару рөлдері, басшы құқықтары, матч кестесі (тор), нәтиже дәлелі, хабарландыру кезегі.
+-- Рөлдер өзгермейді: Owner, Guild Leader, Guild Deputy, Member (1-кезең). Бөлек турнир әкімшісі жоқ.
+-- Бар функциялар қайта жазылмайды: тек басшы құқығын тексеретін бір жол қосылады (генератормен, түпнұсқадан).
+-- Құқық әр шақыруда дерекқордан тексеріледі: басшы ауысса, ескі сессиямен де басқару бірден тоқтайды.
+begin;
+
+do $$
+begin
+  if to_regclass('public.tournament_matches') is null then
+    raise exception '3-кезең қолданылмаған (tournament_matches жоқ)';
+  end if;
+  if to_regclass('public.guild_leader_permissions') is not null then
+    raise exception '4-кезең бұрын қолданылған';
+  end if;
+end $$;
+
+-- ---------- 1. Басшы құқықтары (Owner жеке қосады/өшіреді) ----------
+create function public.a782_perm_keys()
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select array['edit_logo', 'edit_banner', 'edit_description', 'edit_color', 'members', 'applications',
+               'deputy', 'tournaments', 'withdraw', 'match_reports', 'reschedule']::text[]
+$$;
+
+create table public.guild_leader_permissions (
+  guild_id    uuid not null references public.guilds (id) on delete cascade,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  perms       text[] not null default '{}',
+  updated_by  uuid references public.accounts (id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  primary key (guild_id, account_id),
+  check (perms <@ array['edit_logo', 'edit_banner', 'edit_description', 'edit_color', 'members', 'applications',
+                        'deputy', 'tournaments', 'withdraw', 'match_reports', 'reschedule']::text[])
+);
+
+-- Жазба жоқ болса — барлық құқық (бұрынғы мінез-құлық сақталады). Басшы болмаса — ешқандай құқық жоқ.
+create function public.a782_leader_can(p_guild uuid, p_actor uuid, p_perm text)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select exists (select 1 from public.guild_members m join public.accounts a on a.id = m.account_id
+                  where m.guild_id = p_guild and m.account_id = p_actor and m.role = 'leader' and m.left_at is null and a.status = 'active')
+     and coalesce((select p_perm = any (lp.perms) from public.guild_leader_permissions lp where lp.guild_id = p_guild and lp.account_id = p_actor), true)
+$$;
+
+create function public.a782_require_perm(p_guild uuid, p_actor uuid, p_actor_kind text, p_perm text)
+returns void
+language plpgsql
+stable
+set search_path = ''
+as $$
+begin
+  if p_perm is null or not (p_perm = any (public.a782_perm_keys())) then
+    raise exception 'Құқық атауы дұрыс емес' using errcode = '22023';
+  end if;
+  if p_actor_kind = 'owner' then return; end if;
+  if p_actor_kind <> 'guild_leader' or not public.a782_leader_can(p_guild, p_actor, p_perm) then
+    raise exception 'Рұқсат жоқ: Owner бұл құқықты бермеген (%)', p_perm using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- Басшы ауысқанда / шыққанда оның құқық жазбасы өшеді (қайта тағайындалса, Owner жаңадан таңдайды)
+create function public.a782_leader_perms_reset()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.role = 'leader' and (new.role <> 'leader' or new.left_at is not null) then
+    delete from public.guild_leader_permissions where guild_id = old.guild_id and account_id = old.account_id;
+  end if;
+  return new;
+end;
+$$;
+create trigger guild_members_leader_perms_reset after update of role, left_at on public.guild_members
+  for each row execute function public.a782_leader_perms_reset();
+
+create function public.a782_leader_permissions(p_guild uuid)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'leader', (select m.account_id from public.guild_members m where m.guild_id = p_guild and m.role = 'leader' and m.left_at is null),
+    'custom', exists (select 1 from public.guild_leader_permissions lp join public.guild_members m on m.guild_id = lp.guild_id and m.account_id = lp.account_id
+                       where lp.guild_id = p_guild and m.role = 'leader' and m.left_at is null),
+    'perms', coalesce((select to_jsonb(lp.perms) from public.guild_leader_permissions lp join public.guild_members m on m.guild_id = lp.guild_id and m.account_id = lp.account_id
+                        where lp.guild_id = p_guild and m.role = 'leader' and m.left_at is null), to_jsonb(public.a782_perm_keys())),
+    'all', to_jsonb(public.a782_perm_keys()))
+$$;
+
+create function public.a782_admin_set_leader_perms(p_actor uuid, p_guild uuid, p_perms text[])
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_leader uuid;
+  v_old text[];
+begin
+  if p_perms is null or not (p_perms <@ public.a782_perm_keys()) then
+    raise exception 'Белгісіз құқық' using errcode = '22023';
+  end if;
+  perform 1 from public.guilds where id = p_guild for update;
+  if not found then raise exception 'Гильдия табылмады' using errcode = 'P0002'; end if;
+  select account_id into v_leader from public.guild_members where guild_id = p_guild and role = 'leader' and left_at is null;
+  if v_leader is null then raise exception 'Гильдияның басшысы жоқ' using errcode = 'P0001'; end if;
+  select perms into v_old from public.guild_leader_permissions where guild_id = p_guild and account_id = v_leader;
+  insert into public.guild_leader_permissions (guild_id, account_id, perms, updated_by, updated_at)
+  values (p_guild, v_leader, (select coalesce(array_agg(distinct x order by x), '{}') from unnest(p_perms) x), p_actor, now())
+  on conflict (guild_id, account_id) do update set perms = excluded.perms, updated_by = excluded.updated_by, updated_at = now();
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'guild.leader_permissions', 'guild', p_guild::text,
+          jsonb_build_object('leader', v_leader, 'from', coalesce(to_jsonb(v_old), '"all"'::jsonb), 'to', to_jsonb(p_perms)));
+end;
+$$;
+
+-- Owner: расталған (Telegram байланысқан, белсенді) аккаунтты басшы етеді және құқықтарын бірге сақтайды.
+-- Username тек іздеу үшін; мұнда тек тұрақты account_id (оның telegram_id-і міндетті).
+create function public.a782_admin_assign_leader(p_actor uuid, p_guild uuid, p_account uuid, p_perms text[], p_reason text)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if p_perms is null or not (p_perms <@ public.a782_perm_keys()) then
+    raise exception 'Белгісіз құқық' using errcode = '22023';
+  end if;
+  if length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'Себеп керек' using errcode = '22023'; end if;
+  perform 1 from public.guilds g where g.id = p_guild for update;
+  if not found then raise exception 'Гильдия табылмады' using errcode = 'P0002'; end if;
+  if exists (select 1 from public.guilds g where g.id = p_guild and g.status = 'archived') then
+    raise exception 'Гильдия архивте' using errcode = 'P0001';
+  end if;
+  perform 1 from public.accounts a where a.id = p_account and a.status = 'active' and a.telegram_id is not null for share;
+  if not found then
+    raise exception 'Аккаунт расталмаған: адам алдымен ботта /login арқылы сайтқа кіруі керек' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from public.guild_members m where m.guild_id = p_guild and m.account_id = p_account and m.left_at is null) then
+    insert into public.guild_members (guild_id, account_id, role) values (p_guild, p_account, 'member');
+  end if;
+  if not exists (select 1 from public.guild_members m where m.guild_id = p_guild and m.account_id = p_account and m.role = 'leader' and m.left_at is null) then
+    perform public.a782_transfer_guild_leadership(p_guild, p_account, p_actor, 'owner', p_reason);
+  end if;
+  perform public.a782_admin_set_leader_perms(p_actor, p_guild, p_perms);
+  perform public.a782_notify_leader(p_guild, 'leader.assigned', jsonb_build_object('perms', to_jsonb(p_perms)));
+end;
+$$;
+
+-- Owner: аккаунтты тұрақты Telegram ID бойынша табу (бот username-ді өзі ID-ге айналдырады)
+create function public.a782_admin_account_by_telegram(p_telegram_id bigint)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_build_object('id', a.id, 'display_name', a.display_name, 'status', a.status,
+           'guilds', coalesce((select jsonb_agg(jsonb_build_object('guild', g.name, 'slug', g.slug, 'game', g.game, 'role', m.role) order by g.game)
+                                 from public.guild_members m join public.guilds g on g.id = m.guild_id where m.account_id = a.id and m.left_at is null), '[]'::jsonb))
+    from public.accounts a where a.telegram_id = p_telegram_id
+$$;
+
+-- Owner: соңғы әрекеттер тарихы (гильдия / турнир / құқық)
+create function public.a782_admin_audit_recent(p_limit integer, p_guild uuid default null)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(x order by x->>'at' desc), '[]'::jsonb) from (
+    select jsonb_build_object('at', l.created_at, 'kind', l.actor_kind, 'action', l.action, 'entity', l.entity_type, 'id', l.entity_id,
+             'actor', (select a.display_name from public.accounts a where a.id = l.actor_account_id), 'details', l.details) x
+      from public.audit_log l
+     where (l.entity_type in ('guild', 'tournament', 'rating_formula', 'fixture') or l.action like 'guild.%')
+       and (p_guild is null or l.entity_id = p_guild::text)
+     order by l.created_at desc, l.id desc
+     limit least(greatest(coalesce(p_limit, 20), 1), 50)) s
+$$;
+
+-- ---------- 2. Хабарландыру кезегі (бот жібереді; сайт пен бот бір дерекқорда) ----------
+create table public.a782_notifications (
+  id           bigint generated always as identity primary key,
+  account_id   uuid not null references public.accounts (id) on delete cascade,
+  telegram_id  bigint not null,
+  kind         text not null check (kind in ('fixture.new', 'fixture.time', 'fixture.soon', 'fixture.result', 'leader.assigned', 'leader.permissions')),
+  payload      jsonb not null default '{}'::jsonb,
+  created_at   timestamptz not null default now(),
+  next_at      timestamptz not null default now(),
+  attempts     integer not null default 0,
+  sent_at      timestamptz,
+  state        text not null default 'pending' check (state in ('pending', 'sent', 'failed')),
+  last_error   text
+);
+create index a782_notifications_due_idx on public.a782_notifications (next_at) where state = 'pending';
+
+-- Гильдияның қазіргі басшысына (Telegram байланысқан болса) хабар
+create function public.a782_notify_leader(p_guild uuid, p_kind text, p_payload jsonb)
+returns void
+language sql
+set search_path = ''
+as $$
+  insert into public.a782_notifications (account_id, telegram_id, kind, payload)
+  select a.id, a.telegram_id, p_kind, coalesce(p_payload, '{}'::jsonb) || jsonb_build_object('guild', g.name)
+    from public.guild_members m join public.accounts a on a.id = m.account_id join public.guilds g on g.id = m.guild_id
+   where m.guild_id = p_guild and m.role = 'leader' and m.left_at is null and a.status = 'active' and a.telegram_id is not null
+$$;
+
+create function public.a782_notifications_claim(p_limit integer)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare v jsonb;
+begin
+  if p_limit is null or p_limit < 1 or p_limit > 100 then raise exception 'Шек 1–100' using errcode = '22023'; end if;
+  update public.a782_notifications set state = 'failed', last_error = coalesce(last_error, 'lease expired')
+   where state = 'pending' and attempts >= 5 and next_at <= now();
+  with due as (
+    select id from public.a782_notifications where state = 'pending' and next_at <= now()
+     order by next_at limit p_limit for update skip locked
+  ), upd as (
+    update public.a782_notifications n set attempts = n.attempts + 1, next_at = now() + interval '5 minutes'
+      from due where n.id = due.id
+    returning n.id, n.telegram_id, n.kind, n.payload, n.attempts
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'telegram_id', telegram_id, 'kind', kind, 'payload', payload, 'attempt', attempts) order by id), '[]'::jsonb) into v from upd;
+  return v;
+end;
+$$;
+
+create function public.a782_notifications_result(p_id bigint, p_attempt integer, p_ok boolean, p_error text)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if p_id is null or p_ok is null or p_attempt is null then raise exception 'Дерек жетіспейді' using errcode = '22023'; end if;
+  -- Тек осы талпыныстың иесі нәтиже жаза алады (ескі жұмысшы жаңа талпынысты өзгертпейді)
+  update public.a782_notifications
+     set state = case when p_ok then 'sent' when attempts >= 5 then 'failed' else 'pending' end,
+         sent_at = case when p_ok then now() end,
+         last_error = case when p_ok then null else left(coalesce(p_error, 'unknown'), 300) end,
+         next_at = case when p_ok then next_at else now() + make_interval(mins => power(2, least(attempts, 6))::int) end
+   where id = p_id and attempts = p_attempt and state = 'pending';
+end;
+$$;
+
+-- ---------- 3. Матч кестесі (турнир торы), нәтиже есебі мен дәлел, уақыт өзгерту өтінімі ----------
+create table public.tournament_fixtures (
+  id             uuid primary key default gen_random_uuid(),
+  tournament_id  uuid not null,
+  game           text not null,
+  round          text not null default '' check (length(round) <= 60),
+  guild_a        uuid not null,
+  guild_b        uuid not null,
+  scheduled_at   timestamptz,
+  status         text not null default 'scheduled' check (status in ('scheduled', 'confirmed', 'cancelled')),
+  match_id       uuid unique references public.tournament_matches (id) on delete restrict,
+  reminded_at    timestamptz,
+  created_by     uuid references public.accounts (id) on delete set null,
+  created_at     timestamptz not null default now(),
+  check (guild_a <> guild_b),
+  check ((status = 'confirmed') = (match_id is not null)),
+  foreign key (tournament_id, game) references public.tournaments (id, game) on update cascade on delete restrict,
+  foreign key (guild_a, game) references public.guilds (id, game) on update cascade on delete restrict,
+  foreign key (guild_b, game) references public.guilds (id, game) on update cascade on delete restrict
+);
+create index tournament_fixtures_t_idx on public.tournament_fixtures (tournament_id, scheduled_at);
+
+create table public.fixture_reports (
+  id            uuid primary key default gen_random_uuid(),
+  fixture_id    uuid not null references public.tournament_fixtures (id) on delete cascade,
+  guild_id      uuid not null references public.guilds (id) on delete restrict,
+  score_a       integer not null check (score_a between 0 and 999),
+  score_b       integer not null check (score_b between 0 and 999),
+  proof_url     text not null check (length(proof_url) between 12 and 500 and proof_url ~ '^https://[^\s<>"'']+$'),
+  note          text not null default '' check (length(note) <= 500),
+  status        text not null default 'pending' check (status in ('pending', 'accepted', 'rejected')),
+  submitted_by  uuid not null references public.accounts (id) on delete restrict,
+  created_at    timestamptz not null default now(),
+  decided_at    timestamptz,
+  decided_by    uuid references public.accounts (id) on delete set null
+);
+create unique index fixture_reports_one_pending on public.fixture_reports (fixture_id, guild_id) where status = 'pending';
+
+create table public.fixture_time_requests (
+  id            uuid primary key default gen_random_uuid(),
+  fixture_id    uuid not null references public.tournament_fixtures (id) on delete cascade,
+  guild_id      uuid not null references public.guilds (id) on delete restrict,
+  proposed_at   timestamptz not null,
+  reason        text not null check (length(btrim(reason)) between 3 and 300),
+  status        text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'closed')),
+  requested_by  uuid not null references public.accounts (id) on delete restrict,
+  created_at    timestamptz not null default now(),
+  decided_at    timestamptz,
+  decided_by    uuid references public.accounts (id) on delete set null
+);
+create unique index fixture_time_requests_one_pending on public.fixture_time_requests (fixture_id, guild_id) where status = 'pending';
+
+-- Owner: торға матч қосу (екі гильдия да осы турнирге қабылданған, бір ойын). Екі басшыға «жаңа қарсылас».
+create function public.a782_admin_create_fixture(p_actor uuid, p_tournament uuid, p_guild_a uuid, p_guild_b uuid, p_round text, p_at timestamptz)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  t record;
+  v_id uuid;
+begin
+  if p_guild_a is null or p_guild_b is null or p_guild_a = p_guild_b then raise exception 'Екі түрлі гильдия керек' using errcode = '22023'; end if;
+  select * into t from public.tournaments where id = p_tournament for update;
+  if not found then raise exception 'Турнир табылмады' using errcode = 'P0002'; end if;
+  if t.status not in ('registration', 'ongoing') then raise exception 'Торды тек тіркеу не жүріп жатқан турнирде құруға болады' using errcode = 'P0001'; end if;
+  if (select count(*) from public.tournament_registrations r where r.tournament_id = p_tournament and r.status = 'approved' and r.guild_id in (p_guild_a, p_guild_b)) <> 2 then
+    raise exception 'Екі гильдия да осы турнирге қабылданған болуы керек' using errcode = '23514';
+  end if;
+  insert into public.tournament_fixtures (tournament_id, game, round, guild_a, guild_b, scheduled_at, created_by)
+  values (p_tournament, t.game, left(btrim(coalesce(p_round, '')), 60), p_guild_a, p_guild_b, p_at, p_actor) returning id into v_id;
+  perform public.a782_notify_leader(p_guild_a, 'fixture.new', jsonb_build_object('tournament', t.title, 'opponent', (select name from public.guilds where id = p_guild_b), 'at', p_at, 'round', p_round));
+  perform public.a782_notify_leader(p_guild_b, 'fixture.new', jsonb_build_object('tournament', t.title, 'opponent', (select name from public.guilds where id = p_guild_a), 'at', p_at, 'round', p_round));
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.fixture', 'tournament', p_tournament::text, jsonb_build_object('fixture', v_id, 'a', p_guild_a, 'b', p_guild_b, 'at', p_at));
+  return v_id;
+end;
+$$;
+
+-- Owner: матч уақытын өзгерту (екі басшыға хабар; күтіп тұрған уақыт өтінімдері жабылады)
+create function public.a782_admin_reschedule_fixture(p_actor uuid, p_fixture uuid, p_at timestamptz)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  f record;
+  v_title text;
+begin
+  if p_at is null then raise exception 'Уақыт керек' using errcode = '22023'; end if;
+  select tournament_id into f from public.tournament_fixtures where id = p_fixture;
+  if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
+  select title into v_title from public.tournaments where id = f.tournament_id for update;
+  select * into f from public.tournament_fixtures where id = p_fixture for update;
+  if f.status <> 'scheduled' then raise exception 'Тек жоспарланған матчтың уақыты өзгереді' using errcode = 'P0001'; end if;
+  update public.tournament_fixtures set scheduled_at = p_at, reminded_at = null where id = p_fixture;
+  update public.fixture_time_requests set status = 'closed', decided_at = now(), decided_by = p_actor where fixture_id = p_fixture and status = 'pending';
+  perform public.a782_notify_leader(g, 'fixture.time', jsonb_build_object('tournament', v_title, 'from', f.scheduled_at, 'at', p_at, 'round', f.round))
+     from unnest(array[f.guild_a, f.guild_b]) g;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.fixture_time', 'tournament', f.tournament_id::text, jsonb_build_object('fixture', p_fixture, 'from', f.scheduled_at, 'to', p_at));
+end;
+$$;
+
+-- Басшы: өз гильдиясының матч нәтижесі + дәлел (скриншот/видео сілтемесі). Түпкілікті растау — тек Owner.
+create function public.a782_submit_fixture_report(p_actor uuid, p_actor_kind text, p_fixture uuid, p_guild uuid, p_score_a integer, p_score_b integer, p_proof_url text, p_note text)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  f record;
+  v_id uuid;
+begin
+  if p_actor_kind <> 'guild_leader' then raise exception 'Есепті тек гильдия басшысы жібереді' using errcode = '42501'; end if;
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
+  perform public.a782_require_perm(p_guild, p_actor, p_actor_kind, 'match_reports');
+  select fx.*, t.status as t_status into f from public.tournament_fixtures fx join public.tournaments t on t.id = fx.tournament_id where fx.id = p_fixture for update of fx;
+  if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
+  if p_guild not in (f.guild_a, f.guild_b) then raise exception 'Бұл матч сіздің гильдияңыздікі емес' using errcode = '42501'; end if;
+  if f.status <> 'scheduled' or f.t_status <> 'ongoing' then raise exception 'Нәтиже тек жүріп жатқан турнирдің жоспарланған матчына жіберіледі' using errcode = 'P0001'; end if;
+  if p_score_a is null or p_score_b is null or p_score_a not between 0 and 999 or p_score_b not between 0 and 999 then raise exception 'Есеп 0–999' using errcode = '22023'; end if;
+  if p_proof_url is null or length(p_proof_url) not between 12 and 500 or p_proof_url !~ '^https://[^\s<>"'']+$' then raise exception 'Дәлел сілтемесі https:// болуы керек' using errcode = '22023'; end if;
+  insert into public.fixture_reports (fixture_id, guild_id, score_a, score_b, proof_url, note, submitted_by)
+  values (p_fixture, p_guild, p_score_a, p_score_b, p_proof_url, left(coalesce(p_note, ''), 500), p_actor) returning id into v_id;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'fixture.report', 'tournament', f.tournament_id::text, jsonb_build_object('fixture', p_fixture, 'guild', p_guild, 'score', p_score_a || ':' || p_score_b));
+  return v_id;
+end;
+$$;
+
+-- Басшы: матч уақытын өзгертуге өтінім (Owner шешеді)
+create function public.a782_request_fixture_time(p_actor uuid, p_actor_kind text, p_fixture uuid, p_guild uuid, p_at timestamptz, p_reason text)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  f record;
+  v_id uuid;
+begin
+  if p_actor_kind <> 'guild_leader' then raise exception 'Өтінімді тек гильдия басшысы жібереді' using errcode = '42501'; end if;
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
+  perform public.a782_require_perm(p_guild, p_actor, p_actor_kind, 'reschedule');
+  select * into f from public.tournament_fixtures where id = p_fixture for update;
+  if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
+  if p_guild not in (f.guild_a, f.guild_b) then raise exception 'Бұл матч сіздің гильдияңыздікі емес' using errcode = '42501'; end if;
+  if f.status <> 'scheduled' then raise exception 'Тек жоспарланған матч' using errcode = 'P0001'; end if;
+  if p_at is null or p_at <= now() then raise exception 'Болашақ уақыт керек' using errcode = '22023'; end if;
+  insert into public.fixture_time_requests (fixture_id, guild_id, proposed_at, reason, requested_by)
+  values (p_fixture, p_guild, p_at, btrim(coalesce(p_reason, '')), p_actor) returning id into v_id;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'fixture.time_request', 'tournament', f.tournament_id::text, jsonb_build_object('fixture', p_fixture, 'guild', p_guild, 'at', p_at));
+  return v_id;
+end;
+$$;
+
+create function public.a782_admin_decide_time_request(p_actor uuid, p_request uuid, p_approve boolean)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  r record;
+begin
+  select * into r from public.fixture_time_requests where id = p_request;
+  if not found or r.status <> 'pending' then raise exception 'Өтінім табылмады не қаралған' using errcode = 'P0002'; end if;
+  if p_approve then
+    perform public.a782_admin_reschedule_fixture(p_actor, r.fixture_id, r.proposed_at); -- басқа өтінімдер 'closed'
+    update public.fixture_time_requests set status = 'approved', decided_at = now(), decided_by = p_actor where id = p_request;
+  else
+    update public.fixture_time_requests set status = 'rejected', decided_at = now(), decided_by = p_actor where id = p_request and status = 'pending';
+    insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+    values (p_actor, 'owner', 'fixture.time_rejected', 'fixture', r.fixture_id::text, jsonb_build_object('request', p_request));
+  end if;
+end;
+$$;
+
+-- Owner: түпкілікті нәтиже. 3-кезеңнің a782_admin_record_match қайта қолданылады (статистика сол кестеден).
+create function public.a782_admin_confirm_fixture(p_actor uuid, p_fixture uuid, p_score_a integer, p_score_b integer)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  f record;
+  v_match uuid;
+  v_title text;
+begin
+  select tournament_id into f from public.tournament_fixtures where id = p_fixture;
+  if not found then raise exception 'Матч табылмады' using errcode = 'P0002'; end if;
+  select title into v_title from public.tournaments where id = f.tournament_id for update;
+  select * into f from public.tournament_fixtures where id = p_fixture for update;
+  if f.status <> 'scheduled' then raise exception 'Матч бұрын расталған не болдырылмаған' using errcode = 'P0001'; end if;
+  v_match := public.a782_admin_record_match(p_actor, f.tournament_id, f.guild_a, f.guild_b, p_score_a, p_score_b, f.round);
+  update public.tournament_fixtures set status = 'confirmed', match_id = v_match where id = p_fixture;
+  update public.fixture_reports set status = case when score_a = p_score_a and score_b = p_score_b then 'accepted' else 'rejected' end,
+         decided_at = now(), decided_by = p_actor where fixture_id = p_fixture and status = 'pending';
+  update public.fixture_time_requests set status = 'closed', decided_at = now(), decided_by = p_actor where fixture_id = p_fixture and status = 'pending';
+  perform public.a782_notify_leader(g, 'fixture.result', jsonb_build_object('tournament', v_title, 'score', p_score_a || ':' || p_score_b, 'round', f.round))
+     from unnest(array[f.guild_a, f.guild_b]) g;
+  return v_match;
+end;
+$$;
+
+create function public.a782_admin_cancel_fixture(p_actor uuid, p_fixture uuid)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare f record;
+begin
+  update public.tournament_fixtures set status = 'cancelled' where id = p_fixture and status = 'scheduled' returning * into f;
+  if not found then raise exception 'Тек жоспарланған матч болдырылмайды' using errcode = 'P0001'; end if;
+  update public.fixture_reports set status = 'rejected', decided_at = now(), decided_by = p_actor where fixture_id = p_fixture and status = 'pending';
+  update public.fixture_time_requests set status = 'closed', decided_at = now(), decided_by = p_actor where fixture_id = p_fixture and status = 'pending';
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, 'owner', 'tournament.fixture_cancelled', 'tournament', f.tournament_id::text, jsonb_build_object('fixture', p_fixture));
+end;
+$$;
+
+-- Жүйе: алдағы 60 минуттағы матчтар туралы бір рет ескерту (бот мерзімді шақырады)
+create function public.a782_enqueue_fixture_reminders(p_minutes integer)
+returns integer
+language plpgsql
+set search_path = ''
+as $$
+declare
+  f record;
+  n int := 0;
+begin
+  if p_minutes is null or p_minutes not between 5 and 1440 then raise exception 'Минут 5–1440' using errcode = '22023'; end if;
+  for f in
+    update public.tournament_fixtures fx set reminded_at = now()
+      from public.tournaments t
+     where t.id = fx.tournament_id and t.status = 'ongoing' and fx.status = 'scheduled' and fx.reminded_at is null
+       and fx.scheduled_at between now() and now() + make_interval(mins => p_minutes)
+    returning fx.*, t.title
+  loop
+    perform public.a782_notify_leader(f.guild_a, 'fixture.soon', jsonb_build_object('tournament', f.title, 'opponent', (select name from public.guilds where id = f.guild_b), 'at', f.scheduled_at));
+    perform public.a782_notify_leader(f.guild_b, 'fixture.soon', jsonb_build_object('tournament', f.title, 'opponent', (select name from public.guilds where id = f.guild_a), 'at', f.scheduled_at));
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$$;
+
+-- Оқу: турнир торы (жария; дәлел сілтемелері мен Telegram ID жоқ) және иесінің көрінісі
+create function public.a782_tournament_fixtures(p_slug text, p_viewer uuid default null)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', fx.id, 'round', fx.round, 'at', fx.scheduled_at, 'status', fx.status,
+           'a', jsonb_build_object('id', ga.id, 'slug', ga.slug, 'name', ga.name, 'logo_url', ga.logo_url),
+           'b', jsonb_build_object('id', gb.id, 'slug', gb.slug, 'name', gb.name, 'logo_url', gb.logo_url),
+           'score_a', m.score_a, 'score_b', m.score_b,
+           'mine', (select m2.guild_id from public.guild_members m2 where m2.account_id = p_viewer and m2.role = 'leader' and m2.left_at is null and m2.guild_id in (fx.guild_a, fx.guild_b)),
+           'my_report', (select jsonb_build_object('status', r.status, 'score_a', r.score_a, 'score_b', r.score_b) from public.fixture_reports r
+                          join public.guild_members m3 on m3.guild_id = r.guild_id and m3.account_id = p_viewer and m3.role = 'leader' and m3.left_at is null
+                          where r.fixture_id = fx.id order by r.created_at desc limit 1)
+         ) order by fx.scheduled_at nulls last, fx.created_at), '[]'::jsonb)
+    from public.tournaments t join public.tournament_fixtures fx on fx.tournament_id = t.id and fx.status <> 'cancelled'
+    join public.guilds ga on ga.id = fx.guild_a join public.guilds gb on gb.id = fx.guild_b
+    left join public.tournament_matches m on m.id = fx.match_id
+   where t.slug = p_slug and t.status <> 'draft'
+$$;
+
+create function public.a782_admin_fixtures(p_tournament uuid)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', fx.id, 'round', fx.round, 'at', fx.scheduled_at, 'status', fx.status, 'a', ga.name, 'b', gb.name, 'a_id', ga.id, 'b_id', gb.id,
+           'score_a', m.score_a, 'score_b', m.score_b,
+           'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'guild', g.name, 'score_a', r.score_a, 'score_b', r.score_b, 'proof_url', r.proof_url, 'note', r.note, 'status', r.status) order by r.created_at), '[]'::jsonb)
+                         from public.fixture_reports r join public.guilds g on g.id = r.guild_id where r.fixture_id = fx.id),
+           'time_requests', (select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'guild', g.name, 'at', q.proposed_at, 'reason', q.reason, 'status', q.status) order by q.created_at), '[]'::jsonb)
+                         from public.fixture_time_requests q join public.guilds g on g.id = q.guild_id where q.fixture_id = fx.id)
+         ) order by fx.scheduled_at nulls last, fx.created_at), '[]'::jsonb)
+    from public.tournament_fixtures fx join public.guilds ga on ga.id = fx.guild_a join public.guilds gb on gb.id = fx.guild_b
+    left join public.tournament_matches m on m.id = fx.match_id
+   where fx.tournament_id = p_tournament
+$$;
+
+-- ---------- 4. Бар функцияларға басшы құқығының тексерісі (түпнұсқа + бір жол) ----------
+create or replace function public.a782_update_guild_profile(
+  p_actor uuid, p_actor_kind text, p_guild uuid, p_name text, p_description text,
+  p_telegram_url text, p_accent_color text
+)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
+  if p_actor_kind = 'guild_leader' then
+    if exists (select 1 from public.guilds g where g.id = p_guild and (g.name is distinct from btrim(p_name)
+               or g.description is distinct from coalesce(p_description, '') or g.telegram_url is distinct from nullif(btrim(p_telegram_url), ''))) then
+      perform public.a782_require_perm(p_guild, p_actor, p_actor_kind, 'edit_description');
+    end if;
+    if exists (select 1 from public.guilds g where g.id = p_guild and g.accent_color is distinct from nullif(btrim(p_accent_color), '')) then
+      perform public.a782_require_perm(p_guild, p_actor, p_actor_kind, 'edit_color');
+    end if;
+  end if;
+  update public.guilds
+     set name = btrim(p_name),
+         description = coalesce(p_description, ''),
+         telegram_url = nullif(btrim(p_telegram_url), ''),
+         accent_color = nullif(btrim(p_accent_color), '')
+   where id = p_guild and status <> 'archived';
+  if not found then
+    raise exception 'Гильдия табылмады' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'guild.profile_updated', 'guild', p_guild::text, jsonb_build_object('name', btrim(p_name)));
+end;
+$$;
+
+create or replace function public.a782_set_guild_media(p_actor uuid, p_actor_kind text, p_guild uuid, p_kind text, p_url text)
+returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_old text;
+  v_prefix text;
+begin
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
+  perform public.a782_require_perm(p_guild, p_actor, p_actor_kind, case when p_kind = 'banner' then 'edit_banner' else 'edit_logo' end);
+  if p_kind is null or p_kind not in ('logo', 'banner') then
+    raise exception 'Сурет түрі дұрыс емес' using errcode = '22023';
+  end if;
+  v_prefix := public.a782_media_prefix();
+  -- Тек біздің жобаның Storage хосты + guild-media bucket + осы гильдияның UUID папкасы + тиісті түр + кездейсоқ атау
+  if p_url is not null then
+    if v_prefix is null then
+      raise exception 'Storage мекенжайы бапталмаған (a782_settings.storage_origin)' using errcode = '55000';
+    end if;
+    if left(p_url, length(v_prefix)) <> v_prefix
+       or substr(p_url, length(v_prefix) + 1) !~ ('^guilds/' || p_guild::text || '/' || p_kind || '-[a-f0-9]{16,64}\.(png|jpg|webp)$') then
+      raise exception 'Сурет сілтемесі тек осы гильдияның Storage папкасынан болуы керек' using errcode = '23514';
+    end if;
+    if exists (select 1 from public.guild_media_cleanup c where right(p_url, length(c.object_path) + 1) = '/' || c.object_path) then
+      raise exception 'Бұл файл өшіру кезегінде, жаңасын жүктеңіз' using errcode = '23514';
+    end if;
+  end if;
+  if p_kind = 'logo' then
+    select logo_url into v_old from public.guilds where id = p_guild and status <> 'archived' for update;
+    if not found then raise exception 'Гильдия табылмады' using errcode = 'P0002'; end if;
+    update public.guilds set logo_url = p_url where id = p_guild;
+  elsif p_kind = 'banner' then
+    select banner_url into v_old from public.guilds where id = p_guild and status <> 'archived' for update;
+    if not found then raise exception 'Гильдия табылмады' using errcode = 'P0002'; end if;
+    update public.guilds set banner_url = p_url where id = p_guild;
+  else
+    raise exception 'Сурет түрі дұрыс емес' using errcode = '22023';
+  end if;
+  -- Ескі файл осы транзакцияда кезекке түседі (тек біздің bucket-тағы, осы гильдияның жолы болса)
+  if v_old is not null and v_old is distinct from p_url and v_prefix is not null and left(v_old, length(v_prefix)) = v_prefix
+     and substr(v_old, length(v_prefix) + 1) ~ ('^guilds/' || p_guild::text || '/(logo|banner)-[a-f0-9]{16,64}\.(png|jpg|webp)$') then
+    insert into public.guild_media_cleanup (object_path, reason)
+    values (substr(v_old, length(v_prefix) + 1), case when p_url is null then 'removed' else 'replaced' end)
+    on conflict (object_path) do nothing;
+  end if;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'guild.media_updated', 'guild', p_guild::text, jsonb_build_object('kind', p_kind));
+  return v_old;
+end;
+$$;
+
+create or replace function public.a782_decide_application(p_actor uuid, p_actor_kind text, p_application uuid, p_approve boolean)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_guild uuid;
+  v_account uuid;
+  v_status text;
+begin
+  if p_approve is null then
+    raise exception 'Шешім көрсетілмеген' using errcode = '22023';
+  end if;
+  select guild_id, account_id, status into v_guild, v_account, v_status
+    from public.guild_applications where id = p_application for update;
+  if not found or v_status <> 'pending' then
+    raise exception 'Өтінім табылмады немесе бұрын қаралған' using errcode = 'P0002';
+  end if;
+  perform public.a782_require_manager(v_guild, p_actor, p_actor_kind,
+    case when p_approve then 'grow' else 'reduce' end);
+  perform public.a782_require_perm(v_guild, p_actor, p_actor_kind, 'applications');
+  if p_approve then
+    -- Қабылдау сәтінде қайта тексеру: адам белсенді, гильдия белсенді және одақта
+    perform 1 from public.accounts a where a.id = v_account and a.status = 'active' for share;
+    if not found then
+      raise exception 'Аккаунт бұғатталған' using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.guilds g where g.id = v_guild and g.status = 'active')
+       or not exists (select 1 from public.guild_alliance_memberships am where am.guild_id = v_guild and am.left_at is null) then
+      raise exception 'Гильдия белсенді емес немесе одақта жоқ' using errcode = 'P0001';
+    end if;
+  end if;
+  if p_approve then
+    insert into public.guild_members (guild_id, account_id, role) values (v_guild, v_account, 'member');
+  end if;
+  update public.guild_applications
+     set status = case when p_approve then 'approved' else 'rejected' end,
+         decided_at = now(), decided_by = p_actor
+   where id = p_application;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, case when p_approve then 'guild.application_approved' else 'guild.application_rejected' end,
+          'guild', v_guild::text, jsonb_build_object('account', v_account));
+end;
+$$;
+
+create or replace function public.a782_manage_member(
+  p_actor uuid, p_actor_kind text, p_guild uuid, p_target uuid, p_action text, p_reason text
+)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_role text;
+begin
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind,
+    case when p_action = 'promote' then 'grow' else 'reduce' end);
+  perform public.a782_require_perm(p_guild, p_actor, p_actor_kind, case when p_action in ('promote', 'demote') then 'deputy' else 'members' end);
+  select role into v_role from public.guild_members
+   where guild_id = p_guild and account_id = p_target and left_at is null for update;
+  if v_role is null then
+    raise exception 'Мүше табылмады' using errcode = 'P0002';
+  end if;
+  if v_role = 'leader' then
+    raise exception 'Басшыны бұл әрекетпен өзгертуге болмайды: басшылықты беріңіз' using errcode = 'P0001';
+  end if;
+  if p_action = 'promote' and v_role = 'member' then
+    update public.guild_members set role = 'deputy' where guild_id = p_guild and account_id = p_target and left_at is null;
+  elsif p_action = 'demote' and v_role = 'deputy' then
+    update public.guild_members set role = 'member' where guild_id = p_guild and account_id = p_target and left_at is null;
+  elsif p_action = 'remove' then
+    update public.guild_members set left_at = now() where guild_id = p_guild and account_id = p_target and left_at is null;
+  else
+    raise exception 'Әрекет дұрыс емес' using errcode = '22023';
+  end if;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'guild.member_' || p_action, 'guild', p_guild::text,
+          jsonb_build_object('account', p_target, 'reason', nullif(btrim(p_reason), '')));
+end;
+$$;
+
+create or replace function public.a782_register_guild(p_actor uuid, p_actor_kind text, p_tournament uuid, p_guild uuid)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  t record;
+  v_game text;
+  v_id uuid;
+begin
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
+  perform public.a782_require_perm(p_guild, p_actor, p_actor_kind, 'tournaments'); -- гильдия құлыпталады (бірінші)
+  select g.game into v_game from public.guilds g where g.id = p_guild and g.status = 'active';
+  if not found then raise exception 'Тек белсенді гильдия тіркеле алады' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.guild_alliance_memberships a where a.guild_id = p_guild and a.left_at is null) then
+    raise exception 'Гильдия A782 одағында емес' using errcode = 'P0001';
+  end if;
+  select * into t from public.tournaments where id = p_tournament for share;
+  if not found or t.status = 'draft' then raise exception 'Турнир табылмады' using errcode = 'P0002'; end if;
+  if t.game <> v_game then
+    raise exception 'Гильдия мен турнирдің ойыны әртүрлі' using errcode = '23514';
+  end if;
+  if t.status <> 'registration'
+     or (t.registration_opens_at is not null and now() < t.registration_opens_at)
+     or (t.registration_closes_at is not null and now() >= t.registration_closes_at) then
+    raise exception 'Тіркеу ашық емес' using errcode = 'P0001';
+  end if;
+  insert into public.tournament_registrations (tournament_id, guild_id, game, registered_by)
+  values (p_tournament, p_guild, v_game, coalesce(p_actor, (select m.account_id from public.guild_members m where m.guild_id = p_guild and m.role = 'leader' and m.left_at is null)))
+  returning id into v_id;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'tournament.registered', 'tournament', p_tournament::text, jsonb_build_object('guild', p_guild, 'registration', v_id));
+  return v_id;
+end;
+$$;
+
+create or replace function public.a782_withdraw_registration(p_actor uuid, p_actor_kind text, p_registration uuid)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_guild uuid;
+  v_tournament uuid;
+begin
+  select guild_id into v_guild from public.tournament_registrations where id = p_registration;
+  if not found then raise exception 'Тіркеу табылмады' using errcode = 'P0002'; end if;
+  perform public.a782_require_manager(v_guild, p_actor, p_actor_kind, 'reduce');
+  perform public.a782_require_perm(v_guild, p_actor, p_actor_kind, 'withdraw');
+  perform 1 from public.tournaments t join public.tournament_registrations r on r.tournament_id = t.id where r.id = p_registration for update of t;
+  select r.tournament_id into v_tournament from public.tournament_registrations r join public.tournaments t on t.id = r.tournament_id
+   where r.id = p_registration and r.status in ('pending', 'approved') and t.status = 'registration' for update of r;
+  if not found then raise exception 'Тіркеуді қазір қайтарып алуға болмайды' using errcode = 'P0001'; end if;
+  update public.tournament_registrations set status = 'withdrawn', decided_at = now(), decided_by = p_actor where id = p_registration;
+  update public.tournament_roster set removed_at = now() where registration_id = p_registration and removed_at is null;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'tournament.withdrawn', 'tournament', v_tournament::text, jsonb_build_object('registration', p_registration));
+end;
+$$;
+
+create or replace function public.a782_set_roster(p_actor uuid, p_actor_kind text, p_registration uuid, p_main uuid[], p_subs uuid[])
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  r record;
+  t record;
+  v_all uuid[];
+  v_main int := coalesce(cardinality(p_main), 0);
+  v_subs int := coalesce(cardinality(p_subs), 0);
+  v_ok int;
+begin
+  select guild_id into r from public.tournament_registrations where id = p_registration;
+  if not found then raise exception 'Тіркеу табылмады' using errcode = 'P0002'; end if;
+  perform public.a782_require_manager(r.guild_id, p_actor, p_actor_kind, 'edit');
+  perform public.a782_require_perm(r.guild_id, p_actor, p_actor_kind, 'tournaments');
+  select * into t from public.tournaments where id = (select tournament_id from public.tournament_registrations where id = p_registration) for update;
+  select * into r from public.tournament_registrations where id = p_registration for update;
+  if r.status not in ('pending', 'approved') or t.status <> 'registration' then
+    raise exception 'Құрамды тек тіркеу кезінде өзгертуге болады' using errcode = 'P0001';
+  end if;
+  if v_main < t.roster_min or v_main > t.roster_max or v_subs > t.substitutes_max then
+    raise exception 'Құрам: негізгі % – %, қосалқы ең көбі %', t.roster_min, t.roster_max, t.substitutes_max using errcode = '22023';
+  end if;
+  v_all := coalesce(p_main, '{}') || coalesce(p_subs, '{}');
+  if array_position(v_all, null) is not null or (select count(distinct x) from unnest(v_all) x) <> cardinality(v_all) then
+    raise exception 'Құрамда бос не қайталанған ойыншы бар' using errcode = '22023';
+  end if;
+  -- Аккаунттар UUID ретімен құлыпталады; әрқайсысы осы гильдияның (демек осы ойынның) белсенді мүшесі, бұғатталмаған
+  select count(*) into v_ok from (
+    select a.id from public.accounts a
+     where a.id = any (v_all) and a.status = 'active'
+       and exists (select 1 from public.guild_members m where m.guild_id = r.guild_id and m.account_id = a.id and m.left_at is null and m.game = t.game)
+     order by a.id for share of a) x;
+  if v_ok <> cardinality(v_all) then
+    raise exception 'Құрамда гильдияның белсенді мүшесі емес не бұғатталған ойыншы бар' using errcode = '23514';
+  end if;
+  update public.tournament_roster set removed_at = now() where registration_id = p_registration and removed_at is null;
+  insert into public.tournament_roster (registration_id, tournament_id, guild_id, account_id, slot, added_by)
+  select p_registration, r.tournament_id, r.guild_id, x, 'main', p_actor from unnest(coalesce(p_main, '{}')) x
+  union all
+  select p_registration, r.tournament_id, r.guild_id, x, 'substitute', p_actor from unnest(coalesce(p_subs, '{}')) x;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'tournament.roster', 'tournament', r.tournament_id::text,
+          jsonb_build_object('registration', p_registration, 'main', v_main, 'subs', v_subs));
+end;
+$$;
+
+
+-- ---------- 5. Қауіпсіздік: RLS, тек service_role ----------
+do $$
+declare t text;
+begin
+  foreach t in array array['guild_leader_permissions', 'a782_notifications', 'tournament_fixtures', 'fixture_reports', 'fixture_time_requests'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on table public.%I from anon, authenticated, service_role', t);
+    execute format('grant select, insert, update on table public.%I to service_role', t);
+  end loop;
+end $$;
+grant delete on table public.guild_leader_permissions to service_role;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.a782_perm_keys()',
+    'public.a782_leader_can(uuid, uuid, text)',
+    'public.a782_require_perm(uuid, uuid, text, text)',
+    'public.a782_leader_perms_reset()',
+    'public.a782_leader_permissions(uuid)',
+    'public.a782_admin_set_leader_perms(uuid, uuid, text[])',
+    'public.a782_admin_assign_leader(uuid, uuid, uuid, text[], text)',
+    'public.a782_admin_account_by_telegram(bigint)',
+    'public.a782_admin_audit_recent(integer, uuid)',
+    'public.a782_notify_leader(uuid, text, jsonb)',
+    'public.a782_notifications_claim(integer)',
+    'public.a782_notifications_result(bigint, integer, boolean, text)',
+    'public.a782_admin_create_fixture(uuid, uuid, uuid, uuid, text, timestamptz)',
+    'public.a782_admin_reschedule_fixture(uuid, uuid, timestamptz)',
+    'public.a782_submit_fixture_report(uuid, text, uuid, uuid, integer, integer, text, text)',
+    'public.a782_request_fixture_time(uuid, text, uuid, uuid, timestamptz, text)',
+    'public.a782_admin_decide_time_request(uuid, uuid, boolean)',
+    'public.a782_admin_confirm_fixture(uuid, uuid, integer, integer)',
+    'public.a782_admin_cancel_fixture(uuid, uuid)',
+    'public.a782_enqueue_fixture_reminders(integer)',
+    'public.a782_tournament_fixtures(text, uuid)',
+    'public.a782_admin_fixtures(uuid)'
+  ] loop
+    execute 'revoke all on function ' || f || ' from public, anon, authenticated';
+    execute 'grant execute on function ' || f || ' to service_role';
+  end loop;
+end $$;
+revoke all on function public.a782_leader_perms_reset() from service_role;
+
+-- =====================================================================
+-- A782 — 4-кезең: ТЕСТТЕР (тек DRY_RUN ішінде; соңында әдейі қате — ештеңе сақталмайды)
+-- Тест Telegram ID-лері: 999999990000201…212. Басында базада жоқ екені тексеріледі.
+-- =====================================================================
+create temp table t_results (n serial, name text, ok boolean, detail text) on commit drop;
+insert into public.a782_settings (key, value) values ('storage_origin', 'https://abcdefghijklmnopqrst.supabase.co') on conflict (key) do update set value = excluded.value;
+
+-- Орындалуы керек әрекет
+create function pg_temp.ok(p_name text, p_sql text) returns void language plpgsql as $f$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    insert into t_results (name, ok, detail) values (p_name, false, sqlstate || ' ' || sqlerrm);
+    return;
+  end;
+  insert into t_results (name, ok) values (p_name, true);
+end $f$;
+
+-- Тоқтатылуы керек әрекет (күтілген қате коды)
+create function pg_temp.fails(p_name text, p_sql text, p_state text) returns void language plpgsql as $f$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    insert into t_results (name, ok, detail) values (p_name, sqlstate = p_state,
+      case when sqlstate = p_state then null else 'күтілген ' || p_state || ', келді ' || sqlstate || ' ' || sqlerrm end);
+    return;
+  end;
+  insert into t_results (name, ok, detail) values (p_name, false, 'тоқтатылмады — шектеу жұмыс істемеді');
+end $f$;
+
+-- Шарт ақиқат болуы керек
+create function pg_temp.is_true(p_name text, p_condition text) returns void language plpgsql as $f$
+declare v boolean;
+begin
+  execute 'select (' || p_condition || ')' into v;
+  insert into t_results (name, ok, detail) values (p_name, coalesce(v, false), case when coalesce(v, false) then null else 'шарт орындалмады' end);
+end $f$;
+
+-- Рұқсатсыз рөл бұл әрекетті орындай алмауы керек
+create function pg_temp.denied(p_name text, p_role text, p_sql text) returns void language plpgsql as $f$
+declare v_ok boolean; v_detail text;
+begin
+  begin
+    begin
+      perform set_config('role', p_role, true);
+    exception when others then
+      raise exception using errcode = 'A7821', message = 'рөлге ауыса алмады: ' || sqlerrm;
+    end;
+    execute p_sql;
+    raise exception using errcode = 'A7820', message = 'рұқсатсыз орындалды';
+  exception
+    when insufficient_privilege then v_ok := true;
+    when sqlstate 'A7820' then v_ok := false; v_detail := sqlerrm;
+    when sqlstate 'A7821' then v_ok := false; v_detail := sqlerrm;
+    when others then v_ok := false; v_detail := sqlstate || ' ' || sqlerrm;
+  end;
+  insert into t_results (name, ok, detail) values (p_name, v_ok, v_detail);
+end $f$;
+
+-- Транзакция соңындағы (commit) тексерістерді дәл қазір іске қосу
+create function pg_temp.ok_now(p_name text, p_sql text) returns void language plpgsql as $f$
+begin
+  begin
+    execute p_sql;
+    set constraints all immediate;
+    set constraints all deferred;
+  exception when others then
+    insert into t_results (name, ok, detail) values (p_name, false, sqlstate || ' ' || sqlerrm);
+    return;
+  end;
+  insert into t_results (name, ok) values (p_name, true);
+end $f$;
+
+create function pg_temp.fails_now(p_name text, p_sql text, p_state text) returns void language plpgsql as $f$
+begin
+  begin
+    execute p_sql;
+    set constraints all immediate;
+  exception when others then
+    set constraints all deferred;
+    insert into t_results (name, ok, detail) values (p_name, sqlstate = p_state,
+      case when sqlstate = p_state then null else 'күтілген ' || p_state || ', келді ' || sqlstate || ' ' || sqlerrm end);
+    return;
+  end;
+  set constraints all deferred;
+  insert into t_results (name, ok, detail) values (p_name, false, 'тоқтатылмады — шектеу жұмыс істемеді');
+end $f$;
+
+-- Рұқсаты бар рөл әрекетті орындай алуы керек (нәтиже кері қайтарылады)
+create function pg_temp.as_role(p_name text, p_role text, p_sql text) returns void language plpgsql as $f$
+declare v_ok boolean; v_detail text;
+begin
+  begin
+    begin
+      perform set_config('role', p_role, true);
+    exception when others then
+      raise exception using errcode = 'A7821', message = 'рөлге ауыса алмады: ' || sqlerrm;
+    end;
+    execute p_sql;
+    raise exception using errcode = 'A7822', message = 'ok';
+  exception
+    when sqlstate 'A7822' then v_ok := true;
+    when others then v_ok := false; v_detail := sqlstate || ' ' || sqlerrm;
+  end;
+  insert into t_results (name, ok, detail) values (p_name, v_ok, v_detail);
+end $f$;
+
+-- Бір рөлдің атынан бірнеше қадам + commit сәтіндегі тексерістер; күтілген нәтиже: ok немесе қате коды
+create function pg_temp.as_role_steps(p_name text, p_role text, p_steps text[], p_expect text default 'ok') returns void language plpgsql as $f$
+declare v_state text; v_msg text; q text;
+begin
+  begin
+    begin
+      perform set_config('role', p_role, true);
+    exception when others then
+      raise exception using errcode = 'A7821', message = 'рөлге ауыса алмады: ' || sqlerrm;
+    end;
+    foreach q in array p_steps loop execute q; end loop;
+    set constraints all immediate;
+    raise exception using errcode = 'A7822', message = 'ok';
+  exception when others then
+    v_state := sqlstate; v_msg := sqlerrm;
+  end;
+  set constraints all deferred;
+  insert into t_results (name, ok, detail) values (p_name,
+    (p_expect = 'ok' and v_state = 'A7822') or (p_expect <> 'ok' and v_state = p_expect),
+    case when (p_expect = 'ok' and v_state = 'A7822') or (p_expect <> 'ok' and v_state = p_expect) then null
+         else 'күтілген ' || p_expect || ', келді ' || v_state || ' ' || v_msg end);
+end $f$;
+
+-- Қысқа көмекшілер
+create function pg_temp.acc(n int) returns uuid language sql as $f$ select id from public.accounts where telegram_id = 999999990000000 + n $f$;
+create function pg_temp.gid(p text) returns uuid language sql as $f$ select id from public.guilds where slug = p $f$;
+create function pg_temp.app(n int, p text) returns uuid language sql as $f$
+  select a.id from public.guild_applications a where a.account_id = pg_temp.acc(n) and a.guild_id = pg_temp.gid(p) order by (a.status = 'pending') desc, a.created_at desc, a.id limit 1 $f$;  -- бір транзакцияда now() бірдей: алдымен қаралмағаны
+
+-- ===================== 4-кезең тесттері =====================
+create function pg_temp.join_guild(n int, g text) returns void language plpgsql as $f$
+begin
+  perform public.a782_ensure_account(999999990000000 + n, 'Player ' || n, null);
+  perform public.a782_apply_to_guild(pg_temp.acc(n), pg_temp.gid(g), '');
+  perform public.a782_decide_application(null, 'owner', pg_temp.app(n, g), true);
+end $f$;
+create function pg_temp.tid(p text) returns uuid language sql as $f$ select id from public.tournaments where slug = p $f$;
+create function pg_temp.fx(p_round text) returns uuid language sql as $f$ select id from public.tournament_fixtures where round = p_round $f$;
+create function pg_temp.notes(p_kind text) returns bigint language sql as $f$ select count(*) from public.a782_notifications where kind = p_kind $f$;
+
+select pg_temp.is_true('0. Тест Telegram ID-лері базада жоқ (201–212)', $$not exists (select 1 from public.accounts where telegram_id between 999999990000201 and 999999990000212)$$);
+select pg_temp.ok('0а. Тест ойындары мен гильдиялар: F1, F2 (Test4 FF), S1 (Test4 SO)', $$insert into public.games (slug, name, sort_order) values ('test4-ff', 'Test4 FF', 9100), ('test4-so', 'Test4 SO', 9101);
+  select public.a782_create_guild(null, 'test4-f1', 'Test4 F1', 'Test4 FF', '', '', '', 999999990000201, 'L201', ''),
+         public.a782_create_guild(null, 'test4-f2', 'Test4 F2', 'Test4 FF', '', '', '', 999999990000202, 'L202', ''),
+         public.a782_create_guild(null, 'test4-s1', 'Test4 S1', 'Test4 SO', '', '', '', 999999990000203, 'L203', '')$$);
+select pg_temp.ok('0б. 204 → F1 мүшесі; 205 F1-ге өтінім берді', $$select pg_temp.join_guild(204, 'test4-f1'), public.a782_ensure_account(999999990000205, 'P205', null);
+  select public.a782_apply_to_guild(pg_temp.acc(205), pg_temp.gid('test4-f1'), '')$$);
+
+-- П. Басшы құқықтары
+select pg_temp.is_true('П1. Әдепкі: Owner баптамаған басшыда барлық құқық', $$(public.a782_leader_permissions(pg_temp.gid('test4-f1'))->>'custom')::boolean = false and jsonb_array_length(public.a782_leader_permissions(pg_temp.gid('test4-f1'))->'perms') = 11$$);
+select pg_temp.ok('П2. Басшы сипаттаманы өзгертеді (әдепкі құқық)', $$select public.a782_update_guild_profile(pg_temp.acc(201), 'guild_leader', pg_temp.gid('test4-f1'), 'Test4 F1', 'Сипат', '', '')$$);
+select pg_temp.ok('П3. Owner F1 басшысына тек турнир және матч есебі құқығын қалдырады', $$select public.a782_admin_set_leader_perms(null, pg_temp.gid('test4-f1'), array['tournaments', 'match_reports'])$$);
+select pg_temp.fails('П4. Сипаттама құқығы жоқ', $$select public.a782_update_guild_profile(pg_temp.acc(201), 'guild_leader', pg_temp.gid('test4-f1'), 'Test4 F1', 'Жаңа', '', '')$$, '42501');
+select pg_temp.fails('П5. Түс құқығы жоқ', $$select public.a782_update_guild_profile(pg_temp.acc(201), 'guild_leader', pg_temp.gid('test4-f1'), 'Test4 F1', 'Сипат', '', '#112233')$$, '42501');
+select pg_temp.ok('П6. Ештеңе өзгермесе сақтау құқық сұрамайды', $$select public.a782_update_guild_profile(pg_temp.acc(201), 'guild_leader', pg_temp.gid('test4-f1'), 'Test4 F1', 'Сипат', '', '')$$);
+select pg_temp.fails('П7. Логотип құқығы жоқ', $$select public.a782_set_guild_media(pg_temp.acc(201), 'guild_leader', pg_temp.gid('test4-f1'), 'logo', null)$$, '42501');
+select pg_temp.fails('П8. Баннер құқығы жоқ', $$select public.a782_set_guild_media(pg_temp.acc(201), 'guild_leader', pg_temp.gid('test4-f1'), 'banner', null)$$, '42501');
+select pg_temp.fails('П9. Өтінім қабылдау құқығы жоқ', $$select public.a782_decide_application(pg_temp.acc(201), 'guild_leader', pg_temp.app(205, 'test4-f1'), true)$$, '42501');
+select pg_temp.fails('П10. Орынбасар тағайындау құқығы жоқ', $$select public.a782_manage_member(pg_temp.acc(201), 'guild_leader', pg_temp.gid('test4-f1'), pg_temp.acc(204), 'promote', '')$$, '42501');
+select pg_temp.fails('П11. Мүшені шығару құқығы жоқ', $$select public.a782_manage_member(pg_temp.acc(201), 'guild_leader', pg_temp.gid('test4-f1'), pg_temp.acc(204), 'remove', 'тест')$$, '42501');
+select pg_temp.ok('П12. Owner-ге шектеу әсер етпейді (өтінімді қабылдайды)', $$select public.a782_decide_application(null, 'owner', pg_temp.app(205, 'test4-f1'), true)$$);
+select pg_temp.fails('П13. Белгісіз құқық атауы', $$select public.a782_admin_set_leader_perms(null, pg_temp.gid('test4-f1'), array['add_rating_points'])$$, '22023');
+select pg_temp.is_true('П14. Басшы басқа гильдияда ешқандай құқыққа ие емес', $$not public.a782_leader_can(pg_temp.gid('test4-f2'), pg_temp.acc(201), 'tournaments')$$);
+select pg_temp.is_true('П15. Құқық өзгерісі журналда', $$exists (select 1 from public.audit_log where action = 'guild.leader_permissions' and entity_id = pg_temp.gid('test4-f1')::text)$$);
+select pg_temp.denied('П16. authenticated құқық өзгерте алмайды', 'authenticated', $$select public.a782_admin_set_leader_perms(null, null, '{}')$$);
+
+-- Н. Owner басшы тағайындайды (тек расталған тұрақты ID)
+select pg_temp.ok('Н0. Telegram-сыз (расталмаған) аккаунт', $$insert into public.accounts (legacy_site_id, display_name) values ('abcdef0123456789', 'Site only')$$);
+select pg_temp.fails('Н1. Расталмаған аккаунт басшы болмайды', $$select public.a782_admin_assign_leader(null, pg_temp.gid('test4-f1'), (select id from public.accounts where legacy_site_id = 'abcdef0123456789'), array['tournaments'], 'тест')$$, 'P0001');
+select pg_temp.ok('Н2. 204 F1 басшысы болады (барлық құқық)', $$select public.a782_admin_assign_leader(null, pg_temp.gid('test4-f1'), pg_temp.acc(204), public.a782_perm_keys(), 'Тест ауыстыру')$$);
+select pg_temp.is_true('Н3. Бұрынғы басшы 201 құқығынан бірден айырылды, құқық жазбасы өшті', $$not public.a782_leader_can(pg_temp.gid('test4-f1'), pg_temp.acc(201), 'tournaments')
+  and not exists (select 1 from public.guild_leader_permissions where account_id = pg_temp.acc(201))
+  and public.a782_leader_can(pg_temp.gid('test4-f1'), pg_temp.acc(204), 'edit_logo')$$);
+select pg_temp.fails('Н4. Ескі басшы (ескі сессиямен) өзгерте алмайды', $$select public.a782_update_guild_profile(pg_temp.acc(201), 'guild_leader', pg_temp.gid('test4-f1'), 'Test4 F1', 'Ескі', '', '')$$, '42501');
+select pg_temp.ok('Н5. 206 (жаңа, расталған) F2 басшысы — мүшелік автоматты', $$select public.a782_ensure_account(999999990000206, 'P206', null);
+  select public.a782_admin_assign_leader(null, pg_temp.gid('test4-f2'), pg_temp.acc(206), public.a782_perm_keys(), 'Тест')$$);
+select pg_temp.fails('Н6. Бір ойында екінші гильдияның басшысы бола алмайды', $$select public.a782_admin_assign_leader(null, pg_temp.gid('test4-f2'), pg_temp.acc(204), public.a782_perm_keys(), 'Тест')$$, '23505');
+select pg_temp.is_true('Н7. Тағайындау хабары жаңа басшыларға кезекте', $$pg_temp.notes('leader.assigned') = 2$$);
+select pg_temp.is_true('Н8. Telegram ID бойынша табу: гильдиялары көрінеді', $$(public.a782_admin_account_by_telegram(999999990000204)->'guilds'->0->>'role') = 'leader' and public.a782_admin_account_by_telegram(1) is null$$);
+
+-- Т. Турнир торы, нәтиже есебі, уақыт өтінімі, Owner растауы
+select pg_temp.ok('Т0. Турнир: тіркеу → F1, F2 қосылады → басталады', $$select public.a782_admin_save_tournament(null, null, 'test4-cup', 'Test4 Cup', 'test4-ff', '', 'Ойыншы саны: 4', '', 4, 1, 5, 2, null, null, now() + interval '1 day', null);
+  select public.a782_admin_set_tournament_status(null, pg_temp.tid('test4-cup'), 'registration');
+  select public.a782_admin_add_guild(null, pg_temp.tid('test4-cup'), pg_temp.gid('test4-f1')), public.a782_admin_add_guild(null, pg_temp.tid('test4-cup'), pg_temp.gid('test4-f2'));
+  select public.a782_admin_set_tournament_status(null, pg_temp.tid('test4-cup'), 'ongoing')$$);
+select pg_temp.fails('Т1. Басқа ойынның гильдиясымен матч құрылмайды', $$select public.a782_admin_create_fixture(null, pg_temp.tid('test4-cup'), pg_temp.gid('test4-f1'), pg_temp.gid('test4-s1'), 'x', now())$$, '23514');
+select pg_temp.ok('Т2. Owner торға матч қосады', $$select public.a782_admin_create_fixture(null, pg_temp.tid('test4-cup'), pg_temp.gid('test4-f1'), pg_temp.gid('test4-f2'), '1-тур', now() + interval '3 hours')$$);
+select pg_temp.is_true('Т3. Екі басшыға «жаңа қарсылас» хабары', $$pg_temp.notes('fixture.new') = 2 and exists (select 1 from public.a782_notifications where kind = 'fixture.new' and account_id = pg_temp.acc(206) and payload->>'opponent' = 'Test4 F1')$$);
+select pg_temp.fails('Т4. Дәлел тек https сілтеме', $$select public.a782_submit_fixture_report(pg_temp.acc(204), 'guild_leader', pg_temp.fx('1-тур'), pg_temp.gid('test4-f1'), 2, 1, 'http://x.example/p.png', '')$$, '22023');
+select pg_temp.ok('Т5. F1 басшысы нәтиже мен дәлел жібереді', $$select public.a782_submit_fixture_report(pg_temp.acc(204), 'guild_leader', pg_temp.fx('1-тур'), pg_temp.gid('test4-f1'), 2, 1, 'https://example.com/proof.png', 'Скрин')$$);
+select pg_temp.fails('Т6. Қайталанған күтудегі есеп', $$select public.a782_submit_fixture_report(pg_temp.acc(204), 'guild_leader', pg_temp.fx('1-тур'), pg_temp.gid('test4-f1'), 3, 1, 'https://example.com/p2.png', '')$$, '23505');
+select pg_temp.fails('Т7. Басқа гильдияның басшысы бөтен гильдия атынан жібере алмайды', $$select public.a782_submit_fixture_report(pg_temp.acc(203), 'guild_leader', pg_temp.fx('1-тур'), pg_temp.gid('test4-f2'), 0, 9, 'https://example.com/p.png', '')$$, '42501');
+select pg_temp.fails('Т8. Матчқа қатыспайтын гильдия есеп жібере алмайды', $$select public.a782_submit_fixture_report(pg_temp.acc(203), 'guild_leader', pg_temp.fx('1-тур'), pg_temp.gid('test4-s1'), 0, 9, 'https://example.com/p.png', '')$$, '42501');
+select pg_temp.ok('Т9. Owner F2 басшысынан есеп құқығын алады', $$select public.a782_admin_set_leader_perms(null, pg_temp.gid('test4-f2'), array['reschedule'])$$);
+select pg_temp.fails('Т10. Құқықсыз басшы есеп жібере алмайды', $$select public.a782_submit_fixture_report(pg_temp.acc(206), 'guild_leader', pg_temp.fx('1-тур'), pg_temp.gid('test4-f2'), 1, 2, 'https://example.com/p.png', '')$$, '42501');
+select pg_temp.is_true('Т11. Басшының есебі нәтиже емес: матч та, ұпай да жоқ', $$not exists (select 1 from public.tournament_matches where tournament_id = pg_temp.tid('test4-cup')) and not exists (select 1 from public.rating_events where guild_id in (pg_temp.gid('test4-f1'), pg_temp.gid('test4-f2')))$$);
+select pg_temp.fails('Т12. Өткен уақытқа өтінім берілмейді', $$select public.a782_request_fixture_time(pg_temp.acc(206), 'guild_leader', pg_temp.fx('1-тур'), pg_temp.gid('test4-f2'), now() - interval '1 hour', 'Себеп')$$, '22023');
+select pg_temp.ok('Т13. F2 басшысы уақытты өзгертуге өтінім береді', $$select public.a782_request_fixture_time(pg_temp.acc(206), 'guild_leader', pg_temp.fx('1-тур'), pg_temp.gid('test4-f2'), now() + interval '5 hours', 'Ойыншы жоқ')$$);
+select pg_temp.ok('Т14. Owner өтінімді қабылдайды', $$select public.a782_admin_decide_time_request(null, (select id from public.fixture_time_requests where status = 'pending'), true)$$);
+select pg_temp.is_true('Т15. Уақыт жаңарды, екі басшыға хабар', $$(select scheduled_at > now() + interval '4 hours' from public.tournament_fixtures where id = pg_temp.fx('1-тур')) and pg_temp.notes('fixture.time') = 2
+  and (select status from public.fixture_time_requests order by created_at desc limit 1) = 'approved'$$);
+select pg_temp.denied('Т16. Басшы (authenticated) нәтижені растай алмайды', 'authenticated', $$select public.a782_admin_confirm_fixture(null, null, 1, 0)$$);
+select pg_temp.ok('Т17. Owner нәтижені растайды 2:1', $$select public.a782_admin_confirm_fixture(null, pg_temp.fx('1-тур'), 2, 1)$$);
+select pg_temp.is_true('Т18. Матч кестеге түсті, есеп қабылданды, нәтиже хабары', $$(select status from public.tournament_fixtures where id = pg_temp.fx('1-тур')) = 'confirmed'
+  and (select count(*) from public.tournament_matches where tournament_id = pg_temp.tid('test4-cup') and score_a = 2 and score_b = 1) = 1
+  and (select status from public.fixture_reports where fixture_id = pg_temp.fx('1-тур')) = 'accepted' and pg_temp.notes('fixture.result') = 2$$);
+select pg_temp.fails('Т19. Қайта растау', $$select public.a782_admin_confirm_fixture(null, pg_temp.fx('1-тур'), 1, 1)$$, 'P0001');
+select pg_temp.fails('Т20. Расталған матчқа есеп жіберілмейді', $$select public.a782_submit_fixture_report(pg_temp.acc(204), 'guild_leader', pg_temp.fx('1-тур'), pg_temp.gid('test4-f1'), 5, 0, 'https://example.com/p.png', '')$$, 'P0001');
+select pg_temp.is_true('Т21. Жария торда есеп бар, дәлел сілтемесі жоқ', $$(public.a782_tournament_fixtures('test4-cup', null)->0->>'score_a') = '2' and position('example.com' in public.a782_tournament_fixtures('test4-cup', null)::text) = 0$$);
+select pg_temp.is_true('Т22. Басшы торда өз матчын және өз есебін көреді', $$(public.a782_tournament_fixtures('test4-cup', pg_temp.acc(204))->0->>'mine') = pg_temp.gid('test4-f1')::text
+  and (public.a782_tournament_fixtures('test4-cup', pg_temp.acc(204))->0->'my_report'->>'status') = 'accepted'$$);
+select pg_temp.is_true('Т23. Owner көрінісінде дәлел сілтемесі бар', $$position('example.com/proof.png' in public.a782_admin_fixtures(pg_temp.tid('test4-cup'))::text) > 0$$);
+select pg_temp.ok('Т24. Екінші матч 10 минуттан кейін', $$select public.a782_admin_create_fixture(null, pg_temp.tid('test4-cup'), pg_temp.gid('test4-f2'), pg_temp.gid('test4-f1'), '2-тур', now() + interval '10 minutes')$$);
+select pg_temp.is_true('Т25. Алдағы матч ескертуі бір рет қана', $$public.a782_enqueue_fixture_reminders(60) = 1$$);
+select pg_temp.is_true('Т25а. Қайта шақыру ескертпейді', $$public.a782_enqueue_fixture_reminders(60) = 0 and pg_temp.notes('fixture.soon') = 2$$);
+create temp table t_claim as select public.a782_notifications_claim(100) as v;
+select pg_temp.is_true('Т26. Бот хабарларды алады (Telegram ID бар, кілт жоқ)', $$jsonb_array_length((select v from t_claim)) >= 10 and position('IBX' in (select v from t_claim)::text) = 0$$);
+select pg_temp.ok('Т27. Ескі талпыныс нөмірімен нәтиже еленбейді', $$select public.a782_notifications_result(((select v from t_claim)->0->>'id')::bigint, 99, true, null)$$);
+select pg_temp.is_true('Т28. Хабар әлі pending', $$(select state from public.a782_notifications where id = ((select v from t_claim)->0->>'id')::bigint) = 'pending'$$);
+select pg_temp.ok('Т29. Дұрыс талпыныс → sent', $$select public.a782_notifications_result(((select v from t_claim)->0->>'id')::bigint, ((select v from t_claim)->0->>'attempt')::int, true, null)$$);
+select pg_temp.is_true('Т30. Жіберілген хабар қайта алынбайды', $$(select state from public.a782_notifications where id = ((select v from t_claim)->0->>'id')::bigint) = 'sent' and jsonb_array_length(public.a782_notifications_claim(100)) = 0$$);
+select pg_temp.ok('Т31. Owner екінші матчты болдырмайды', $$select public.a782_admin_cancel_fixture(null, pg_temp.fx('2-тур'))$$);
+select pg_temp.is_true('Т32. Болдырылмаған матч жария торда жоқ', $$jsonb_array_length(public.a782_tournament_fixtures('test4-cup', null)) = 1$$);
+select pg_temp.is_true('Т33. Әрекеттер тарихы: тағайындау, құқық, тор', $$jsonb_array_length(public.a782_admin_audit_recent(50, null)) >= 6 and position('guild.leader_permissions' in public.a782_admin_audit_recent(50, null)::text) > 0$$);
+select pg_temp.denied('Т34. anon торды Owner көрінісімен оқи алмайды', 'anon', $$select public.a782_admin_fixtures(null)$$);
+select pg_temp.denied('Т35. authenticated хабар кезегін оқи алмайды', 'authenticated', $$select * from public.a782_notifications$$);
+
+-- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
+do $$
+declare v_total int; v_passed int; v_failed text;
+begin
+  select count(*), count(*) filter (where ok) into v_total, v_passed from t_results;
+  select string_agg(name || ' → ' || coalesce(detail, ''), ' | ' order by n) into v_failed from t_results where not ok;
+  if v_passed = v_total then
+    raise exception 'DRY_RUN НӘТИЖЕСІ: ✅ %/% тест өтті. Ештеңе сақталмады — бұл хабар әдейі шығарылады.', v_passed, v_total;
+  else
+    raise exception 'DRY_RUN НӘТИЖЕСІ: ❌ %/% өтті. Өтпегендері: %', v_passed, v_total, v_failed;
+  end if;
+end $$;
+
+-- Қосымша сақтандыру
+rollback;

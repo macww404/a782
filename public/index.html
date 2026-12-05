@@ -6290,6 +6290,16 @@ body.calm .gd-pod.p1{animation:none}
 .gd-pod>:not(.gd-podbn):not(.gd-medal){position:relative;z-index:1}.gd-pod .gd-medal{z-index:2}
 .gd-pod.has-bn .gd-podlogo{box-shadow:0 6px 20px rgba(0,0,0,.45)}.gd-pod.has-bn .gd-wl,.gd-pod.has-bn h3{text-shadow:0 1px 3px rgba(0,0,0,.6)}
 .gd-pod.p1.has-bn{min-height:240px}
+.gd-bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px}
+.gd-round h3{margin:0 0 8px;font-size:.9rem;color:var(--mute)}
+.gd-fx{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--panel)}.gd-fx.st-confirmed{opacity:.85}
+.gd-fxrow{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}.gd-fxrow a:last-child{text-align:right}.gd-fxsc{font-variant-numeric:tabular-nums}
+.gd-fxact{margin-top:8px}.gd-fxact summary{cursor:pointer;font-size:.85rem}
+.gd-next{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--acc) 50%,transparent);margin-bottom:10px}
+.gd-cd{font-variant-numeric:tabular-nums;color:var(--acc)}
+.gd-fxbox{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}.gd-fxadm,.gd-list li.gd-fxadm{display:grid;gap:6px;justify-content:stretch;align-items:start}
+.gd-perms{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.gd-perms .gd-sub,.gd-perms button{grid-column:1/-1}.gd-check{display:flex;gap:8px;align-items:center}
+@media(max-width:560px){.gd-bracket{grid-auto-flow:row;grid-auto-columns:auto}}
 .gd-wl{font-size:.75rem;opacity:.85}
 .gd-rmore{display:block;margin:12px auto 0}
 .gd-rme{margin-top:16px}.gd-rme .gd-sub{margin:0 0 6px}
@@ -6374,7 +6384,9 @@ async function gdLoadTab(game,tab,force){
   if(tab==="rating"&&(!GD.rating[game]||force))GD.rating[game]=await api("GET",`/api/games/${encodeURIComponent(game)}/rating`);
   if(tab==="tournaments"){
     if(!GD.tours[game]||force)GD.tours[game]=(await api("GET",`/api/games/${encodeURIComponent(game)}/tournaments`)).tournaments;
-    if(gdOwner()&&(GD.adminT[game]===undefined||force)){try{GD.adminT[game]=await api("GET","/api/admin/tournaments?game="+encodeURIComponent(game),null,true)}catch{GD.adminT[game]=false}}
+    if(gdOwner()&&(GD.adminT[game]===undefined||force)){try{const a=await api("GET","/api/admin/tournaments?game="+encodeURIComponent(game),null,true);
+      await Promise.all((a.tournaments||[]).filter(t=>["registration","ongoing"].includes(t.status)).map(async t=>{try{t.fixtures=(await api("GET",`/api/admin/tournaments/${t.id}/fixtures`,null,true)).fixtures}catch{t.fixtures=[]}}));
+      GD.adminT[game]=a}catch{GD.adminT[game]=false}}
   }
 }
 async function gdLoad(force){
@@ -6483,6 +6495,28 @@ function gdToursHtml(){
   const a=gdOwner()?GD.adminT[GD.game]:null;
   return cards+(a?gdTourAdminHtml(a):"");
 }
+function gdCd(iso){const ms=new Date(iso)-Date.now();if(!(ms>0))return tri("басталды","началось","started");const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;
+  return (d?d+tri(" күн "," д "," d "):"")+(d||h?h+tri(" сағ "," ч "," h "):"")+mm+tri(" мин"," мин"," min")}
+function gdFixturesHtml(t){
+  const fx=t.fixtures||[];if(!fx.length)return "";
+  const next=fx.filter(f=>f.status==="scheduled"&&f.at&&new Date(f.at)>Date.now()).sort((a,b)=>new Date(a.at)-new Date(b.at))[0];
+  const rounds=[...new Set(fx.map(f=>f.round||"—"))];
+  const card=f=>{const mine=f.mine&&f.status==="scheduled"&&t.status==="ongoing",rep=f.my_report;
+    return `<div class="gd-fx st-${esc(f.status)}"><div class="gd-fxrow"><a href="#guilds/${esc(f.a.slug)}" class="gd-link">${esc(f.a.name)}</a>
+      <b class="gd-fxsc">${f.status==="confirmed"?`${Number(f.score_a)}:${Number(f.score_b)}`:"vs"}</b><a href="#guilds/${esc(f.b.slug)}" class="gd-link">${esc(f.b.name)}</a></div>
+      <small class="gd-sub">${f.at?gdDate(f.at):tri("Уақыты белгіленбеген","Время не назначено","Time TBD")}${f.status==="confirmed"?" · "+tri("Расталды","Подтверждён","Confirmed"):""}</small>
+      ${mine?(rep&&rep.status==="pending"?`<p class="gd-chip">${tri("Есеп жіберілді — Owner растауын күтуде","Отчёт отправлен — ждёт подтверждения","Report sent — awaiting owner")} (${Number(rep.score_a)}:${Number(rep.score_b)})</p>`
+        :`<details class="gd-fxact"><summary>${tri("Нәтиже мен дәлел жіберу","Отправить результат и доказательство","Send result & proof")}</summary><form class="gd-form gd-fx-report" data-fx="${esc(f.id)}" data-g="${esc(f.mine)}">
+          <div class="gd-row"><input name="scoreA" type="number" min="0" max="999" required style="width:70px" aria-label="${esc(f.a.name)}"> : <input name="scoreB" type="number" min="0" max="999" required style="width:70px" aria-label="${esc(f.b.name)}"></div>
+          <input name="proofUrl" type="url" required pattern="https://.+" maxlength="500" placeholder="${tri("Дәлел: скриншот/видео сілтемесі (https://)","Доказательство: ссылка на скрин/видео (https://)","Proof link (https://)")}">
+          <input name="note" maxlength="500" placeholder="${tri("Ескертпе (міндетті емес)","Заметка (необязательно)","Note (optional)")}"><button class="gd-btn pri">${tri("Жіберу","Отправить","Send")}</button></form></details>`)+
+        `<details class="gd-fxact"><summary>${tri("Уақытты ауыстыруға өтінім","Запрос переноса","Request reschedule")}</summary><form class="gd-form gd-fx-treq" data-fx="${esc(f.id)}" data-g="${esc(f.mine)}">
+          <input name="at" type="datetime-local" required><input name="reason" required minlength="3" maxlength="300" placeholder="${tri("Себебі","Причина","Reason")}"><button class="gd-btn">${tri("Өтінім жіберу","Отправить запрос","Send request")}</button></form></details>`:""}</div>`};
+  return `<h2 style="margin-top:16px">${tri("Турнир торы","Турнирная сетка","Bracket")}</h2>
+    ${next?`<div class="gd-next"><span>${tri("Келесі матч","Следующий матч","Next match")}: <b>${esc(next.a.name)} — ${esc(next.b.name)}</b></span><b class="gd-cd" data-cd="${esc(next.at)}">${gdCd(next.at)}</b></div>`:""}
+    <div class="gd-bracket">${rounds.map(r=>`<div class="gd-round"><h3>${esc(r)}</h3>${fx.filter(f=>(f.round||"—")===r).map(card).join("")}</div>`).join("")}</div>`;
+}
+setInterval(()=>document.querySelectorAll("[data-cd]").forEach(el=>{el.textContent=gdCd(el.dataset.cd)}),3e4);
 function gdStandHtml(t){
   const st=t.standings||[],ms=t.matches||[];if(!ms.length)return "";
   return `<h2 style="margin-top:16px">${tri("Матчтар","Матчи","Matches")}</h2><div class="gd-stand"><span></span><b>${tri("Ж","В","W")}</b><b>${tri("Т","Н","D")}</b><b>${tri("Ұ","П","L")}</b>${st.map(x=>`<a href="#guilds/${esc(x.slug)}" class="gd-link">${esc(x.name)}</a><span>${Number(x.wins)}</span><span>${Number(x.draws)}</span><span>${Number(x.losses)}</span>`).join("")}</div>
@@ -6510,11 +6544,27 @@ function gdTourHtml(slug){
     ${t.description?`<h2 style="margin-top:16px">${tri("Сипаттама","Описание","About")}</h2><div class="gd-desc">${esc(t.description)}</div>`:""}
     ${t.rules?`<h2 style="margin-top:16px">${tri("Ереже","Правила","Rules")}</h2><div class="gd-desc">${esc(t.rules)}</div>`:""}
     ${t.prizes?`<h2 style="margin-top:16px">${tri("Жүлде","Призы","Prizes")}</h2><div class="gd-desc">${esc(t.prizes)}</div>`:""}</div>
-  <div class="gd-box"><h2>${tri("Нәтиже","Результаты","Results")}</h2>${res}${gdStandHtml(t)}<h2 style="margin-top:16px">${tri("Қатысушылар","Участники","Participants")}</h2>${guilds}</div></div>${mine}`;
+  <div class="gd-box"><h2>${tri("Нәтиже","Результаты","Results")}</h2>${res}${gdFixturesHtml(t)}${gdStandHtml(t)}<h2 style="margin-top:16px">${tri("Қатысушылар","Участники","Participants")}</h2>${guilds}</div></div>${mine}`;
+}
+function gdFxAdminHtml(t,appr){
+  const fx=t.fixtures||[],sel=(n,l)=>`<select name="${n}" required aria-label="${l}"><option value="">${l}</option>${appr.map(r=>`<option value="${esc(r.guild.id)}">${esc(r.guild.name)}</option>`).join("")}</select>`;
+  const loc=iso=>{if(!iso)return "";const d=new Date(iso);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+  const FS={scheduled:tri("жоспарланған","запланирован","scheduled"),confirmed:tri("расталды","подтверждён","confirmed"),cancelled:tri("болдырылмады","отменён","cancelled"),
+    pending:tri("күтуде","ожидает","pending"),accepted:tri("қабылданды","принят","accepted"),rejected:tri("қабылданбады","отклонён","rejected")},fs=v=>FS[v]||esc(v);
+  const row=f=>{const rp=(f.reports||[]).find(r=>r.status==="pending");
+    return `<li class="gd-fxadm"><div><b>${esc(f.a)}</b> ${f.status==="confirmed"?`<b>${Number(f.score_a)}:${Number(f.score_b)}</b>`:"vs"} <b>${esc(f.b)}</b> <small class="gd-sub">${esc(f.round||"")} · ${f.at?gdDate(f.at):"—"} · ${fs(f.status)}</small></div>
+    ${(f.reports||[]).map(r=>`<div class="gd-sub">${tri("Есеп","Отчёт","Report")}: ${esc(r.guild)} — ${Number(r.score_a)}:${Number(r.score_b)} · ${fs(r.status)} · <a href="${esc(r.proof_url)}" target="_blank" rel="noopener noreferrer nofollow">${tri("дәлел","доказательство","proof")}</a>${r.note?" · "+esc(r.note):""}</div>`).join("")}
+    ${(f.time_requests||[]).filter(q=>q.status==="pending").map(q=>`<div class="gd-row gd-sub">${tri("Уақыт өтінімі","Запрос переноса","Reschedule")}: ${esc(q.guild)} → ${gdDate(q.at)} · ${esc(q.reason)}
+      <button class="gd-btn pri" data-gd="tr-decide" data-id="${esc(q.id)}" data-ok="1">✓</button><button class="gd-btn bad" data-gd="tr-decide" data-id="${esc(q.id)}" data-ok="0">✕</button></div>`).join("")}
+    ${f.status==="scheduled"?`<div class="gd-row"><form class="gd-row gd-fx-time" data-fx="${esc(f.id)}"><input name="at" type="datetime-local" required value="${loc(f.at)}"><button class="gd-btn">${tri("Уақыт","Время","Time")}</button></form>
+      ${t.status==="ongoing"?`<form class="gd-row gd-fx-confirm" data-fx="${esc(f.id)}"><input name="scoreA" type="number" min="0" max="999" required style="width:64px" value="${rp?Number(rp.score_a):""}" aria-label="A"><input name="scoreB" type="number" min="0" max="999" required style="width:64px" value="${rp?Number(rp.score_b):""}" aria-label="B"><button class="gd-btn pri">${tri("Растау","Подтвердить","Confirm")}</button></form>`:""}
+      <button class="gd-btn bad" data-gd="fx-cancel" data-id="${esc(f.id)}">${tri("Болдырмау","Отменить","Cancel")}</button></div>`:""}</li>`};
+  return `<div class="gd-fxbox"><b>${tri("Турнир торы","Турнирная сетка","Bracket")}</b>${fx.length?`<ul class="gd-list">${fx.map(row).join("")}</ul>`:""}
+    ${appr.length>1?`<form class="gd-form gd-row gd-fx-new" data-t="${esc(t.id)}">${sel("guildA","A")}${sel("guildB","B")}<input name="round" maxlength="60" placeholder="${tri("Тур","Тур","Round")}" style="width:90px"><input name="at" type="datetime-local"><button class="gd-btn pri">${tri("Матч қосу","Добавить матч","Add match")}</button></form>`:""}</div>`;
 }
 function gdTourAdminHtml(a){
   const g=GD.game,dt=`type="datetime-local"`;
-  const regRow=(t,r)=>`<li><span>${esc(r.guild.name)} <span class="gd-role">${esc(r.status)}${r.place?" · #"+Number(r.place):""}</span></span>${t.status==="registration"&&r.status==="pending"?`<span class="gd-row"><button class="gd-btn pri" data-gd="t-decide" data-reg="${esc(r.id)}" data-ok="1">✓</button><button class="gd-btn bad" data-gd="t-decide" data-reg="${esc(r.id)}" data-ok="0">✕</button></span>`:""}</li>`;
+  const regRow=(t,r)=>`<li><span>${esc(r.guild.name)} <span class="gd-role">${({pending:tri("күтуде","ожидает","pending"),approved:tri("қабылданды","принята","approved"),rejected:tri("қабылданбады","отклонена","rejected"),withdrawn:tri("қайтарылды","отозвана","withdrawn")})[r.status]||esc(r.status)}${r.place?" · #"+Number(r.place):""}</span></span>${t.status==="registration"&&r.status==="pending"?`<span class="gd-row"><button class="gd-btn pri" data-gd="t-decide" data-reg="${esc(r.id)}" data-ok="1">✓</button><button class="gd-btn bad" data-gd="t-decide" data-reg="${esc(r.id)}" data-ok="0">✕</button></span>`:""}</li>`;
   const tRow=t=>{const appr=(t.registrations||[]).filter(r=>r.status==="approved");
     const btns=[t.status==="draft"&&["registration",tri("Тіркеуді ашу","Открыть регистрацию","Open registration")],t.status==="registration"&&["ongoing",tri("Бастау","Начать","Start")],
       t.status==="registration"&&["draft",tri("Жобаға қайтару","В черновик","Back to draft")],["draft","registration","ongoing"].includes(t.status)&&["cancelled",tri("Болдырмау","Отменить","Cancel")]].filter(Boolean);
@@ -6525,6 +6575,7 @@ function gdTourAdminHtml(a){
       ${["draft","registration"].includes(t.status)?(()=>{const inT=new Set((t.registrations||[]).filter(r=>["pending","approved"].includes(r.status)).map(r=>r.guild.id));const free=(a.guilds||[]).filter(x=>!inT.has(x.id));
         return free.length?`<form class="gd-form gd-row gd-t-add" data-t="${esc(t.id)}"><select name="guildId" required aria-label="${tri("Гильдия","Гильдия","Guild")}"><option value="">${tri("Гильдияны тізімнен қосу…","Добавить гильдию из списка…","Add a guild from the list…")}</option>${free.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select><button class="gd-btn pri">${tri("Қосу","Добавить","Add")}</button></form>`:""})():""}
       ${(t.matches||[]).length?`<ul class="gd-list">${t.matches.map(m=>`<li><span>${m.round?`<small class="gd-sub">${esc(m.round)}</small> `:""}${esc(m.a)} <b>${Number(m.score_a)}:${Number(m.score_b)}</b> ${esc(m.b)}</span>${t.status==="ongoing"?`<button class="gd-btn bad" data-gd="m-del" data-id="${esc(m.id)}" aria-label="${tri("Өшіру","Удалить","Delete")}">✕</button>`:""}</li>`).join("")}</ul>`:""}
+      ${["registration","ongoing"].includes(t.status)?gdFxAdminHtml(t,appr):""}
       ${t.status==="ongoing"&&appr.length>1?`<form class="gd-form gd-row gd-t-match" data-t="${esc(t.id)}">${["guildA","guildB"].map((n,i)=>`<select name="${n}" required aria-label="${i?"B":"A"}"><option value="">${i?"B":"A"}</option>${appr.map(r=>`<option value="${esc(r.guild.id)}">${esc(r.guild.name)}</option>`).join("")}</select>`).join("")}
         <input name="scoreA" type="number" min="0" max="999" required style="width:70px" aria-label="A"><input name="scoreB" type="number" min="0" max="999" required style="width:70px" aria-label="B"><input name="round" maxlength="60" placeholder="${tri("Тур (міндетті емес)","Тур (необязательно)","Round (optional)")}"><button class="gd-btn pri">${tri("Матчты енгізу","Внести матч","Record match")}</button></form>`:""}
       ${t.status==="ongoing"&&appr.length?`<form class="gd-form gd-t-results" data-t="${esc(t.id)}"><p class="gd-sub">${tri("Орындарды енгізіңіз (1 — жеңімпаз). Бос қалдырылған гильдия орынсыз қалады.","Укажите места (1 — победитель). Пустые — без места.","Enter places (1 = winner). Blank = no place.")}</p>
@@ -6568,25 +6619,35 @@ function gdProfileHtml(slug){
 }
 function gdManageHtml(slug){
   const {guild:g}=GD.prof[slug],m=GD.manage[slug]||{members:[],applications:[]};
+  const own=gdOwner(),P=new Set((m.permissions&&m.permissions.perms)||[]),can=k=>own||P.has(k),dis=k=>can(k)?"":" disabled";
   const memberRow=x=>`<li><span>${esc(x.name)} <span class="gd-role ${x.role}">${gdRole(x.role)}</span></span><span class="gd-row">${x.role==="leader"?"":`
-    ${x.role==="member"?`<button class="gd-btn" data-gd="member" data-act="promote" data-acc="${esc(x.account_id)}">${tri("Орынбасар ету","Назначить замом","Make deputy")}</button>`:`<button class="gd-btn" data-gd="member" data-act="demote" data-acc="${esc(x.account_id)}">${tri("Мүше ету","Сделать участником","Make member")}</button>`}
+    ${!can("deputy")?"":x.role==="member"?`<button class="gd-btn" data-gd="member" data-act="promote" data-acc="${esc(x.account_id)}">${tri("Орынбасар ету","Назначить замом","Make deputy")}</button>`:`<button class="gd-btn" data-gd="member" data-act="demote" data-acc="${esc(x.account_id)}">${tri("Мүше ету","Сделать участником","Make member")}</button>`}
     <button class="gd-btn" data-gd="transfer" data-acc="${esc(x.account_id)}" data-name="${esc(x.name)}">${tri("Басшылықты беру","Передать лидерство","Transfer leadership")}</button>
-    <button class="gd-btn bad" data-gd="member" data-act="remove" data-acc="${esc(x.account_id)}" data-name="${esc(x.name)}">${tri("Шығару","Исключить","Remove")}</button>`}</span></li>`;
-  return `<p><a class="gd-btn" href="#guilds/${esc(g.slug)}">← ${esc(g.name)}</a></p><h1>${gdT.manage()}: ${esc(g.name)}</h1>
+    ${can("members")?`<button class="gd-btn bad" data-gd="member" data-act="remove" data-acc="${esc(x.account_id)}" data-name="${esc(x.name)}">${tri("Шығару","Исключить","Remove")}</button>`:""}`}</span></li>`;
+  const PL={edit_logo:tri("Логотип","Логотип","Logo"),edit_banner:tri("Баннер","Баннер","Banner"),edit_description:tri("Сипаттама","Описание","Description"),edit_color:tri("Негізгі түс","Цвет","Color"),
+    members:tri("Мүшелерді басқару","Управление участниками","Manage members"),applications:tri("Өтінім қабылдау","Принимать заявки","Accept applications"),deputy:tri("Орынбасар тағайындау","Назначать замов","Appoint deputies"),
+    tournaments:tri("Турнирге қатысу","Участие в турнирах","Join tournaments"),withdraw:tri("Тіркеуді қайтару","Отзыв регистрации","Withdraw registration"),match_reports:tri("Матч нәтижесі мен дәлел","Результаты и доказательства","Match results & proof"),reschedule:tri("Матч уақытына өтінім","Запрос переноса матча","Reschedule requests")};
+  const allP=(m.permissions&&m.permissions.all)||Object.keys(PL);
+  const permBox=own&&m.permissions&&m.permissions.leader?`<div class="gd-box" style="margin-top:14px"><h2>${tri("Owner: басшы құқықтары","Владелец: права лидера","Owner: leader permissions")}</h2>
+    <form id="gd-perms" class="gd-form gd-perms" data-id="${esc(g.id)}">${allP.map(k=>`<label class="gd-check"><input type="checkbox" name="${esc(k)}" ${P.has(k)?"checked":""}> ${PL[k]||esc(k)}</label>`).join("")}
+    <p class="gd-sub">${tri("Басшы өзіне рейтинг ұпайын қоса алмайды, нәтижені түпкілікті растай алмайды және торды өзгерте алмайды — бұл тек Owner құқығы.","Лидер не может начислять себе очки, окончательно утверждать результат и менять сетку — это только права владельца.","Leaders cannot add rating points, finalize results or edit the bracket — owner only.")}</p>
+    <button class="gd-btn pri">${tri("Құқықтарды сақтау","Сохранить права","Save permissions")}</button></form></div>`:"";
+  const limited=!own&&allP.some(k=>!P.has(k))?`<div class="gd-note">${tri("Owner кейбір құқықтарды шектеген. Шектелген әрекеттер көрсетілмейді.","Владелец ограничил некоторые права. Недоступные действия скрыты.","The owner restricted some permissions. Unavailable actions are hidden.")}</div>`:"";
+  return `<p><a class="gd-btn" href="#guilds/${esc(g.slug)}">← ${esc(g.name)}</a></p><h1>${gdT.manage()}: ${esc(g.name)}</h1>${limited}
   <div class="gd-cols"><div class="gd-box"><h2>${tri("Профиль","Профиль","Profile")}</h2>
-  <form id="gd-profile" class="gd-form" data-id="${esc(g.id)}">
-   <label>${tri("Атауы","Название","Name")}<input name="name" required minlength="2" maxlength="60" value="${esc(g.name)}"></label>
-   <label>${tri("Сипаттама","Описание","Description")}<textarea name="description" rows="4" maxlength="1000">${esc(g.description)}</textarea></label>
-   <label>Telegram<input name="telegramUrl" maxlength="140" placeholder="https://t.me/..." value="${esc(g.telegram_url||"")}"></label>
-   <label>${tri("Негізгі түс","Основной цвет","Accent color")}<input name="accentColor" type="color" value="${esc(gdColor(g.accent_color)||"#ffdc84")}"></label>
-   <button class="gd-btn pri">${tri("Сақтау","Сохранить","Save")}</button></form>
-  <h2 style="margin-top:18px">${tri("Суреттер","Изображения","Images")}</h2>
-  <div class="gd-form"><label>${tri("Логотип (512×512, ≤1 МБ)","Логотип (512×512, ≤1 МБ)","Logo (512×512, ≤1 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="logo" data-id="${esc(g.id)}"></label>
-  <label>${tri("Баннер (1920×640, ≤3 МБ)","Баннер (1920×640, ≤3 МБ)","Banner (1920×640, ≤3 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="banner" data-id="${esc(g.id)}"></label></div></div>
+  ${can("edit_description")||can("edit_color")?`<form id="gd-profile" class="gd-form" data-id="${esc(g.id)}">
+   <label>${tri("Атауы","Название","Name")}<input name="name" required minlength="2" maxlength="60" value="${esc(g.name)}"${dis("edit_description")}></label>
+   <label>${tri("Сипаттама","Описание","Description")}<textarea name="description" rows="4" maxlength="1000"${dis("edit_description")}>${esc(g.description)}</textarea></label>
+   <label>Telegram<input name="telegramUrl" maxlength="140" placeholder="https://t.me/..." value="${esc(g.telegram_url||"")}"${dis("edit_description")}></label>
+   <label>${tri("Негізгі түс","Основной цвет","Accent color")}<input name="accentColor" type="color" value="${esc(gdColor(g.accent_color)||"#ffdc84")}"${dis("edit_color")}></label>
+   ${can("edit_description")||can("edit_color")?`<button class="gd-btn pri">${tri("Сақтау","Сохранить","Save")}</button>`:""}</form>`:""}
+  ${can("edit_logo")||can("edit_banner")?`<h2 style="margin-top:18px">${tri("Суреттер","Изображения","Images")}</h2>`:""}
+  <div class="gd-form">${can("edit_logo")?`<label>${tri("Логотип (512×512, ≤1 МБ)","Логотип (512×512, ≤1 МБ)","Logo (512×512, ≤1 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="logo" data-id="${esc(g.id)}"></label>`:""}
+  ${can("edit_banner")?`<label>${tri("Баннер (1920×640, ≤3 МБ)","Баннер (1920×640, ≤3 МБ)","Banner (1920×640, ≤3 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="banner" data-id="${esc(g.id)}"></label>`:""}</div></div>
   <div class="gd-box"><h2>${tri("Өтініштер","Заявки","Applications")} (${m.applications.length})</h2>
-  ${m.applications.length?`<ul class="gd-list">${m.applications.map(a=>`<li><span>${esc(a.name)}${a.message?`<br><small class="gd-sub">${esc(a.message)}</small>`:""}</span><span class="gd-row">
-   <button class="gd-btn pri" data-gd="decide" data-app="${esc(a.id)}" data-ok="1">✓</button><button class="gd-btn bad" data-gd="decide" data-app="${esc(a.id)}" data-ok="0">✕</button></span></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Жаңа өтініш жоқ","Новых заявок нет","No new applications")}</p>`}
-  <h2 style="margin-top:16px">${tri("Мүшелер","Участники","Members")}</h2><ul class="gd-list">${m.members.map(memberRow).join("")}</ul></div></div>`;
+  ${m.applications.length?`<ul class="gd-list">${m.applications.map(a=>`<li><span>${esc(a.name)}${a.message?`<br><small class="gd-sub">${esc(a.message)}</small>`:""}</span>${can("applications")?`<span class="gd-row">
+   <button class="gd-btn pri" data-gd="decide" data-app="${esc(a.id)}" data-ok="1">✓</button><button class="gd-btn bad" data-gd="decide" data-app="${esc(a.id)}" data-ok="0">✕</button></span>`:""}</li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Жаңа өтініш жоқ","Новых заявок нет","No new applications")}</p>`}
+  <h2 style="margin-top:16px">${tri("Мүшелер","Участники","Members")}</h2><ul class="gd-list">${m.members.map(memberRow).join("")}</ul></div></div>${permBox}`;
 }
 function gdAdminHtml(gm){
   const games=GD.adminGames||[];const own=(GD.admin||[]).filter(x=>!gm||x.game===gm.name);
@@ -6608,11 +6669,13 @@ document.addEventListener("click",e=>{
   const sw=e.target.closest("[data-gd-game],[data-gd-tab]");
   if(sw&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.button===0){e.preventDefault();
     if(sw.dataset.gdGame)return gdSwitch(sw.dataset.gdGame,GD.tab);return gdSwitch(GD.game,sw.dataset.gdTab)}
-  const b=e.target.closest("[data-gd^='t-'],[data-gd^='m-'],[data-gd^='r-'],[data-gd='f-approve']");if(!b)return;const d=b.dataset;
+  const b=e.target.closest("[data-gd^='t-'],[data-gd^='m-'],[data-gd^='r-'],[data-gd^='fx-'],[data-gd^='tr-'],[data-gd='f-approve']");if(!b)return;const d=b.dataset;
   if(d.gd==="t-register"&&confirm(tri("Гильдияңызды осы турнирге тіркейсіз бе? Қатысу тегін.","Зарегистрировать гильдию на турнир? Участие бесплатно.","Register your guild? Entry is free.")))
     return gdDo(()=>api("POST",`/api/tournaments/${d.t}/register`,{guildId:d.g}),tri("Тіркелді","Зарегистрировано","Registered"));
   if(d.gd==="t-withdraw"&&confirm(tri("Тіркеуді қайтарып алу керек пе? Құрам өшіріледі.","Отозвать регистрацию? Состав будет удалён.","Withdraw? The roster will be cleared.")))
     return gdDo(()=>api("POST",`/api/tournaments/registrations/${d.reg}/withdraw`,{}),"✓");
+  if(d.gd==="fx-cancel"&&confirm(tri("Матч болдырылмасын ба?","Отменить матч?","Cancel this match?")))return gdDo(()=>api("POST",`/api/admin/tournaments/fixtures/${d.id}/cancel`,{},true),"✓");
+  if(d.gd==="tr-decide")return gdDo(()=>api("POST",`/api/admin/tournaments/time-requests/${d.id}/decide`,{approve:d.ok==="1"},true),"✓");
   if(d.gd==="r-full"){GD.ratingFull=GD.ratingFull===GD.game?null:GD.game;return gdPaint(gdHubHtml())}
   if(d.gd==="m-del"&&confirm(tri("Матч өшірілсін бе?","Удалить матч?","Delete this match?")))return gdDo(()=>api("DELETE",`/api/admin/tournaments/matches/${d.id}`,null,true),"✓");
   if(d.gd==="t-decide")return gdDo(()=>api("POST",`/api/admin/tournaments/registrations/${d.reg}/decide`,{approve:d.ok==="1"},true),"✓");
@@ -6627,6 +6690,22 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("submit",e=>{
   const f=e.target;
+  const iso=v=>v?new Date(v).toISOString():null;
+  if(f.id==="gd-perms"){e.preventDefault();const perms=[...f.querySelectorAll("input[type=checkbox]:checked")].map(x=>x.name);
+    return gdDo(()=>api("POST",`/api/admin/guilds/${f.dataset.id}/leader-permissions`,{perms},true),tri("Құқықтар сақталды","Права сохранены","Permissions saved"))}
+  if(f.classList.contains("gd-fx-report")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
+    if(!confirm(tri("Нәтиже Owner-ге растауға жіберіледі. Түпкілікті нәтижені тек Owner бекітеді.","Результат уйдёт владельцу на подтверждение.","The result goes to the owner for confirmation.")))return;
+    return gdDo(()=>api("POST",`/api/tournaments/fixtures/${f.dataset.fx}/report`,{guildId:f.dataset.g,scoreA:Number(o.scoreA),scoreB:Number(o.scoreB),proofUrl:o.proofUrl,note:o.note}),tri("Есеп жіберілді","Отчёт отправлен","Report sent"))}
+  if(f.classList.contains("gd-fx-treq")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
+    return gdDo(()=>api("POST",`/api/tournaments/fixtures/${f.dataset.fx}/time-request`,{guildId:f.dataset.g,at:iso(o.at),reason:o.reason}),tri("Өтінім жіберілді","Запрос отправлен","Request sent"))}
+  if(f.classList.contains("gd-fx-new")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
+    if(o.guildA===o.guildB)return toast(tri("Екі түрлі гильдия таңдаңыз","Выберите две разные гильдии","Pick two different guilds"),true);
+    return gdDo(()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/fixtures`,{guildA:o.guildA,guildB:o.guildB,round:o.round,at:iso(o.at)},true),tri("Матч қосылды, басшыларға хабар кетеді","Матч добавлен, лидеры получат уведомление","Match added, leaders will be notified"))}
+  if(f.classList.contains("gd-fx-time")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
+    return gdDo(()=>api("PUT",`/api/admin/tournaments/fixtures/${f.dataset.fx}/time`,{at:iso(o.at)},true),tri("Уақыт өзгерді, басшыларға хабар кетеді","Время изменено, лидеры получат уведомление","Time changed, leaders notified"))}
+  if(f.classList.contains("gd-fx-confirm")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
+    if(!confirm(tri(`Нәтиже ${o.scoreA}:${o.scoreB} түпкілікті расталсын ба?`,`Окончательно подтвердить ${o.scoreA}:${o.scoreB}?`,`Finalize ${o.scoreA}:${o.scoreB}?`)))return;
+    return gdDo(()=>api("POST",`/api/admin/tournaments/fixtures/${f.dataset.fx}/confirm`,{scoreA:Number(o.scoreA),scoreB:Number(o.scoreB)},true),"✓")}
   if(f.classList.contains("gd-t-add")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
     return gdDo(()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/guilds`,{guildId:o.guildId},true),tri("Гильдия қосылды","Гильдия добавлена","Guild added"))}
   if(f.classList.contains("gd-t-match")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
