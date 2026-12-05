@@ -26,6 +26,12 @@ drop function if exists public.a782_decide_application(uuid, text, uuid, boolean
 drop function if exists public.a782_withdraw_application(uuid, uuid);
 drop function if exists public.a782_apply_to_guild(uuid, uuid, text);
 drop function if exists public.a782_set_guild_media(uuid, text, uuid, text, text);
+drop function if exists public.a782_media_cleanup_result(bigint, boolean, text);
+drop function if exists public.a782_media_cleanup_claim(int);
+drop function if exists public.a782_media_cleanup_enqueue(text, text, int);
+drop function if exists public.a782_media_prefix();
+drop table if exists public.guild_media_cleanup;
+drop table if exists public.a782_settings;
 drop function if exists public.a782_update_guild_profile(uuid, text, uuid, text, text, text, text);
 drop function if exists public.a782_set_alliance(uuid, uuid, boolean, text);
 drop function if exists public.a782_set_guild_status(uuid, uuid, text, text, timestamptz);

@@ -267,7 +267,115 @@ begin
 end;
 $$;
 
--- ---------- 10. Басшы/иесі: логотип не баннер (бұрынғы сілтемені қайтарады — сервер ескі файлды өшіреді) ----------
+-- ---------- 10. Storage мекенжайы және медиа тазалау кезегі ----------
+-- Нақты Supabase жобасының мекенжайы (мыс. https://abcdefghijklmnopqrst.supabase.co). Бапталмаса, сурет орнатылмайды.
+create table if not exists public.a782_settings (
+  key text primary key check (key in ('storage_origin')),
+  value text not null,
+  updated_at timestamptz not null default now(),
+  constraint a782_settings_storage_origin check (key <> 'storage_origin' or value ~ '^https://[a-z0-9]{20}\.supabase\.co$')
+);
+
+-- Өшірілуі керек файлдар: сурет ауыстырылғанда/алынғанда ескі файл осы транзакцияда кезекке түседі (жоғалмайды)
+create table if not exists public.guild_media_cleanup (
+  id bigint generated always as identity primary key,
+  object_path text not null unique check (object_path ~ '^guilds/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(logo|banner)-[a-f0-9]{16,64}\.(png|jpg|webp)$'),
+  reason text not null check (reason in ('replaced', 'removed', 'rejected', 'uncertain')),
+  attempts int not null default 0 check (attempts >= 0),
+  next_attempt_at timestamptz not null default now(),
+  state text not null default 'pending' check (state in ('pending', 'failed')),
+  last_error text,
+  created_at timestamptz not null default now()
+);
+create index if not exists guild_media_cleanup_due on public.guild_media_cleanup (next_attempt_at) where state = 'pending';
+
+-- Бекітілген мекенжай + guild-media bucket префиксі (бапталмаса NULL)
+create or replace function public.a782_media_prefix()
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select value || '/storage/v1/object/public/guild-media/' from public.a782_settings where key = 'storage_origin'
+$$;
+
+-- Сервер: жаңа файл SQL-де қабылданбаса (rejected) не нәтижесі белгісіз болса (uncertain) кезекке қояды
+create or replace function public.a782_media_cleanup_enqueue(p_path text, p_reason text, p_delay_seconds int)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if p_reason is null or p_reason not in ('rejected', 'uncertain') then
+    raise exception 'Себеп дұрыс емес' using errcode = '22023';
+  end if;
+  if p_delay_seconds is null or p_delay_seconds < 0 or p_delay_seconds > 86400 then
+    raise exception 'Кідіріс 0–86400 секунд' using errcode = '22023';
+  end if;
+  insert into public.guild_media_cleanup (object_path, reason, next_attempt_at)
+  values (p_path, p_reason, now() + make_interval(secs => p_delay_seconds))
+  on conflict (object_path) do nothing;
+end;
+$$;
+
+-- Жұмысшы: мерзімі жеткен жазбаларды алады (бірнеше сервер бір жазбаны қатар алмайды; 10 минуттық жалға)
+-- Қазір қолданыстағы файл ешқашан өшірілмейді: ондай жазба кезектен алынып тасталады.
+create or replace function public.a782_media_cleanup_claim(p_limit int)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v jsonb;
+begin
+  if p_limit is null or p_limit < 1 or p_limit > 100 then
+    raise exception 'Шек 1–100' using errcode = '22023';
+  end if;
+  delete from public.guild_media_cleanup c
+  where c.state = 'pending'
+    and exists (select 1 from public.guilds g
+                where right(g.logo_url, length(c.object_path) + 1) = '/' || c.object_path
+                   or right(g.banner_url, length(c.object_path) + 1) = '/' || c.object_path);
+  with due as (
+    select c.id from public.guild_media_cleanup c
+    where c.state = 'pending' and c.next_attempt_at <= now()
+    order by c.next_attempt_at
+    limit p_limit
+    for update skip locked
+  ), upd as (
+    update public.guild_media_cleanup c
+    set attempts = c.attempts + 1, next_attempt_at = now() + interval '10 minutes'
+    from due where c.id = due.id
+    returning c.id, c.object_path
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'path', object_path) order by id), '[]'::jsonb) into v from upd;
+  return v;
+end;
+$$;
+
+-- Жұмысшы: нәтиже. Сәтті → жазба өшеді. Сәтсіз → кідіріс екі есе өседі (ең көбі 24 сағ), 12 сәтсіздіктен кейін 'failed'.
+create or replace function public.a782_media_cleanup_result(p_id bigint, p_ok boolean, p_error text)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if p_id is null or p_ok is null then
+    raise exception 'Дерек жетіспейді' using errcode = '22023';
+  end if;
+  if p_ok then
+    delete from public.guild_media_cleanup where id = p_id;
+  else
+    update public.guild_media_cleanup
+    set last_error = left(coalesce(p_error, 'unknown'), 300),
+        next_attempt_at = now() + least(make_interval(mins => power(2, least(attempts, 11))::int), interval '24 hours'),
+        state = case when attempts >= 12 then 'failed' else 'pending' end
+    where id = p_id;
+  end if;
+end;
+$$;
+
+-- ---------- 10а. Басшы/иесі: логотип не баннер (бұрынғы файл өшіру кезегіне түседі) ----------
 create or replace function public.a782_set_guild_media(p_actor uuid, p_actor_kind text, p_guild uuid, p_kind text, p_url text)
 returns text
 language plpgsql
@@ -275,15 +383,22 @@ set search_path = ''
 as $$
 declare
   v_old text;
+  v_prefix text;
 begin
   perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
   if p_kind is null or p_kind not in ('logo', 'banner') then
     raise exception 'Сурет түрі дұрыс емес' using errcode = '22023';
   end if;
-  -- Тек сервер құрған жол: осы гильдияның UUID папкасы, тиісті түр, кездейсоқ атау. Еркін URL қабылданбайды.
-  if p_url is not null and p_url !~ ('^https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/guild-media/guilds/'
-       || p_guild::text || '/' || p_kind || '-[a-f0-9]{16,64}\.(png|jpg|webp)$') then
-    raise exception 'Сурет сілтемесі тек осы гильдияның Storage папкасынан болуы керек' using errcode = '23514';
+  v_prefix := public.a782_media_prefix();
+  -- Тек біздің жобаның Storage хосты + guild-media bucket + осы гильдияның UUID папкасы + тиісті түр + кездейсоқ атау
+  if p_url is not null then
+    if v_prefix is null then
+      raise exception 'Storage мекенжайы бапталмаған (a782_settings.storage_origin)' using errcode = '55000';
+    end if;
+    if left(p_url, length(v_prefix)) <> v_prefix
+       or substr(p_url, length(v_prefix) + 1) !~ ('^guilds/' || p_guild::text || '/' || p_kind || '-[a-f0-9]{16,64}\.(png|jpg|webp)$') then
+      raise exception 'Сурет сілтемесі тек осы гильдияның Storage папкасынан болуы керек' using errcode = '23514';
+    end if;
   end if;
   if p_kind = 'logo' then
     select logo_url into v_old from public.guilds where id = p_guild and status <> 'archived' for update;
@@ -295,6 +410,13 @@ begin
     update public.guilds set banner_url = p_url where id = p_guild;
   else
     raise exception 'Сурет түрі дұрыс емес' using errcode = '22023';
+  end if;
+  -- Ескі файл осы транзакцияда кезекке түседі (тек біздің bucket-тағы, осы гильдияның жолы болса)
+  if v_old is not null and v_old is distinct from p_url and v_prefix is not null and left(v_old, length(v_prefix)) = v_prefix
+     and substr(v_old, length(v_prefix) + 1) ~ ('^guilds/' || p_guild::text || '/(logo|banner)-[a-f0-9]{16,64}\.(png|jpg|webp)$') then
+    insert into public.guild_media_cleanup (object_path, reason)
+    values (substr(v_old, length(v_prefix) + 1), case when p_url is null then 'removed' else 'replaced' end)
+    on conflict (object_path) do nothing;
   end if;
   insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
   values (p_actor, p_actor_kind, 'guild.media_updated', 'guild', p_guild::text, jsonb_build_object('kind', p_kind));
@@ -594,6 +716,12 @@ $$;
 alter table public.games enable row level security;
 revoke all on table public.games from anon, authenticated, service_role;
 grant select, insert, update, delete on table public.games to service_role;
+alter table public.a782_settings enable row level security;
+revoke all on table public.a782_settings from anon, authenticated, service_role;
+grant select, insert, update on table public.a782_settings to service_role;
+alter table public.guild_media_cleanup enable row level security;
+revoke all on table public.guild_media_cleanup from anon, authenticated, service_role;
+grant select, insert, update, delete on table public.guild_media_cleanup to service_role;
 
 do $$
 declare f text;
@@ -607,6 +735,10 @@ begin
     'public.a782_set_alliance(uuid, uuid, boolean, text)',
     'public.a782_update_guild_profile(uuid, text, uuid, text, text, text, text)',
     'public.a782_set_guild_media(uuid, text, uuid, text, text)',
+    'public.a782_media_prefix()',
+    'public.a782_media_cleanup_enqueue(text, text, int)',
+    'public.a782_media_cleanup_claim(int)',
+    'public.a782_media_cleanup_result(bigint, boolean, text)',
     'public.a782_apply_to_guild(uuid, uuid, text)',
     'public.a782_withdraw_application(uuid, uuid)',
     'public.a782_decide_application(uuid, text, uuid, boolean)',

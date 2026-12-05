@@ -39,7 +39,10 @@ function storage(dir) {
           s[key] = { size: buf.length, contentType: opts?.contentType }; write(s);
           return { data: { path: p }, error: null };
         },
-        async remove(paths) { const s = read(); for (const p of paths) delete s[bucket + "/" + p]; write(s); return { data: paths, error: null }; }
+        async remove(paths) {
+          if (fs.existsSync(path.join(dir, "storage-remove-fail"))) return { data: null, error: { message: "storage 503" } }; // тест: Storage істен шықты
+          const s = read(); for (const p of paths) delete s[bucket + "/" + p]; write(s); return { data: paths, error: null };
+        }
       };
     }
   };

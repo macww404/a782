@@ -3,6 +3,7 @@
 -- Тест Telegram ID-лері: 999999990000001…009. Басында базада жоқ екені тексеріледі.
 -- =====================================================================
 create temp table t_results (n serial, name text, ok boolean, detail text) on commit drop;
+insert into public.a782_settings (key, value) values ('storage_origin', 'https://abcdefghijklmnopqrst.supabase.co') on conflict (key) do update set value = excluded.value;
 
 -- Орындалуы керек әрекет
 create function pg_temp.ok(p_name text, p_sql text) returns void language plpgsql as $f$
@@ -161,8 +162,8 @@ select pg_temp.fails('2б. Басқа гильдияның басшысы өзг
 select pg_temp.fails('2в. Белгісіз рөл өзгерте алмайды', $$select public.a782_update_guild_profile(pg_temp.acc(1), 'bot', pg_temp.gid('test-g1'), 'Hack', '', '', '')$$, '42501');
 select pg_temp.fails('2г. Түс тек #RRGGBB', $$select public.a782_update_guild_profile(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'Test G1 Pro', '', '', 'red')$$, '23514');
 select pg_temp.ok('2д. Иесі кез келген гильдияны өзгертеді', $$select public.a782_update_guild_profile(null, 'owner', pg_temp.gid('test-g2'), 'Test G2 Pro', '', '', '#22C55E')$$);
-select pg_temp.ok('2е. Басшы логотип орнатады', $$select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-aaaaaaaaaaaaaaaa.png')$$);
-select pg_temp.is_true('2ж. Ауыстырғанда бұрынғы сілтеме қайтарылады (ескі файлды өшіру үшін)', $$(select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-bbbbbbbbbbbbbbbb.png')) like '%/logo-aaaaaaaaaaaaaaaa.png'$$);
+select pg_temp.ok('2е. Басшы логотип орнатады', $$select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-aaaaaaaaaaaaaaaa.png')$$);
+select pg_temp.is_true('2ж. Ауыстырғанда бұрынғы сілтеме қайтарылады (ескі файлды өшіру үшін)', $$(select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-bbbbbbbbbbbbbbbb.png')) like '%/logo-aaaaaaaaaaaaaaaa.png'$$);
 select pg_temp.fails('2з. Басқа басшы суретті өзгерте алмайды', $$select public.a782_set_guild_media(pg_temp.acc(2), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'https://example.com/b.png')$$, '42501');
 select pg_temp.fails('2и. http сілтеме қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'http://example.com/b.png')$$, '23514');
 select pg_temp.fails('2к. Белгісіз сурет түрі', $$select public.a782_set_guild_media(pg_temp.acc(1), 'guild_leader', pg_temp.gid('test-g1'), 'avatar', 'https://example.com/b.png')$$, '22023');
@@ -265,7 +266,7 @@ select pg_temp.ok('9.3. Басшы 12-ні қабылдады', $$select public.
 -- 9а. Бұғатталған басшы (1, 3-мәселе)
 select pg_temp.ok('9а. Басшы 10 бұғатталды', $$update public.accounts set status = 'blocked' where id = pg_temp.acc(10)$$);
 select pg_temp.fails('9а1. Бұғатталған басшы профильді өзгерте алмайды', $$select public.a782_update_guild_profile(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'), 'Hack', '', '', '')$$, '42501');
-select pg_temp.fails('9а2. Бұғатталған басшы суретті өзгерте алмайды', $$select public.a782_set_guild_media(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g5') || '/logo-cccccccccccccccc.png')$$, '42501');
+select pg_temp.fails('9а2. Бұғатталған басшы суретті өзгерте алмайды', $$select public.a782_set_guild_media(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g5') || '/logo-cccccccccccccccc.png')$$, '42501');
 select pg_temp.fails('9а3. Бұғатталған басшы мүшені шығара алмайды', $$select public.a782_manage_member(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'), pg_temp.acc(12), 'remove', '')$$, '42501');
 select pg_temp.fails('9а4. Бұғатталған басшы өтінімді қарай алмайды', $$select public.a782_decide_application(pg_temp.acc(10), 'guild_leader', pg_temp.app(13, 'test-g5'), true)$$, '42501');
 select pg_temp.fails('9а5. Бұғатталған басшы басқару деректерін көре алмайды', $$select public.a782_guild_manage_view(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'))$$, '42501');
@@ -288,7 +289,7 @@ select pg_temp.fails('9в1. Басшы өтінімді қабылдай алм�
 select pg_temp.fails('9в2. Иесі де тоқтатылған гильдияға мүше қабылдамайды', $$select public.a782_decide_application(null, 'owner', pg_temp.app(14, 'test-g5'), true)$$, 'P0001');
 select pg_temp.fails('9в3. Басшы орынбасар тағайындай алмайды', $$select public.a782_manage_member(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'), pg_temp.acc(12), 'promote', '')$$, 'P0001');
 select pg_temp.fails('9в4. Басшы профильді өзгерте алмайды', $$select public.a782_update_guild_profile(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'), 'Test G5 X', '', '', '')$$, 'P0001');
-select pg_temp.fails('9в5. Басшы суретті өзгерте алмайды', $$select public.a782_set_guild_media(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g5') || '/logo-cccccccccccccccc.png')$$, 'P0001');
+select pg_temp.fails('9в5. Басшы суретті өзгерте алмайды', $$select public.a782_set_guild_media(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g5') || '/logo-cccccccccccccccc.png')$$, 'P0001');
 select pg_temp.fails('9в6. Басшы басшылықты ауыстыра алмайды', $$select public.a782_transfer_guild_leadership(pg_temp.gid('test-g5'), pg_temp.acc(12), pg_temp.acc(10), 'guild_leader', 'Тест')$$, 'P0001');
 select pg_temp.ok('9в7. Басшы өтінімнен бас тартады', $$select public.a782_decide_application(pg_temp.acc(10), 'guild_leader', pg_temp.app(15, 'test-g5'), false)$$);
 select pg_temp.ok('9в8. Басшы басқару деректерін көреді', $$select public.a782_guild_manage_view(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'))$$);
@@ -305,20 +306,20 @@ select pg_temp.fails('9д2. Иесі де мүшені шығара алмайд
 select pg_temp.fails('9д3. Иесі орынбасар тағайындай алмайды', $$select public.a782_manage_member(null, 'owner', pg_temp.gid('test-g5'), pg_temp.acc(12), 'promote', '')$$, 'P0001');
 select pg_temp.fails('9д4. Өтінімді қарауға болмайды', $$select public.a782_decide_application(null, 'owner', pg_temp.app(14, 'test-g5'), false)$$, 'P0001');
 select pg_temp.fails('9д5. Профильді өзгертуге болмайды', $$select public.a782_update_guild_profile(null, 'owner', pg_temp.gid('test-g5'), 'X', '', '', '')$$, 'P0001');
-select pg_temp.fails('9д6. Суретті өзгертуге болмайды', $$select public.a782_set_guild_media(null, 'owner', pg_temp.gid('test-g5'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g5') || '/logo-cccccccccccccccc.png')$$, 'P0001');
+select pg_temp.fails('9д6. Суретті өзгертуге болмайды', $$select public.a782_set_guild_media(null, 'owner', pg_temp.gid('test-g5'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g5') || '/logo-cccccccccccccccc.png')$$, 'P0001');
 select pg_temp.fails('9д7. Басшылықты ауыстыруға болмайды', $$select public.a782_transfer_guild_leadership(pg_temp.gid('test-g5'), pg_temp.acc(12), null, 'owner', 'Тест')$$, 'P0001');
 select pg_temp.fails('9д8. Telegram ID арқылы да басшы тағайындалмайды', $$select public.a782_admin_set_leader(null, pg_temp.gid('test-g5'), 999999990000014, 'P14', 'Тест')$$, 'P0001');
 select pg_temp.ok('9д9. Басқару деректерін көруге болады', $$select public.a782_guild_manage_view(pg_temp.acc(10), 'guild_leader', pg_temp.gid('test-g5'))$$);
 select pg_temp.is_true('9д10. Архивтегі құрам өзгермеді, 14 мүше болмады', $$(select count(*) from public.guild_members where guild_id = pg_temp.gid('test-g5') and left_at is null) = 2
   and not exists (select 1 from public.guild_members where account_id = pg_temp.acc(14))$$);
 -- 9е. Storage жолы (5-мәселе): тек осы гильдияның UUID папкасы, еркін URL жоқ
-select pg_temp.fails('9е1. Басқа гильдияның папкасы қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g2') || '/logo-dddddddddddddddd.png')$$, '23514');
+select pg_temp.fails('9е1. Басқа гильдияның папкасы қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g2') || '/logo-dddddddddddddddd.png')$$, '23514');
 select pg_temp.fails('9е2. Бөтен сайттың сілтемесі қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://evil.example.com/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-dddddddddddddddd.png')$$, '23514');
-select pg_temp.fails('9е3. ../ арқылы басқа папкаға өту қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/../' || pg_temp.gid('test-g2') || '/logo-dddddddddddddddd.png')$$, '23514');
-select pg_temp.fails('9е4. Логотип орнына баннер файлы қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/banner-dddddddddddddddd.png')$$, '23514');
-select pg_temp.fails('9е5. SVG/басқа кеңейтім қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-dddddddddddddddd.svg')$$, '23514');
-select pg_temp.fails('9е6. Басқа гильдияның басшысы дұрыс жолмен де өзгерте алмайды', $$select public.a782_set_guild_media(pg_temp.acc(2), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/banner-dddddddddddddddd.png')$$, '42501');
-select pg_temp.ok('9е7. Дұрыс жол қабылданады (баннер)', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'https://example.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/banner-dddddddddddddddd.webp')$$);
+select pg_temp.fails('9е3. ../ арқылы басқа папкаға өту қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/../' || pg_temp.gid('test-g2') || '/logo-dddddddddddddddd.png')$$, '23514');
+select pg_temp.fails('9е4. Логотип орнына баннер файлы қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/banner-dddddddddddddddd.png')$$, '23514');
+select pg_temp.fails('9е5. SVG/басқа кеңейтім қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-dddddddddddddddd.svg')$$, '23514');
+select pg_temp.fails('9е6. Басқа гильдияның басшысы дұрыс жолмен де өзгерте алмайды', $$select public.a782_set_guild_media(pg_temp.acc(2), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/banner-dddddddddddddddd.png')$$, '42501');
+select pg_temp.ok('9е7. Дұрыс жол қабылданады (баннер)', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'banner', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/banner-dddddddddddddddd.webp')$$);
 select pg_temp.is_true('9е8. Суретті алып тастау бұрынғы сілтемені қайтарады', $$(select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'banner', null)) like '%/banner-dddddddddddddddd.webp'$$);
 select pg_temp.is_true('9е8б. Баннер өшірілді (келесі сұраныста тексеріледі)', $$(select banner_url from public.guilds where id = pg_temp.gid('test-g1')) is null$$);
 -- 9ж. Рөл тек белгілі мәндерден (6-мәселенің SQL бөлігі; иесін сессиядан анықтау — бэкенд тесттерінде)
@@ -332,6 +333,37 @@ select pg_temp.fails('10а. Шешімсіз (NULL) өтінім қаралма�
 select pg_temp.fails('10б. NULL одақ әрекеті тыйылған', $$select public.a782_set_alliance(null, pg_temp.gid('test-g1'), null, 'x')$$, '22023');
 select pg_temp.fails('10в. Архивтегі гильдия одақтан шығарылмайды', $$select public.a782_set_alliance(null, pg_temp.gid('test-g5'), false, 'Тест')$$, 'P0001');
 select pg_temp.is_true('10г. Архивтегі гильдияның одақ тарихы өзгермеді', $$(select count(*) from public.guild_alliance_memberships where guild_id = pg_temp.gid('test-g5') and left_at is null) = 1$$);
+
+-- ---------- 11. Storage хостын бекіту және медиа тазалау кезегі ----------
+select pg_temp.fails('11а. Баптауға http мекенжай жазылмайды', $$update public.a782_settings set value = 'http://abcdefghijklmnopqrst.supabase.co' where key = 'storage_origin'$$, '23514');
+select pg_temp.fails('11б. Баптауға бөтен домен жазылмайды', $$update public.a782_settings set value = 'https://abcdefghijklmnopqrst.supabase.co.evil.com' where key = 'storage_origin'$$, '23514');
+select pg_temp.fails('11в. Басқа Supabase жобасының хосты қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://zzzzzzzzzzzzzzzzzzzz.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-eeeeeeeeeeeeeeee.png')$$, '23514');
+select pg_temp.fails('11г. Басқа bucket қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/avatars/guilds/' || pg_temp.gid('test-g1') || '/logo-eeeeeeeeeeeeeeee.png')$$, '23514');
+select pg_temp.fails('11д. Жеке (signed) жол қабылданбайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/sign/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-eeeeeeeeeeeeeeee.png')$$, '23514');
+select pg_temp.is_true('11е. Ауыстырылған логотип тазалау кезегінде (replaced)', $$exists (select 1 from public.guild_media_cleanup where object_path = 'guilds/' || pg_temp.gid('test-g1') || '/logo-aaaaaaaaaaaaaaaa.png' and reason = 'replaced' and state = 'pending')$$);
+select pg_temp.is_true('11ж. Алынған баннер тазалау кезегінде (removed)', $$exists (select 1 from public.guild_media_cleanup where object_path = 'guilds/' || pg_temp.gid('test-g1') || '/banner-dddddddddddddddd.webp' and reason = 'removed')$$);
+select pg_temp.fails('11з. Кезекке ../ жолы қойылмайды', $$select public.a782_media_cleanup_enqueue('guilds/' || pg_temp.gid('test-g1') || '/../x/logo-ffffffffffffffff.png', 'rejected', 0)$$, '23514');
+select pg_temp.fails('11и. Кезекке рұқсатсыз себеп қойылмайды', $$select public.a782_media_cleanup_enqueue('guilds/' || pg_temp.gid('test-g1') || '/logo-ffffffffffffffff.png', 'replaced', 0)$$, '22023');
+select pg_temp.ok('11к. Қабылданбаған жаңа файл кезекке қойылады', $$select public.a782_media_cleanup_enqueue('guilds/' || pg_temp.gid('test-g1') || '/logo-ffffffffffffffff.png', 'rejected', 0)$$);
+select pg_temp.ok('11л. Қолданыстағы логотип кезекке түсті (белгісіз нәтиже сценарийі)', $$select public.a782_media_cleanup_enqueue(substr((select logo_url from public.guilds where id = pg_temp.gid('test-g1')), length(public.a782_media_prefix()) + 1), 'uncertain', 0)$$);
+create temp table t_claim on commit drop as select public.a782_media_cleanup_claim(100) as v;
+select pg_temp.is_true('11м. Қолданыстағы файл өшіруге берілмейді және кезектен алынады', $$not exists (select 1 from public.guild_media_cleanup c join public.guilds g on g.id = pg_temp.gid('test-g1') where g.logo_url like '%/' || c.object_path) and position((select substr(logo_url, length(public.a782_media_prefix()) + 1) from public.guilds where id = pg_temp.gid('test-g1')) in (select v::text from t_claim)) = 0$$);
+select pg_temp.is_true('11н. Мерзімі жеткен файлдар беріледі, жалға алынады', $$jsonb_array_length((select v from t_claim)) >= 3 and not exists (select 1 from public.guild_media_cleanup where state = 'pending' and attempts = 0 and next_attempt_at <= now())$$);
+select pg_temp.is_true('11о. Жалға алынғандар қайта берілмейді', $$jsonb_array_length(public.a782_media_cleanup_claim(100)) = 0$$);
+select pg_temp.ok('11п. Сәтсіз өшіру тіркеледі', $$select public.a782_media_cleanup_result(((select v from t_claim)->0->>'id')::bigint, false, 'storage 500')$$);
+select pg_temp.is_true('11р. Сәтсіздіктен кейін кідіріс және қате мәтіні', $$exists (select 1 from public.guild_media_cleanup where id = ((select v from t_claim)->0->>'id')::bigint and state = 'pending' and last_error = 'storage 500' and next_attempt_at > now())$$);
+select pg_temp.ok('11с. Сәтті өшіру', $$select public.a782_media_cleanup_result(((select v from t_claim)->1->>'id')::bigint, true, null)$$);
+select pg_temp.is_true('11т. Сәтті өшірілген жазба кезектен шықты', $$not exists (select 1 from public.guild_media_cleanup where id = ((select v from t_claim)->1->>'id')::bigint)$$);
+update public.guild_media_cleanup set attempts = 12 where id = ((select v from t_claim)->2->>'id')::bigint;
+select pg_temp.ok('11у. 12-сәтсіздік тіркеледі', $$select public.a782_media_cleanup_result(((select v from t_claim)->2->>'id')::bigint, false, 'x')$$);
+select pg_temp.is_true('11ф. 12 сәтсіздіктен кейін failed (шексіз қайталанбайды)', $$(select state from public.guild_media_cleanup where id = ((select v from t_claim)->2->>'id')::bigint) = 'failed'$$);
+select pg_temp.fails('11х. Шек 100-ден аспайды', $$select public.a782_media_cleanup_claim(1000)$$, '22023');
+select pg_temp.denied('11ц. anon кезекті оқи алмайды', 'anon', $$select * from public.guild_media_cleanup$$);
+select pg_temp.denied('11ч. authenticated баптауды оқи алмайды', 'authenticated', $$select * from public.a782_settings$$);
+select pg_temp.denied('11ш. anon кезек функциясын шақыра алмайды', 'anon', $$select public.a782_media_cleanup_claim(1)$$);
+select pg_temp.ok('11щ. Баптауды алып тастау (тест)', $$delete from public.a782_settings where key = 'storage_origin'$$);
+select pg_temp.fails('11ы. Storage мекенжайы бапталмаса сурет орнатылмайды', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/guild-media/guilds/' || pg_temp.gid('test-g1') || '/logo-eeeeeeeeeeeeeeee.png')$$, '55000');
+select pg_temp.ok('11і. Суретті алып тастау баптаусыз да жұмыс істейді', $$select public.a782_set_guild_media(pg_temp.acc(6), 'guild_leader', pg_temp.gid('test-g1'), 'logo', null)$$);
 
 -- Нәтиже: әдейі қате ретінде көрсетіледі, сондықтан ештеңе сақталмайды
 do $$

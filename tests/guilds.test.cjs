@@ -13,7 +13,8 @@ const DB = "a782_guild_api_test";
 const ready = pg.setupDb(DB, ROOT); // PostgreSQL жоқ → false (skip); миграция қатесі → тест файлы құлайды
 const sql = pg.sqlFor(DB);
 const opts = { skip: ready ? false : "жергілікті PostgreSQL жоқ (127.0.0.1:54329)" };
-const SUPA = "https://testproj.supabase.co";
+const SUPA = "https://abcdefghijklmnopqrst.supabase.co"; // нақты Supabase форматы (20 таңбалы ref)
+if (ready) sql(`insert into public.a782_settings (key, value) values ('storage_origin', '${SUPA}')`);
 const tgKey = ch => "IBX-" + ch.repeat(32);
 
 function png(w, h) {
@@ -124,7 +125,33 @@ test("сурет: нақты PNG қабылданады, ескісі өшеді
   assert.equal((await upload(C, guildId, "banner", png(1920, 640))).status, 403, "бөтен басшы");
   assert.equal(storage().length, before, "құқық жоқ болса, жүктелген файл қалмайды");
   assert.equal((await upload(A, guildId, "banner", png(1920, 640))).status, 200);
+  assert.equal(sql("select count(*) from public.guild_media_cleanup").out, "0", "кезек бос: ескі файлдар өшірілді");
 });
+
+test("тазалау кезегі: Storage істен шықса файл кезекте қалады, кейін қайталанып өшеді; қолданыстағы файл өшпейді", opts, async () => {
+  const flag = path.join(dir, "storage-remove-fail");
+  const before = await upload(A, guildId, "logo", png(300, 300));
+  assert.equal(before.status, 200);
+  const oldPath = "guild-media/" + before.body.url.split("/guild-media/")[1];
+  fs.writeFileSync(flag, "1");
+  const next = await upload(A, guildId, "logo", png(320, 320));
+  assert.equal(next.status, 200, "Storage өшіре алмаса да жаңа логотип орнатылады");
+  assert.ok(storage().includes(oldPath), "ескі файл әзірге Storage-та");
+  const row = sql("select attempts || ':' || state || ':' || last_error || ':' || (next_attempt_at > now())::text from public.guild_media_cleanup").out;
+  assert.equal(row, "1:pending:storage 503:true", "сәтсіздік тіркелді, кідіріспен қайталанады");
+  fs.unlinkSync(flag);
+  sql("update public.guild_media_cleanup set next_attempt_at = now()"); // уақыт өтті
+  assert.equal((await s.call("DELETE", `/api/guilds/${guildId}/media/banner`, null, s.auth(A))).status, 200); // кез келген медиа әрекеті кезекті іске қосады
+  assert.ok(!storage().includes(oldPath), "қайталауда ескі файл өшті");
+  assert.equal(sql("select count(*) from public.guild_media_cleanup").out, "0");
+  // Қолданыстағы файл кезекке қате түссе де өшпейді
+  const live = "guild-media/" + next.body.url.split("/guild-media/")[1];
+  sql(`select public.a782_media_cleanup_enqueue('${live.slice("guild-media/".length)}', 'uncertain', 0)`);
+  await s.call("DELETE", `/api/guilds/${guildId}/media/banner`, null, s.auth(A));
+  assert.ok(storage().includes(live), "қолданыстағы логотип Storage-та қалды");
+  assert.equal(sql("select count(*) from public.guild_media_cleanup").out, "0", "жазба кезектен алынды");
+});
+
 
 test("басшылықты беру: B басшы болады, A енді басқара алмайды; иесі тоқтатса басшы өзгерте алмайды", opts, async () => {
   const view = await s.call("GET", `/api/guilds/${guildId}/manage`, undefined, s.auth(A));
@@ -157,4 +184,18 @@ test("регрессия: бұрынғы /api/admin/games маршрутын г�
   });
   assert.match(raw, /^HTTP\/1\.1 400/);
   assert.equal((await s.call("GET", "/api/guilds")).status, 200, "сервер жұмыс істеп тұр");
+});
+
+test("Storage хосты: SUPABASE_URL нақты *.supabase.co жобасы болмаса, сурет жүктелмейді", opts, async () => {
+  await s.stop();
+  s = await start(dir, { ADMIN_EMAIL: "owner@gmail.com", ADMIN_PIN: "123456", SUPABASE_URL: "https://storage.evil.example.com", PG_TEST_DB: DB });
+  const files = storage().length;
+  const r = await upload(A, guildId, "logo", png(256, 256));
+  assert.equal(r.status, 503); assert.equal(r.body.error, "storage_not_configured");
+  assert.equal(storage().length, files, "файл жүктелмеді");
+  await s.stop();
+  s = await start(dir, { ADMIN_EMAIL: "owner@gmail.com", ADMIN_PIN: "123456", SUPABASE_URL: SUPA, PG_TEST_DB: DB });
+  // SQL деңгейі: сервер басқа жобаның хостын жіберсе де, бекітілген мекенжайдан басқасы қабылданбайды
+  const other = `https://zzzzzzzzzzzzzzzzzzzz.supabase.co/storage/v1/object/public/guild-media/guilds/${guildId}/logo-${"a".repeat(32)}.png`;
+  assert.equal(sql(`select public.a782_set_guild_media(null, 'owner', '${guildId}', 'logo', '${other}')`).error.code, "23514");
 });
