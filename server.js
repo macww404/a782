@@ -31,7 +31,17 @@ const indexFile = fs.existsSync(rootIndex) ? rootIndex : path.join(__dirname, "p
 const ADMIN_PIN = process.env.ADMIN_PIN || crypto.randomBytes(3).toString("hex");
 // Configure ONLY in Render Environment. Fail closed when no owner email is configured.
 const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-const isOwnerAccount = u => !!(u && ADMIN_EMAIL && /^[^\s@]+@gmail\.com$/.test(ADMIN_EMAIL) && String(u.email || "").trim().toLowerCase() === ADMIN_EMAIL);
+// Owner — бот растаған тұрақты сандық Telegram ID бойынша (боттағы ADMIN_ID-мен бірдей мән). Username ешқашан құқық бермейді.
+// ADMIN_TELEGRAM_ID қойылса, тек сол ереже жұмыс істейді (ADMIN_EMAIL еленбейді); мәні қате болса — Owner жоқ.
+// ADMIN_TELEGRAM_ID жоқ болса ғана бұрынғы ADMIN_EMAIL ережесі (ауысу кезеңі).
+const ADMIN_TELEGRAM_ID_RAW = String(process.env.ADMIN_TELEGRAM_ID || "").trim();
+const ADMIN_TELEGRAM_ID = /^[1-9][0-9]{0,15}$/.test(ADMIN_TELEGRAM_ID_RAW) && Number.isSafeInteger(Number(ADMIN_TELEGRAM_ID_RAW)) ? ADMIN_TELEGRAM_ID_RAW : "";
+if (ADMIN_TELEGRAM_ID_RAW && !ADMIN_TELEGRAM_ID) console.error("ADMIN_TELEGRAM_ID қате: Owner режимі өшік");
+const isOwnerAccount = u => {
+  if (!u) return false;
+  if (ADMIN_TELEGRAM_ID_RAW) return !!ADMIN_TELEGRAM_ID && String(u.telegramId || "") === ADMIN_TELEGRAM_ID;
+  return !!(ADMIN_EMAIL && /^[^\s@]+@gmail\.com$/.test(ADMIN_EMAIL) && String(u.email || "").trim().toLowerCase() === ADMIN_EMAIL);
+};
 // Demo төлем тек әдейі қосылса істейді (DEMO_PAY=1). Әдепкіде өшірулі.
 const DEMO_PAY = process.env.DEMO_PAY === "1";
 // Сайт деректері: Supabase PostgreSQL (әдепкі). data.json тек SITE_STORE=file болса (жергілікті әзірлеу/тест).
