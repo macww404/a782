@@ -1333,6 +1333,20 @@ async function route(req, url, user, body) {
 }
 
 async function adminRoute(req, m, p, body) {
+  // Басшыны @username бойынша іздеу (тек Owner + PIN). Username — тек іздеу үшін; құқық сандық Telegram ID арқылы беріледі.
+  if (m === "GET" && p === "/api/admin/telegram-users") {
+    if (!supabase) fail(503, "telegram_unavailable");
+    const name = String(new URL(req.url, "http://x").searchParams.get("q") || "").trim().replace(/^@/, "");
+    if (!/^[A-Za-z0-9_]{3,32}$/.test(name)) fail(400, "invalid");
+    const { data, error } = await supabase.from("users").select("telegram_id, username, display_name")
+      .ilike("username", "@" + name.replace(/[\\%_]/g, "\\$&") + "%").order("username").limit(10);
+    if (error) fail(503, "telegram_unavailable");
+    const users = (data || []).filter(r => /^[1-9][0-9]{0,15}$/.test(String(r.telegram_id))).map(r => ({
+      telegramId: String(r.telegram_id), username: str(r.username, 40), name: str(r.display_name, 60),
+      siteRegistered: db.users.some(u => String(u.telegramId || "") === String(r.telegram_id))
+    }));
+    return [200, { users }];
+  }
   // Толық сақтық көшірме: тек иесі, тек PIN-нен кейін, тек шифрланған түрде
   if (m === "POST" && p === "/api/admin/backup") {
     const key = "backup:" + clientIp(req);

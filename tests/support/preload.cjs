@@ -16,8 +16,14 @@ const rpc = async (name, args) => {
   keys.delete(args.p_key_hash);
   return { data: account ? [account] : [], error: null };
 };
+// Боттың users кестесі (басшыны @username бойынша іздеу тесттері үшін)
+const BOT_USERS = ["A", "B", "C", "D", "E"].map((ch, i) => ({ telegram_id: String(111 * (i + 1)), username: "@user" + (i + 1), display_name: "Player" + (i + 1) }));
 const query = table => {
-  const q = { select: () => q, eq: () => q, abortSignal: () => q,
+  let like = null;
+  const q = { select: () => q, eq: () => q, abortSignal: () => q, order: () => q,
+    ilike: (col, pattern) => { like = new RegExp("^" + pattern.replace(/\\([\\%_])|([%_])|([^\\%_])/g, (m, esc, wild, ch) =>
+      esc ? esc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : wild ? (wild === "%" ? ".*" : ".") : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) + "$", "i"); return q; },
+    limit: n => Promise.resolve({ data: table === "users" ? BOT_USERS.filter(u => !like || like.test(u.username)).slice(0, n) : [], error: null }),
     maybeSingle: async () => ({ data: table === "bot_data" ? { data: { activity: {}, referrals: [], participants: [], winners: [] } } : null, error: null }) };
   return q;
 };

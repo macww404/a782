@@ -61,3 +61,22 @@ test("ADMIN_TELEGRAM_ID қате болса — ешкім Owner емес (ADMIN
     assert.equal((await s.call("GET", "/api/me", undefined, m)).body.user.isOwner, false);
   } finally { await s.stop(); }
 });
+
+test("Басшыны @username бойынша іздеу: тек Owner+PIN; нақты ID, аты, сайтқа тіркелгені", async () => {
+  const s = await start(workspace(), { ADMIN_TELEGRAM_ID: "333", ADMIN_PIN: "654321" });
+  try {
+    const o = s.auth((await tg(s, "C")).body.token);
+    const a = s.auth((await tg(s, "A")).body.token);
+    assert.equal((await s.call("GET", "/api/admin/telegram-users?q=user", undefined, o)).status, 403, "PIN-сіз жоқ");
+    assert.equal((await s.call("GET", "/api/admin/telegram-users?q=user", undefined, a)).status, 403, "Owner емес");
+    const adm = { ...o, "x-admin-token": (await s.call("POST", "/api/admin/login", { pin: "654321" }, o)).body.token };
+    const all = (await s.call("GET", "/api/admin/telegram-users?q=user", undefined, adm)).body.users;
+    assert.equal(all.length, 5);
+    const one = (await s.call("GET", "/api/admin/telegram-users?q=%40User2", undefined, adm)).body.users;
+    assert.deepEqual(one, [{ telegramId: "222", username: "@user2", name: "Player2", siteRegistered: false }]);
+    const reg = Object.fromEntries(all.map(u => [u.telegramId, u.siteRegistered]));
+    assert.equal(reg["111"], true); assert.equal(reg["333"], true); assert.equal(reg["444"], false, "сайтқа кірмеген");
+    assert.equal((await s.call("GET", "/api/admin/telegram-users?q=us_r", undefined, adm)).body.users.length, 0, "_ — қойылмалы таңба емес");
+    for (const q of ["ab", "a%25b", "x".repeat(33), ""]) assert.equal((await s.call("GET", "/api/admin/telegram-users?q=" + q, undefined, adm)).status, 400, q);
+  } finally { await s.stop(); }
+});

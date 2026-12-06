@@ -6545,6 +6545,18 @@ function gdPinBox(){
   <form id="gd-pin" class="gd-form gd-row"><input name="pin" type="password" inputmode="numeric" autocomplete="off" required placeholder="PIN" aria-label="PIN">
   <button class="gd-btn pri">${tri("Кіру","Войти","Enter")}</button></form></div>`;
 }
+async function gdFindUsers(q){
+  q=String(q||"").trim().replace(/^@/,"");if(!/^[A-Za-z0-9_]{3,32}$/.test(q)){toast(tri("Username: 3–32 латын әріп, сан немесе _","Username: 3–32 латинских букв, цифр или _","Username: 3–32 latin letters, digits or _"),true);return null}
+  try{return (await api("GET","/api/admin/telegram-users?q="+encodeURIComponent(q),null,true)).users}catch(e){if(gdAdminLost(e))gdLoad(true);toast(errMsg(e),true);return null}
+}
+async function gdLeadSearch(){
+  const box=document.getElementById("gd-lead-res"),inp=document.getElementById("gd-lead-q");if(!box||!inp)return;
+  const u=await gdFindUsers(inp.value);if(!u)return;
+  box.innerHTML=u.length?`<ul class="gd-list">${u.map(x=>`<li><span><b>${esc(x.username)}</b> · ${esc(x.name||"—")} · ID ${esc(x.telegramId)} · ${x.siteRegistered?tri("сайтқа тіркелген","на сайте зарегистрирован","registered on site"):tri("сайтқа тіркелмеген","на сайте не зарегистрирован","not registered on site")}</span>
+    <button type="button" class="gd-btn pri" data-gd="leadpick" data-tg="${esc(x.telegramId)}" data-name="${esc(x.name)}" data-user="${esc(x.username)}">${tri("Таңдау","Выбрать","Select")}</button></li>`).join("")}</ul>`
+    :tri("Ботқа тіркелген мұндай пайдаланушы табылмады. Басшы ботқа /start және /login жазуы керек.","Пользователь не найден в боте. Лидер должен написать боту /start и /login.","No bot user found. The leader must send /start and /login to the bot.");
+}
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target?.id==="gd-lead-q"){e.preventDefault();gdLeadSearch()}});
 function gdGuildsHtml(gm){
   const list=GD.byGame[GD.game];
   const mine=GD.mine?.length?`<div class="gd-mine" aria-label="${esc(gdT.mine())}">${GD.mine.map(m=>`<a href="#guilds/${esc(m.slug)}${m.role==="leader"?"/manage":""}"><b>${esc(m.name)}</b><span class="gd-role">${esc(m.game)} · ${gdRole(m.role)}</span></a>`).join("")}</div>`:"";
@@ -6837,7 +6849,7 @@ function gdTourAdminHtml(a){
   const fRow=f=>`<li><span>v${Number(f.version)} · ${esc(f.status)} · ${tri("орындар","места","places")}: ${esc((f.config.places||[]).join(", "))} · ${tri("қатысу","участие","participation")}: ${Number(f.config.participation)} · min ${Number(f.config.min_guilds)}${f.config.match_win?` · ${tri("жеңіс","победа","win")}: ${Number(f.config.match_win)}`:""}${f.note?`<br><small class="gd-sub">${esc(f.note)}</small>`:""}</span>
     ${f.status==="draft"?`<button class="gd-btn pri" data-gd="f-approve" data-id="${esc(f.id)}" data-v="${Number(f.version)}" data-desc="${esc((f.config.places||[]).join(", ")+" / "+f.config.participation)}">${tri("Бекіту","Утвердить","Approve")}</button>`:""}</li>`;
   return `<div class="gd-box" style="margin-top:22px"><h2>${tri("Иесі: турнирлер","Владелец: турниры","Owner: tournaments")}</h2>
-  <form id="gd-t-new" class="gd-form"><div class="gd-row"><input name="title" required minlength="3" maxlength="100" placeholder="${tri("Атауы","Название","Title")}"><input name="slug" required pattern="[a-z0-9][a-z0-9-]{1,58}[a-z0-9]" placeholder="slug"></div>
+  <form id="gd-t-new" class="gd-form"><div class="gd-row"><input name="title" required minlength="3" maxlength="100" placeholder="${tri("Атауы","Название","Title")}"><input name="slug" required pattern="[a-z0-9][a-z0-9\\-]{1,58}[a-z0-9]" placeholder="slug"></div>
    <div class="gd-row"><label>${tri("Басталуы","Начало","Starts")}<input name="startsAt" ${dt} required></label><label>${tri("Тіркеу ашылады","Регистрация с","Registration opens")}<input name="registrationOpensAt" ${dt}></label><label>${tri("Тіркеу жабылады","Регистрация до","Registration closes")}<input name="registrationClosesAt" ${dt}></label></div>
    <div class="gd-row"><label>${tri("Ең көп гильдия","Макс. гильдий","Max guilds")}<input name="maxGuilds" type="number" min="2" max="256"></label></div>
    <textarea name="description" rows="2" maxlength="4000" placeholder="${tri("Сипаттама","Описание","Description")}"></textarea><textarea name="rules" rows="3" maxlength="8000" placeholder="${tri("Ереже (ойыншы санын осында жазыңыз)","Правила (укажите здесь число игроков)","Rules (state the player count here)")}"></textarea><input name="prizes" maxlength="2000" placeholder="${tri("Жүлде (міндетті емес)","Призы (необязательно)","Prizes (optional)")}">
@@ -6912,12 +6924,14 @@ function gdManageHtml(slug){
 function gdAdminHtml(gm){
   const games=GD.adminGames||[];const own=(GD.admin||[]).filter(x=>!gm||x.game===gm.name);
   return `<div class="gd-box" style="margin-top:22px"><h2>${tri("Иесі: гильдияларды басқару","Владелец: управление гильдиями","Owner: guild management")}</h2>
-  <form id="gd-game-new" class="gd-form gd-row"><input name="name" maxlength="60" required placeholder="${tri("Ойын атауы","Название игры","Game name")}"><input name="slug" maxlength="40" required pattern="[a-z0-9-]+" placeholder="slug (free-fire)"><input name="sortOrder" type="number" min="0" max="10000" placeholder="${tri("Реті","Порядок","Order")}" style="width:90px"><button class="gd-btn">${tri("Ойын қосу","Добавить игру","Add game")}</button></form>
+  <form id="gd-game-new" class="gd-form gd-row"><input name="name" maxlength="60" required placeholder="${tri("Ойын атауы","Название игры","Game name")}"><input name="slug" maxlength="40" required pattern="[a-z0-9\\-]+" placeholder="slug (free-fire)"><input name="sortOrder" type="number" min="0" max="10000" placeholder="${tri("Реті","Порядок","Order")}" style="width:90px"><button class="gd-btn">${tri("Ойын қосу","Добавить игру","Add game")}</button></form>
   <form id="gd-guild-new" class="gd-form" style="margin-top:12px">
-   <div class="gd-row"><input name="name" required minlength="2" maxlength="60" placeholder="${tri("Гильдия атауы","Название гильдии","Guild name")}"><input name="slug" required pattern="[a-z0-9-]{3,40}" placeholder="slug"><select name="game" required>${games.filter(x=>x.status==="active").map(x=>`<option ${gm&&x.name===gm.name?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>
+   <div class="gd-row"><input name="name" required minlength="2" maxlength="60" placeholder="${tri("Гильдия атауы","Название гильдии","Guild name")}"><input name="slug" required pattern="[a-z0-9\\-]{3,40}" placeholder="slug"><select name="game" required>${games.filter(x=>x.status==="active").map(x=>`<option ${gm&&x.name===gm.name?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>
+   <div class="gd-row"><input id="gd-lead-q" maxlength="33" autocomplete="off" placeholder="${tri("Басшыны іздеу: @username","Поиск лидера: @username","Find leader: @username")}" aria-label="@username"><button type="button" class="gd-btn" data-gd="leadsearch">${tri("Іздеу","Найти","Search")}</button></div>
+   <div id="gd-lead-res" class="gd-sub" aria-live="polite"></div>
    <div class="gd-row"><input name="leaderTelegramId" required inputmode="numeric" pattern="[0-9]{3,15}" placeholder="${tri("Басшының Telegram ID","Telegram ID лидера","Leader Telegram ID")}"><input name="leaderName" maxlength="40" placeholder="${tri("Басшы аты","Имя лидера","Leader name")}"><input name="accentColor" type="color" value="#ffdc84"></div>
    <button class="gd-btn pri">${tri("Гильдия құру (басшы + одақ бірге)","Создать гильдию (лидер + альянс)","Create guild (leader + alliance)")}</button></form>
-  <ul class="gd-list" style="margin-top:14px">${own.map(x=>`<li><span><b>${esc(x.name)}</b> · ${esc(x.game)} · ${esc(x.status)}${x.in_alliance?"":" · "+tri("одақтан тыс","вне альянса","outside alliance")}<br><small class="gd-sub">${tri("Басшы","Лидер","Leader")}: ${esc(x.leader_name||"—")} (${esc(String(x.leader_telegram_id||"—"))})</small></span>
+  <ul class="gd-list" style="margin-top:14px">${own.map(x=>`<li><span><b>${esc(x.name)}</b> · ${esc(x.game)} · ${esc(x.status)}${x.in_alliance?"":" · "+tri("одақтан тыс","вне альянса","outside alliance")}<br><small class="gd-sub">${tri("Басшы","Лидер","Leader")}: ${esc(x.leader?.name||x.leader_name||"—")} (${esc(String(x.leader?.telegram_id||x.leader_telegram_id||"—"))})</small></span>
    <span class="gd-row"><select data-gd-status="${esc(x.id)}"><option value="">${tri("Мәртебе…","Статус…","Status…")}</option>${["active","suspended","hidden","archived"].map(s=>`<option value="${s}">${s}</option>`).join("")}</select>
    <button class="gd-btn" data-gd="alliance" data-id="${esc(x.id)}" data-member="${x.in_alliance?0:1}">${x.in_alliance?tri("Одақтан шығару","Исключить из альянса","Remove from alliance"):tri("Одаққа қабылдау","Принять в альянс","Accept to alliance")}</button>
    <button class="gd-btn" data-gd="setleader" data-id="${esc(x.id)}">${tri("Басшыны ауыстыру","Сменить лидера","Change leader")}</button></span></li>`).join("")}</ul>
@@ -7023,6 +7037,9 @@ document.addEventListener("change",async e=>{
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-gd]");if(!b||b.dataset.gd.startsWith("t-")||b.dataset.gd==="f-approve")return;const d=b.dataset,{slug}=gdRoute(),g=GD.prof[slug]?.guild;
   if(d.gd==="reload")return gdDo(()=>Promise.resolve());
+  if(d.gd==="leadsearch")return gdLeadSearch();
+  if(d.gd==="leadpick"){const f=document.getElementById("gd-guild-new");if(!f)return;f.elements.namedItem("leaderTelegramId").value=d.tg;f.elements.namedItem("leaderName").value=(d.name||"").slice(0,40);
+    const r=document.getElementById("gd-lead-res");if(r)r.textContent=tri("Таңдалды: ","Выбран: ","Selected: ")+`${d.user} · ${d.name||"—"} · ID ${d.tg}`;return}
   if(d.gd==="apply"){const msg=prompt(tri("Басшыға қысқа хабарлама (міндетті емес)","Короткое сообщение лидеру (необязательно)","Short message to the leader (optional)"),"");if(msg===null)return;
     return gdDo(()=>api("POST",`/api/guilds/${d.id}/apply`,{message:msg}),tri("Өтініш жіберілді","Заявка отправлена","Application sent"))}
   if(d.gd==="withdraw"&&confirm(tri("Өтінішті қайтарып алу керек пе?","Отозвать заявку?","Withdraw the application?")))return gdDo(()=>api("POST",`/api/guilds/applications/${d.id}/withdraw`,{}),"✓");
@@ -7034,8 +7051,12 @@ document.addEventListener("click",e=>{
     return gdDo(()=>api("POST",`/api/guilds/${g.id}/transfer`,{accountId:d.acc,reason},true),"✓")}
   if(d.gd==="alliance"){const reason=prompt(tri("Себебі","Причина","Reason"));if(reason===null)return;if(!confirm(tri("Растайсыз ба?","Подтверждаете?","Confirm?")))return;
     return gdDo(()=>api("POST",`/api/admin/guilds/${d.id}/alliance`,{member:d.member==="1",reason},true),"✓")}
-  if(d.gd==="setleader"){const tg=prompt(tri("Жаңа басшының Telegram ID","Telegram ID нового лидера","New leader Telegram ID"));if(!tg)return;const reason=prompt(tri("Себебі","Причина","Reason"));if(!reason)return;
-    return gdDo(()=>api("POST",`/api/admin/guilds/${d.id}/leader`,{telegramId:Number(tg),reason},true),"✓")}
+  if(d.gd==="setleader")return (async()=>{let nm="",tg=String(prompt(tri("Жаңа басшы: @username немесе Telegram ID","Новый лидер: @username или Telegram ID","New leader: @username or Telegram ID"))||"").trim();if(!tg)return;
+    if(!/^[0-9]{3,15}$/.test(tg)){const u=await gdFindUsers(tg);const x=u&&u.find(v=>v.username.toLowerCase()==="@"+tg.replace(/^@/,"").toLowerCase());
+      if(!x){toast(tri("Ботта мұндай username табылмады","Такой username не найден в боте","Username not found in the bot"),true);return}
+      if(!confirm(`${x.username} · ${x.name||"—"} · ID ${x.telegramId} · ${x.siteRegistered?tri("сайтқа тіркелген","на сайте зарегистрирован","registered on site"):tri("сайтқа тіркелмеген","на сайте не зарегистрирован","not registered on site")}\n${tri("Басшы болсын ба?","Назначить лидером?","Make leader?")}`))return;tg=x.telegramId;nm=String(x.name||"").slice(0,40)}
+    const reason=prompt(tri("Себебі","Причина","Reason"));if(!reason)return;
+    return gdDo(()=>api("POST",`/api/admin/guilds/${d.id}/leader`,{telegramId:Number(tg),name:nm||undefined,reason},true),"✓")})()
 });
 document.addEventListener("submit",e=>{
   const f=e.target;
