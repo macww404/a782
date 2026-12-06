@@ -6479,7 +6479,7 @@ async function gdLoadTab(game,tab,force){
     if(!GD.tours[game]||force)GD.tours[game]=(await api("GET",`/api/games/${encodeURIComponent(game)}/tournaments`)).tournaments;
     if(gdOwner()&&(GD.adminT[game]===undefined||force)){try{const a=await api("GET","/api/admin/tournaments?game="+encodeURIComponent(game),null,true);
       await Promise.all((a.tournaments||[]).filter(t=>["registration","ongoing"].includes(t.status)).map(async t=>{try{const x=await api("GET",`/api/admin/tournaments/${t.id}/fixtures`,null,true);t.fixtures=x.fixtures;t.meta=x.meta}catch{t.fixtures=[]}}));
-      GD.adminT[game]=a}catch{GD.adminT[game]=false}}
+      GD.adminT[game]=a}catch(e){if(gdAdminLost(e))delete GD.adminT[game];else GD.adminT[game]=false}}
   }
 }
 async function gdLoad(force){
@@ -6492,7 +6492,7 @@ async function gdLoad(force){
       await gdLoadTab(game,r.tab,force);
       if(TOKEN&&(r.tab==="guilds"||r.tab==="rating")&&(GD.mine===null||force)){try{GD.mine=(await api("GET","/api/guilds/mine")).guilds}catch{GD.mine=[]}}
       if(r.tab==="guilds"){
-        if(gdOwner()&&(GD.admin===null||force)){try{GD.admin=(await api("GET","/api/admin/guilds",null,true)).guilds;GD.adminGames=(await api("GET","/api/admin/guild-games",null,true)).games}catch{GD.admin=false}}
+        if(gdOwner()&&(GD.admin===null||force)){try{GD.admin=(await api("GET","/api/admin/guilds",null,true)).guilds;GD.adminGames=(await api("GET","/api/admin/guild-games",null,true)).games}catch(e){GD.admin=gdAdminLost(e)?null:false}}
       }
       const now=gdRoute();if(now.view==="hub"&&gdGame(now.game)===game&&now.tab===r.tab)gdPaint(gdHubHtml());
       return;
@@ -6536,6 +6536,15 @@ function gdHubHtml(){
   const body=GD.tab==="rating"?gdRatingHtml():GD.tab==="tournaments"?gdToursHtml():gdGuildsHtml(gm);
   return head+sw+`<div class="gd-hubbar"><h2>${esc(gm?.name||"")}</h2>${tabs}</div>`+body;
 }
+// Owner (сервер растаған) PIN енгізбеген болса — басқару орнына PIN формасы. PIN тексерісі серверде.
+const gdAdminLost=e=>{if(!(e?.status===403&&["admin_required","forbidden"].includes(e.code)))return false;clearAdminSession();return true}; // тек admin сұраныстарында: 403 = токен ескірген (сервер қайта қосылды/12 сағ)
+function gdPinBox(){
+  if(!ownerView()||ADMIN)return "";
+  return `<div class="gd-box" style="margin-top:22px"><h2>${tri("Иесі: басқару панелі","Владелец: панель управления","Owner: management panel")}</h2>
+  <p class="gd-sub">${tri("Гильдиялар мен турнирлерді басқару үшін PIN енгізіңіз.","Введите PIN, чтобы управлять гильдиями и турнирами.","Enter the PIN to manage guilds and tournaments.")}</p>
+  <form id="gd-pin" class="gd-form gd-row"><input name="pin" type="password" inputmode="numeric" autocomplete="off" required placeholder="PIN" aria-label="PIN">
+  <button class="gd-btn pri">${tri("Кіру","Войти","Enter")}</button></form></div>`;
+}
 function gdGuildsHtml(gm){
   const list=GD.byGame[GD.game];
   const mine=GD.mine?.length?`<div class="gd-mine" aria-label="${esc(gdT.mine())}">${GD.mine.map(m=>`<a href="#guilds/${esc(m.slug)}${m.role==="leader"?"/manage":""}"><b>${esc(m.name)}</b><span class="gd-role">${esc(m.game)} · ${gdRole(m.role)}</span></a>`).join("")}</div>`:"";
@@ -6544,7 +6553,7 @@ function gdGuildsHtml(gm){
   if(!list)body=`<div class="gd-grid">${"<div class='gd-skel'></div>".repeat(4)}</div>`;
   else{const q=GD.q.toLowerCase(),f=list.filter(g=>!q||String(g.name).toLowerCase().includes(q));
     body=!list.length?`<div class="gd-state">${gdT.empty()}</div>`:!f.length?`<div class="gd-state">${gdT.nores()}</div>`:`<div class="gd-grid">${f.map(gdCard).join("")}</div>`}
-  return mine+search+body+(GD.admin?gdAdminHtml(gm):"");
+  return mine+search+body+(GD.admin?gdAdminHtml(gm):gdPinBox());
 }
 const gdCrown=`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 8.5l4.2 3.3L12 5l4.8 6.8L21 8.5l-1.9 9.5H4.9z"/><rect x="5" y="19.2" width="14" height="1.8" rx=".9" fill="currentColor"/></svg>`;
 const gdCrown3d=`<svg viewBox="0 0 74 58" aria-hidden="true"><defs>
@@ -6601,7 +6610,7 @@ function gdToursHtml(){
     <h3>${esc(t.title)}</h3><p class="gd-sub">${gdDate(t.starts_at)}</p><div class="gd-chips"><span class="gd-chip">${Number(t.approved)||0}${t.max_guilds?" / "+Number(t.max_guilds):""} ${tri("гильдия","гильдий","guilds")}</span><span class="gd-chip">${gdT.free()}</span></div></a>`).join("")}</div>`
     :`<div class="gd-state">${tri("Бұл ойында әзірге турнир жоқ","В этой игре пока нет турниров","No tournaments in this game yet")}</div>`;
   const a=gdOwner()?GD.adminT[GD.game]:null;
-  return cards+(a?gdTourAdminHtml(a):"");
+  return cards+(a?gdTourAdminHtml(a):gdPinBox());
 }
 function gdCd(iso){const ms=new Date(iso)-Date.now();if(!(ms>0))return tri("басталды","началось","started");const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;
   return (d?d+tri(" күн "," д "," d "):"")+(d||h?h+tri(" сағ "," ч "," h "):"")+mm+tri(" мин"," мин"," min")}
@@ -7029,7 +7038,11 @@ document.addEventListener("click",e=>{
     return gdDo(()=>api("POST",`/api/admin/guilds/${d.id}/leader`,{telegramId:Number(tg),reason},true),"✓")}
 });
 document.addEventListener("submit",e=>{
-  const f=e.target;if(!["gd-profile","gd-game-new","gd-guild-new"].includes(f.id))return;e.preventDefault();
+  const f=e.target;
+  if(f.id==="gd-pin"){e.preventDefault();if(f.dataset.busy)return;f.dataset.busy="1";const pin=String(new FormData(f).get("pin")||"");
+    return api("POST","/api/admin/login",{pin}).then(r=>{ADMIN=r.token;sessionStorage.setItem("a782-admin",ADMIN);GD.admin=null;GD.adminT={};gdLoad(true)})
+      .catch(err=>{toast(errMsg(err),true);const i=f.elements.namedItem("pin");if(i)i.value=""}).finally(()=>{delete f.dataset.busy})}
+  if(!["gd-profile","gd-game-new","gd-guild-new"].includes(f.id))return;e.preventDefault();
   const o=Object.fromEntries(new FormData(f));
   if(f.id==="gd-profile")return gdDo(()=>api("PUT",`/api/guilds/${f.dataset.id}/profile`,o,true),tri("Сақталды","Сохранено","Saved"));
   if(f.id==="gd-game-new"){o.sortOrder=o.sortOrder===""?null:Number(o.sortOrder);return gdDo(()=>api("POST","/api/admin/guild-games",o,true),"✓")}
