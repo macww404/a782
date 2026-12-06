@@ -115,7 +115,7 @@ function setupDb(name, root) {
   admin(["-c", `drop database if exists ${name}`]); admin(["-c", `create database ${name}`]);
   for (const f of ["supabase/tests/local/supabase_shim.sql", "supabase/migrations/20261205_01_stage1_schema.sql", "supabase/migrations/20261206_01_stage2_guilds.sql",
     "supabase/migrations/20261207_01_stage3_tournaments.sql", "supabase/migrations/20261208_01_stage4_roles.sql", "supabase/migrations/20261209_01_stage5_site.sql",
-    "supabase/migrations/20261210_01_guild_media_limit.sql"]) {
+    "supabase/migrations/20261210_01_guild_media_limit.sql", "supabase/migrations/20261211_01_rating_v1.sql"]) {
     const r = admin(["-d", name, "-v", "ON_ERROR_STOP=1", "-f", path.join(root, f)]);
     if (r.status !== 0) throw new Error(f + ": " + r.stderr.slice(0, 500));
   }
