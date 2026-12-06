@@ -32,7 +32,7 @@ async function start(dir, env = {}) {
   const port = await freePort();
   const child = spawn(process.execPath, ["-r", PRELOAD, "server.js"], {
     cwd: dir,
-    env: { PATH: process.env.PATH, PORT: String(port), STUB_DIR: dir, SUPABASE_URL: "http://stub", SUPABASE_SECRET_KEY: "stub", ...env }
+    env: { PATH: process.env.PATH, PORT: String(port), STUB_DIR: dir, SITE_STORE: "file", SUPABASE_URL: "http://stub", SUPABASE_SECRET_KEY: "stub", ...env }
   });
   let log = "";
   child.stdout.on("data", d => { log += d; });

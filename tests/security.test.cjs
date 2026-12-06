@@ -130,25 +130,4 @@ test("Owner admin токені PIN енгізген сессияға байла�
   } finally { await s.stop(); }
 });
 
-test("JSONBin: деректі жүктейді, сақтайды, жазу сәтсіз болса бүлдірмейді", async () => {
-  const dir = workspace();
-  let s = await start(dir);
-  await s.call("POST", "/api/register", user());
-  await s.stop();
-  fs.renameSync(path.join(dir, "data.json"), path.join(dir, "jsonbin.json"));
-  const env = { JSONBIN_ID: "test-bin", JSONBIN_KEY: "test-key" };
-  s = await start(dir, env);
-  try {
-    assert.equal((await s.call("POST", "/api/login", user())).status, 200);
-    await s.call("POST", "/api/register", user(2));
-    const bin = JSON.parse(fs.readFileSync(path.join(dir, "jsonbin.json"), "utf8"));
-    assert.equal(bin.users.length, 2);
-    assert.ok(!fs.existsSync(path.join(dir, "data.json")), "JSONBin қосулы болса, жергілікті файл жазылмайды");
-    fs.writeFileSync(path.join(dir, "jsonbin-fail"), "");
-    assert.equal((await s.call("POST", "/api/register", user(3))).status, 503);
-    fs.unlinkSync(path.join(dir, "jsonbin-fail"));
-    assert.equal((await s.call("POST", "/api/register", user(4))).status, 503, "сенімсіз жазудан кейін тоқтайды");
-    assert.equal((await s.call("GET", "/api/data")).status, 200, "оқу істей береді");
-    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "jsonbin.json"), "utf8")).users.length, 2);
-  } finally { await s.stop(); }
-});
+// JSONBin сақтауы алынып тасталды (5-кезең): Supabase сақтау қабатының тесттері — tests/sitestore.test.cjs

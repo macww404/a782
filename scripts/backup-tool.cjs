@@ -24,6 +24,7 @@ function ask(question) {
 }
 
 async function passphrase() {
+  if (!process.env.A782_BACKUP_PASSPHRASE && process.env.A782_NO_PROMPT) throw new Error("құпия сөз берілмеген (қайта сұралмайды)");
   return process.env.A782_BACKUP_PASSPHRASE || ask("Құпия сөз: ");
 }
 

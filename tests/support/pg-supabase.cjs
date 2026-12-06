@@ -18,7 +18,7 @@ const lit = v => v === null || v === undefined ? "NULL" : typeof v === "boolean"
 
 function sql(query, db = process.env.PG_TEST_DB) {
   const r = spawnSync(PSQL, ["-h", "127.0.0.1", "-p", PORT, "-U", "postgres", "-d", db, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"],
-    { input: "\\set VERBOSITY verbose\n" + query + "\n", encoding: "utf8" });
+    { input: "set log_min_error_statement = panic;\nset log_statement = 'none';\n\\set VERBOSITY verbose\n" + query + "\n", encoding: "utf8" });
   if (r.status !== 0) {
     const m = /ERROR:\s+([0-9A-Z]{5}):\s*(.*)/.exec(r.stderr || "");
     return { error: { code: m ? m[1] : "XX000", message: m ? m[2] : String(r.stderr).slice(0, 300) } };
@@ -41,9 +41,14 @@ function storage(dir) {
       return {
         async upload(p, buf, opts) {
           const s = read(); const key = bucket + "/" + p;
-          if (s[key] && !opts?.upsert) return { data: null, error: { message: "exists" } };
-          s[key] = { size: buf.length, contentType: opts?.contentType }; write(s);
+          if (s[key] && !opts?.upsert) return { data: null, error: { message: "The resource already exists", statusCode: "409" } };
+          if (fs.existsSync(path.join(dir, "storage-upload-fail"))) return { data: null, error: { message: "storage 503" } };
+          s[key] = { size: buf.length, contentType: opts?.contentType, b64: Buffer.from(buf).toString("base64") }; write(s);
           return { data: { path: p }, error: null };
+        },
+        async download(p) {
+          const o = read()[bucket + "/" + p];
+          return o ? { data: new Blob([Buffer.from(o.b64 || "", "base64")]), error: null } : { data: null, error: { message: "not found" } };
         },
         async remove(paths) {
           if (fs.existsSync(path.join(dir, "storage-remove-fail"))) return { data: null, error: { message: "storage 503" } }; // тест: Storage істен шықты
@@ -90,8 +95,12 @@ function create(fallback) {
   return {
     async rpc(name, args) {
       if (!name.startsWith("a782_")) return fallback.rpc(name, args);
+      // Тест: желі істен шықты (сұраныс жетпеді) / жауап жоғалды (сұраныс орындалды, жауап келмеді)
+      const flag = f => process.env.STUB_DIR && fs.existsSync(path.join(process.env.STUB_DIR, f));
+      if (flag("pg-fail")) return { data: null, error: { message: "TypeError: fetch failed" } };
       const call = `set role service_role; select (public.${name}(${Object.entries(args || {}).map(([k, v]) => `${k} => ${lit(v)}`).join(", ")}))::text`;
       const r = sql(call);
+      if (flag("pg-lose-response")) return { data: null, error: { message: "TypeError: fetch failed" } };
       return r.error ? { data: null, error: r.error } : { data: parse(r.out), error: null };
     },
     from(table) { return ["games", "guild_members", "audit_log"].includes(table) ? from(table) : fallback.from(table); },
@@ -105,7 +114,7 @@ function setupDb(name, root) {
   if (admin(["-c", "select 1"]).status !== 0) return false;
   admin(["-c", `drop database if exists ${name}`]); admin(["-c", `create database ${name}`]);
   for (const f of ["supabase/tests/local/supabase_shim.sql", "supabase/migrations/20261205_01_stage1_schema.sql", "supabase/migrations/20261206_01_stage2_guilds.sql",
-    "supabase/migrations/20261207_01_stage3_tournaments.sql", "supabase/migrations/20261208_01_stage4_roles.sql"]) {
+    "supabase/migrations/20261207_01_stage3_tournaments.sql", "supabase/migrations/20261208_01_stage4_roles.sql", "supabase/migrations/20261209_01_stage5_site.sql"]) {
     const r = admin(["-d", name, "-v", "ON_ERROR_STOP=1", "-f", path.join(root, f)]);
     if (r.status !== 0) throw new Error(f + ": " + r.stderr.slice(0, 500));
   }

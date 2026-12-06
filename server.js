@@ -6,6 +6,8 @@ const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
 const { createGuildApi } = require("./lib/guilds");
 const backup = require("./lib/backup");
+const { createSiteStore } = require("./lib/sitestore");
+const siteImages = require("./lib/siteimages");
 
 const supabase =
   process.env.SUPABASE_URL &&
@@ -32,8 +34,15 @@ const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
 const isOwnerAccount = u => !!(u && ADMIN_EMAIL && /^[^\s@]+@gmail\.com$/.test(ADMIN_EMAIL) && String(u.email || "").trim().toLowerCase() === ADMIN_EMAIL);
 // Demo төлем тек әдейі қосылса істейді (DEMO_PAY=1). Әдепкіде өшірулі.
 const DEMO_PAY = process.env.DEMO_PAY === "1";
-const JB_ID = process.env.JSONBIN_ID, JB_KEY = process.env.JSONBIN_KEY;
-const REMOTE = !!(JB_ID && JB_KEY);
+// Сайт деректері: Supabase PostgreSQL (әдепкі). data.json тек SITE_STORE=file болса (жергілікті әзірлеу/тест).
+// JSONBin енді қолданылмайды.
+const FILE_STORE = process.env.SITE_STORE === "file";
+if (!FILE_STORE && !supabase) {
+  console.error("Supabase бапталмаған (SUPABASE_URL / SUPABASE_SECRET_KEY). Жергілікті әзірлеу үшін SITE_STORE=file");
+  process.exit(1);
+}
+if (process.env.JSONBIN_ID || process.env.JSONBIN_KEY) console.warn("JSONBIN_* айнымалылары енді қолданылмайды (көшуден кейін Render-ден өшіріңіз)");
+const siteStore = FILE_STORE ? null : createSiteStore({ supabase });
 const UA = "A782DIGITAL/3.0 (+https://t.me/Asxm_A782)";
 // MyMemory accepts at most 500 UTF-8 bytes per query.
 function splitText(line) {
@@ -102,7 +111,7 @@ const AVATARS = ["user", "gem", "bolt", "cube", "trophy", "shield", "star", "swo
 const P_CATS = ["pack", "over", "design", "guide"];
 const M_CATS = ["rpg", "pvp", "tech", "anime", "surv"];
 
-console.log("Деректер:", REMOTE ? "JSONBin" : "data.json");
+console.log("Деректер:", FILE_STORE ? "data.json" : "Supabase");
 
 const L3 = (kk, ru, en) => ({ kk, ru, en });
 const blackRussiaGame = () => ({
@@ -230,9 +239,7 @@ function seed() {
 }
 
 let db = seed();
-let remoteReady = !REMOTE;
 let dirty = false;
-let storageBlocked = false;
 let requestQueue = Promise.resolve();
 const RARITIES = ["Common", "Rare", "Epic", "Legendary", "Mythic"];
 
@@ -309,54 +316,51 @@ function migrate() {
 }
 
 async function loadDB() {
-  if (!REMOTE) {
+  if (FILE_STORE) {
     if (fs.existsSync(DATA_FILE)) db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
     migrate();
     return;
   }
-  const r = await fetch(`https://api.jsonbin.io/v3/b/${JB_ID}/latest`, { headers: { "X-Master-Key": JB_KEY } });
-  if (!r.ok) throw new Error("JSONBin " + r.status);
-  const j = await r.json();
-  if (!j.record || !j.record.owner || !Array.isArray(j.record.users)) throw new Error("JSONBin record is invalid; refusing to overwrite");
-  db = j.record;
+  await reloadFromStore(false);
+  console.log("Supabase-тен деректер жүктелді");
+}
+// Дерекқордан оқу → migrate → migrate өзгерістерін сақтау (іске қосу мен қалпына келтіруде бірдей жол)
+async function reloadFromStore(resolvePending = true) {
+  const doc = resolvePending ? await siteStore.recover() : await siteStore.load();
+  db = doc;
+  const loaded = structuredClone(db);
   migrate();
-  remoteReady = true;
-  console.log("JSONBin-нен деректер жүктелді");
+  if (await siteStore.commit(loaded, db)) console.log("Деректер құрылымы жаңартылды");
+}
+// Белгісіз/қақтығыс күйі болса — сұраныстан бұрын нақты күй (жүйеден шыққан сессия жадта қалмауы үшін де).
+// Сәтсіз болса: жазу мен авторланған сұраныс → 503; ашық оқу (токенсіз GET) жадтағы күймен істей береді.
+async function recoverIfStale(req) {
+  if (!siteStore || !siteStore.isStale()) return;
+  try { await reloadFromStore(true); }
+  catch { if (req.method !== "GET" || bearer(req)) fail(503, "storage_failed"); }
 }
 
 // All API requests run through one transaction queue. Deploy ONE instance.
 function saveDB() { dirty = true; }
 async function saveVipNow() { dirty = true; }
-async function commitDB() {
-  if (!REMOTE) {
+async function commitDB(before) {
+  if (FILE_STORE) {
     const tmp = DATA_FILE + ".tmp";
     fs.writeFileSync(tmp, JSON.stringify(db, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, DATA_FILE);
     return;
   }
-  if (!remoteReady || storageBlocked) fail(503, "storage_failed");
-  try {
-    const response = await fetch(`https://api.jsonbin.io/v3/b/${JB_ID}`, {
-      method: "PUT", signal: AbortSignal.timeout(15000),
-      headers: { "Content-Type": "application/json", "X-Master-Key": JB_KEY },
-      body: JSON.stringify(db)
-    });
-    if (!response.ok) throw new Error("storage_failed");
-  } catch (error) {
-    // A lost response may mean the write succeeded. Freeze writes until restart
-    // reloads authoritative JSONBin state; NEVER reroll an uncertain result.
-    storageBlocked = true;
-    fail(503, "storage_failed");
-  }
+  // Тек өзгерген жолдар бір транзакциямен; қате тек осы сұранысқа әсер етеді
+  await siteStore.commit(before, db);
 }
 async function transaction(req, url, body) {
+  await recoverIfStale(req);
   if (req.method === "GET") return route(req, url, userFrom(req));
-  if (storageBlocked) fail(503, "storage_failed");
   const before = structuredClone(db);
   dirty = false;
   try {
     const result = await route(req, url, userFrom(req), body);
-    if (dirty) await commitDB();
+    if (dirty) await commitDB(before);
     return result;
   } catch (error) {
     db = before;
@@ -377,6 +381,14 @@ function normalizeBrand(value) {
 function translatedText(value, max) {
   return Object.fromEntries(["kk", "ru", "en"].map(lang => [lang, str(value?.[lang], max)]));
 }
+// Әкімші суреттері: Supabase режимінде data:image → Storage (site-media); сілтеме бұрынғыдай тексеріледі
+async function adminImage(value, folder) {
+  if (!FILE_STORE && typeof value === "string" && /^data:/i.test(value.trim())) {
+    if (value.length > 60000) fail(400, "invalid_image_url");
+    return siteImages.storeImage({ supabase, origin: process.env.SUPABASE_URL, value: value.trim(), folder });
+  }
+  return imageUrl(value);
+}
 function imageUrl(value) {
   if (typeof value === "string" && /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value) && value.length <= 60000) return value;
   if (typeof value === "string" && value.length > 500) fail(400, "invalid_image_url");
@@ -388,7 +400,7 @@ function imageUrl(value) {
   } catch {}
   fail(400, "invalid_image_url");
 }
-function appearanceConfig(body) {
+async function appearanceConfig(body) {
   if (!PALETTES.includes(body.palette) || !["dark", "light"].includes(body.defaultTheme) ||
       !["off", "light", "full"].includes(body.snow) || !["off", "soft", "enhanced"].includes(body.motion) ||
       typeof body.aurora !== "boolean" || typeof body.spinSound !== "boolean" ||
@@ -401,8 +413,8 @@ function appearanceConfig(body) {
   return {
     palette: body.palette, defaultTheme: body.defaultTheme, snow: body.snow, motion: body.motion,
     aurora: body.aurora, spinSound: body.spinSound, soundVolume: body.soundVolume,
-    logoText: str(body.logoText, 3) || "A", logoImage: imageUrl(body.logoImage),
-    heroImage: imageUrl(body.heroImage), copy
+    logoText: str(body.logoText, 3) || "A", logoImage: await adminImage(body.logoImage, "owner"),
+    heroImage: await adminImage(body.heroImage, "owner"), copy
   };
 }
 function vipDesignConfig(tier, design) {
@@ -425,6 +437,11 @@ const safeImg = v => {
   if (/^https:\/\/\S+$/.test(s)) return s;
   if (/^data:image\/(png|jpe?g|webp);base64,/.test(s)) return s;
   return "";
+};
+// Supabase режимінде data:image Storage-ке (site-media) жүктеліп, тек сілтеме сақталады; файл режимінде бұрынғыдай.
+const imgField = async (v, folder) => {
+  if (FILE_STORE) return safeImg(v);
+  return siteImages.storeImage({ supabase, origin: process.env.SUPABASE_URL, value: v, folder });
 };
 const upsert = (arr, item) => {
   const i = arr.findIndex(x => x.id === item.id);
@@ -1112,8 +1129,8 @@ async function route(req, url, user, body) {
     const b = body;
     u.nick = str(b.nick, 24) || u.nick;
     u.mc = str(b.mc, 32); u.ff = str(b.ff, 32); u.so2 = str(b.so2, 32); u.tg = str(b.tg, 40); u.bio = str(b.bio, 200);
-    if (b.avatar !== undefined) u.avatar = b.avatar === "" ? "" : (safeImg(b.avatar) || u.avatar);
-    if (b.banner !== undefined) u.banner = b.banner === "" ? "" : (safeImg(b.banner) || u.banner);
+    if (b.avatar !== undefined) u.avatar = b.avatar === "" ? "" : ((await imgField(b.avatar, "users/" + u.id)) || u.avatar);
+    if (b.banner !== undefined) u.banner = b.banner === "" ? "" : ((await imgField(b.banner, "users/" + u.id)) || u.banner);
     if (AVATARS.includes(b.icon)) u.icon = b.icon;
     saveDB();
     return [200, { user: pubUser(u) }];
@@ -1321,7 +1338,7 @@ async function adminRoute(req, m, p, body) {
     return [200, { file, summary: backup.summarize(db) }];
   }
   if (m === "PUT" && p === "/api/admin/appearance") {
-    const appearance = appearanceConfig(body);
+    const appearance = await appearanceConfig(body);
     db.owner.name = normalizeBrand(body.name || db.owner.name);
     db.appearance = appearance;
     saveDB();
@@ -1400,8 +1417,8 @@ async function adminRoute(req, m, p, body) {
       tiktok: safeUrl(b.tiktok) || o.tiktok,
       telegram: safeUrl(b.telegram) || o.telegram,
       kaspi: str(b.kaspi, 40),
-      avatar: b.avatar === undefined ? o.avatar : safeImg(b.avatar),
-      banner: b.banner === undefined ? o.banner : safeImg(b.banner),
+      avatar: b.avatar === undefined ? o.avatar : await imgField(b.avatar, "owner"),
+      banner: b.banner === undefined ? o.banner : await imgField(b.banner, "owner"),
       bio: tr(b, "bio", 200)
     };
     db.stream = {
@@ -1441,7 +1458,7 @@ async function adminRoute(req, m, p, body) {
       cat: P_CATS.includes(b.cat) ? b.cat : "pack",
       name, desc: tr(b, "desc", 300),
       price: Math.max(0, parseInt(b.price) || 0),
-      img: safeImg(b.img) || (old ? old.img : "")
+      img: (await imgField(b.img, "products")) || (old ? old.img : "")
     });
     saveDB();
     return [200, { ok: true }];
@@ -1481,8 +1498,8 @@ async function adminRoute(req, m, p, body) {
       link: safeUrl(b.link),
       desc: tr(b, "desc", 200),
       order: Number.isFinite(Number(b.order)) ? Number(b.order) : (old?.order ?? 0),
-      avatar: b.clearAvatar ? "" : (b.avatar !== undefined && b.avatar !== "" ? imageUrl(b.avatar) : (old?.avatar || "")),
-      banner: b.clearBanner ? "" : (b.banner !== undefined && b.banner !== "" ? imageUrl(b.banner) : (old?.banner || ""))
+      avatar: b.clearAvatar ? "" : (b.avatar !== undefined && b.avatar !== "" ? await adminImage(b.avatar, "games") : (old?.avatar || "")),
+      banner: b.clearBanner ? "" : (b.banner !== undefined && b.banner !== "" ? await adminImage(b.banner, "games") : (old?.banner || ""))
     });
     saveDB();
     return [200, { ok: true }];
@@ -1606,6 +1623,12 @@ const server = http.createServer(async (req, res) => {
   try { url = new URL(req.url, "http://localhost"); } catch { return send(res, 400, { error: "invalid" }); }
   if (!url.pathname.startsWith("/api/")) return serveSite(req, url.pathname, res);
   // Гильдия API: Supabase-те, JSONBin кезегінен тыс (актор тек сессиядан анықталады)
+  // Гильдия API кезектен тыс: сессия күйі белгісіз болса, алдымен кезек арқылы нақты күй оқылады
+  if (siteStore && siteStore.isStale() && url.pathname.match(/^\/api\/(guilds|games|tournaments|admin\/guild|owner)/)) {
+    const job = requestQueue.then(() => recoverIfStale(req));
+    requestQueue = job.catch(() => {});
+    try { await job; } catch (e) { return send(res, e.status || 503, { error: e.code || "storage_failed" }); }
+  }
   if (await guildApi.handle(req, res, url, send)) return;
   try {
     // Public catalogs never hold the database queue while waiting on a provider.
