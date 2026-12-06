@@ -6501,7 +6501,7 @@ async function gdLoad(force){
       GD.tour[r.tslug]=await api("GET","/api/tournaments/"+encodeURIComponent(r.tslug));
       if(gdRoute().tslug===r.tslug)gdPaint(gdTourHtml(r.tslug));return;
     }
-    const res=await api("GET","/api/guilds/"+encodeURIComponent(r.slug));GD.prof[r.slug]=res;
+    const res=await api("GET","/api/guilds/"+encodeURIComponent(r.slug),null,true);GD.prof[r.slug]=res; // Owner (PIN) үшін canManage — admin токені жіберіледі
     if(r.sub==="manage"&&res.canManage){GD.manage[r.slug]=await api("GET",`/api/guilds/${res.guild.id}/manage`,null,true)}
     if(gdRoute().slug===r.slug)gdPaint(r.sub==="manage"&&res.canManage?gdManageHtml(r.slug):gdProfileHtml(r.slug));
   }catch(e){
@@ -6557,6 +6557,23 @@ async function gdLeadSearch(){
     :tri("Ботқа тіркелген мұндай пайдаланушы табылмады. Басшы ботқа /start және /login жазуы керек.","Пользователь не найден в боте. Лидер должен написать боту /start и /login.","No bot user found. The leader must send /start and /login to the bot.");
 }
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target?.id==="gd-lead-q"){e.preventDefault();gdLeadSearch()}});
+// Гильдия суреті: браузерде WebP-ке сығу (үлкейтпей, пропорция сақталады). Шек серверде де, Storage-та да бірдей (5/10 МБ);
+// формат, өлшем, пропорция тексерісі серверде қалады. Сығу мүмкін болмаса не пайдасыз болса — түпнұсқа жіберіледі.
+const GD_IMG={logo:{max:5*1024*1024,w:1024,h:1024},banner:{max:10*1024*1024,w:2560,h:1600},proof:{max:10*1024*1024,w:2560,h:2560}};
+async function gdPrepImage(file,kind){
+  const rule=GD_IMG[kind];if(!rule)return file;
+  if(file.type&&!/^image\/(png|jpeg|webp)$/.test(file.type))throw Object.assign(new Error("image_bad_format"),{code:"image_bad_format"});
+  let out=file;
+  try{
+    const bmp=await createImageBitmap(file);
+    const k=Math.min(1,rule.w/bmp.width,rule.h/bmp.height),w=Math.round(bmp.width*k),h=Math.round(bmp.height*k);
+    const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(bmp,0,0,w,h);bmp.close?.();
+    const blob=await new Promise(r=>c.toBlob(r,"image/webp",.86));
+    if(blob&&blob.type==="image/webp"&&blob.size<file.size)out=blob;
+  }catch{}
+  if(out.size>rule.max)throw Object.assign(new Error("too_large"),{code:"too_large"});
+  return out;
+}
 function gdGuildsHtml(gm){
   const list=GD.byGame[GD.game];
   const mine=GD.mine?.length?`<div class="gd-mine" aria-label="${esc(gdT.mine())}">${GD.mine.map(m=>`<a href="#guilds/${esc(m.slug)}${m.role==="leader"?"/manage":""}"><b>${esc(m.name)}</b><span class="gd-role">${esc(m.game)} · ${gdRole(m.role)}</span></a>`).join("")}</div>`:"";
@@ -6640,11 +6657,13 @@ function gdFixturesHtml(t){
       ${mine?(rep&&rep.status==="pending"?`<p class="gd-chip">${f.review==="disputed"?tri("Есептер сәйкес келмеді — Owner шешеді","Отчёты не совпали — решит владелец","Reports differ — owner decides"):tri("Есеп жіберілді — Owner растауын күтуде","Отчёт отправлен — ждёт подтверждения","Report sent — awaiting owner")} (${Number(rep.score_a)}:${Number(rep.score_b)})</p>
         <details class="gd-fxact"${f.review==="evidence_requested"?" open":""}><summary>${tri("Қосымша дәлел қосу","Добавить доказательство","Add evidence")}</summary><form class="gd-form gd-fx-evidence" data-fx="${esc(f.id)}" data-g="${esc(f.mine)}">
           <div class="gd-row">${gdPKSel(false,"kind")}<input name="url" type="url" required pattern="https://.+" maxlength="500" placeholder="https://"></div>
+          <label class="gd-sub gd-proofup">📷 ${tri("Скриншотты құрылғыдан жүктеу (≤10 МБ)","Загрузить скриншот с устройства (≤10 МБ)","Upload a screenshot from device (≤10 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdproof="url"></label>
           <input name="note" maxlength="500" placeholder="${tri("Түсініктеме (міндетті емес)","Комментарий (необязательно)","Comment (optional)")}">
           <small class="gd-sub">${tri("Жіберілген дәлел өзгертілмейді және өшірілмейді.","Отправленное доказательство нельзя изменить или удалить.","Submitted evidence cannot be edited or deleted.")}</small><button class="gd-btn">${tri("Дәлел жіберу","Отправить","Send evidence")}</button></form></details>`
         :`<details class="gd-fxact"><summary>${tri("Нәтиже мен дәлел жіберу","Отправить результат и доказательство","Send result & proof")}</summary><form class="gd-form gd-fx-report" data-fx="${esc(f.id)}" data-g="${esc(f.mine)}">
           <div class="gd-row"><input name="scoreA" type="number" min="0" max="999" required style="width:70px" aria-label="${esc(f.a.name)}"> : <input name="scoreB" type="number" min="0" max="999" required style="width:70px" aria-label="${esc(f.b.name)}"></div>
           <div class="gd-row">${gdPKSel(f.require_video)}<input name="proofUrl" type="url" required pattern="https://.+" maxlength="500" placeholder="${tri("Ойын ішіндегі нәтиженің сілтемесі (https://)","Ссылка на результат в игре (https://)","In-game result link (https://)")}"></div>
+          ${f.require_video?"":`<label class="gd-sub gd-proofup">📷 ${tri("Скриншотты құрылғыдан жүктеу (≤10 МБ)","Загрузить скриншот с устройства (≤10 МБ)","Upload a screenshot from device (≤10 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdproof="proofUrl"></label>`}
           ${f.require_video?`<small class="gd-sub">${tri("Бұл матчқа толық экран видеосы не стрим жазбасы міндетті.","Для этого матча нужна полная запись экрана или стрима.","This match requires a full screen recording or stream VOD.")}</small>`:""}
           <input name="note" maxlength="500" placeholder="${tri("Ескертпе (міндетті емес)","Заметка (необязательно)","Note (optional)")}">
           <small class="gd-sub">${tri("Екі басшы есепті бір-бірінен тәуелсіз жібереді. Жіберілгеннен кейін есеп пен дәлел өзгертілмейді.","Лидеры отправляют отчёты независимо. После отправки отчёт и доказательство не меняются.","Leaders report independently. Reports and proof cannot be changed after sending.")}</small><button class="gd-btn pri">${tri("Жіберу","Отправить","Send")}</button></form></details>`)+
@@ -6914,8 +6933,8 @@ function gdManageHtml(slug){
    <label>${tri("Негізгі түс","Основной цвет","Accent color")}<input name="accentColor" type="color" value="${esc(gdColor(g.accent_color)||"#ffdc84")}"${dis("edit_color")}></label>
    ${can("edit_description")||can("edit_color")?`<button class="gd-btn pri">${tri("Сақтау","Сохранить","Save")}</button>`:""}</form>`:""}
   ${can("edit_logo")||can("edit_banner")?`<h2 style="margin-top:18px">${tri("Суреттер","Изображения","Images")}</h2>`:""}
-  <div class="gd-form">${can("edit_logo")?`<label>${tri("Логотип (512×512, ≤1 МБ)","Логотип (512×512, ≤1 МБ)","Logo (512×512, ≤1 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="logo" data-id="${esc(g.id)}"></label>`:""}
-  ${can("edit_banner")?`<label>${tri("Баннер (1920×640, ≤3 МБ)","Баннер (1920×640, ≤3 МБ)","Banner (1920×640, ≤3 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="banner" data-id="${esc(g.id)}"></label>`:""}</div></div>
+  <div class="gd-form">${can("edit_logo")?`<label>${tri("Логотип (512×512, ≤5 МБ)","Логотип (512×512, ≤5 МБ)","Logo (512×512, ≤5 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="logo" data-id="${esc(g.id)}"></label>`:""}
+  ${can("edit_banner")?`<label>${tri("Баннер (1920×640, ≤10 МБ)","Баннер (1920×640, ≤10 МБ)","Banner (1920×640, ≤10 MB)")}<input type="file" accept="image/png,image/jpeg,image/webp" data-gdup="banner" data-id="${esc(g.id)}"></label>`:""}</div></div>
   <div class="gd-box"><h2>${tri("Өтініштер","Заявки","Applications")} (${m.applications.length})</h2>
   ${m.applications.length?`<ul class="gd-list">${m.applications.map(a=>`<li><span>${esc(a.name)}${a.message?`<br><small class="gd-sub">${esc(a.message)}</small>`:""}</span>${can("applications")?`<span class="gd-row">
    <button class="gd-btn pri" data-gd="decide" data-app="${esc(a.id)}" data-ok="1">✓</button><button class="gd-btn bad" data-gd="decide" data-app="${esc(a.id)}" data-ok="0">✕</button></span>`:""}</li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Жаңа өтініш жоқ","Новых заявок нет","No new applications")}</p>`}
@@ -7030,8 +7049,16 @@ document.addEventListener("change",async e=>{
   if(t.dataset.gdStatus){const st=t.value;if(!st)return;const reason=st==="suspended"?prompt(tri("Тоқтату себебі","Причина приостановки","Suspension reason")):"";if(st==="suspended"&&!reason)return;
     if(!confirm(tri(`Мәртебені «${st}» етіп өзгерту керек пе?`,`Изменить статус на «${st}»?`,`Change status to "${st}"?`)))return;
     return gdDo(()=>api("POST",`/api/admin/guilds/${t.dataset.gdStatus}/status`,{status:st,reason},true),"✓")}
-  if(t.dataset.gdup){const f=t.files?.[0];if(!f)return;
-    gdDo(async()=>{const r=await fetch(`/api/guilds/${t.dataset.id}/media/${t.dataset.gdup}`,{method:"PUT",headers:{"Content-Type":f.type||"application/octet-stream",Authorization:"Bearer "+TOKEN,...(ADMIN?{"x-admin-token":ADMIN}:{})},body:f});
+  if(t.dataset.gdproof){const f0=t.files?.[0],form=t.closest("form");if(!f0||!form)return;
+    // Матч дәлелі: WebP-ке сығып жүктеу → URL өріске қойылады (форма қайта салынбайды, енгізілген есеп сақталады)
+    t.disabled=true;(async()=>{try{const f=await gdPrepImage(f0,"proof");
+      const r=await fetch(`/api/tournaments/fixtures/${encodeURIComponent(form.dataset.fx)}/proof-image?guild=${encodeURIComponent(form.dataset.g)}`,{method:"PUT",headers:{"Content-Type":f.type||"application/octet-stream",Authorization:"Bearer "+TOKEN,...(ADMIN?{"x-admin-token":ADMIN}:{})},body:f});
+      const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||"generic"),{code:d.error||(r.status===413?"too_large":"generic")});
+      const u=form.elements.namedItem(t.dataset.gdproof);if(u)u.value=d.url;const k=form.querySelector('select option[value="screenshot"]');if(k)k.parentElement.value="screenshot";
+      toast(tri("Скриншот жүктелді — енді жіберіңіз","Скриншот загружен — теперь отправьте","Screenshot uploaded — now submit"))}
+    catch(e){toast(gdErr(e),true)}finally{t.disabled=false;t.value=""}})();return}
+  if(t.dataset.gdup){const f0=t.files?.[0];if(!f0)return;
+    gdDo(async()=>{const f=await gdPrepImage(f0,t.dataset.gdup);const r=await fetch(`/api/guilds/${t.dataset.id}/media/${t.dataset.gdup}`,{method:"PUT",headers:{"Content-Type":f.type||"application/octet-stream",Authorization:"Bearer "+TOKEN,...(ADMIN?{"x-admin-token":ADMIN}:{})},body:f});
       if(!r.ok){const d=await r.json().catch(()=>({}));throw Object.assign(new Error(d.error||"generic"),{code:d.error||(r.status===413?"too_large":"generic")})}},tri("Сурет жаңартылды","Изображение обновлено","Image updated"))}
 });
 document.addEventListener("click",e=>{

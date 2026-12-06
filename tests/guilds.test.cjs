@@ -125,12 +125,40 @@ test("сурет: нақты PNG қабылданады, ескісі өшеді
   assert.equal((await upload(A, guildId, "logo", Buffer.from("<svg onload=alert(1)></svg>"))).body.error, "image_bad_format");
   assert.equal((await upload(A, guildId, "banner", png(512, 512))).body.error, "image_too_small");
   assert.equal((await upload(A, guildId, "banner", png(1200, 1200))).body.error, "image_bad_ratio");
-  assert.equal((await upload(A, guildId, "logo", Buffer.alloc(1024 * 1024 + 10, 1))).status, 413);
+  assert.equal((await upload(A, guildId, "logo", Buffer.alloc(5 * 1024 * 1024 + 10, 1))).status, 413, "логотип > 5 МБ");
+  const { validateImage } = require("../lib/images");
+  assert.equal(validateImage(Buffer.alloc(10 * 1024 * 1024 + 10, 1), "banner").code, "too_large", "баннер > 10 МБ");
+  assert.equal(validateImage(Buffer.alloc(5 * 1024 * 1024, 1), "banner").code, "bad_format", "баннер 5 МБ: шектен өтеді, формат тексерісі сақталды");
   const before = storage().length;
   assert.equal((await upload(C, guildId, "banner", png(1920, 640))).status, 403, "бөтен басшы");
   assert.equal(storage().length, before, "құқық жоқ болса, жүктелген файл қалмайды");
   assert.equal((await upload(A, guildId, "banner", png(1920, 640))).status, 200);
   assert.equal(sql("select count(*) from public.guild_media_cleanup").out, "0", "кезек бос: ескі файлдар өшірілді");
+});
+
+test("матч дәлелі: басшы скриншот жүктейді (≤10 МБ, тек сурет); бөтен адам 403; иесі (PIN) кез келген гильдияның суретін өзгертеді", opts, async () => {
+  const E = (await s.call("POST", "/api/telegram/login", { identifier: "x", key: tgKey("E") })).body.token; // Telegram 555, бөлек шек
+  const g = (await s.call("POST", "/api/admin/guilds", { slug: "proof-team", name: "Proof Team", game: "Brawl Stars", leaderTelegramId: 555, leaderName: "Leader E" }, admin)).body.id;
+  const fx = require("node:crypto").randomUUID();
+  const put = async (h, buf, q = g) => { const r = await fetch(s.base + `/api/tournaments/fixtures/${fx}/proof-image?guild=${q}`, { method: "PUT", headers: { "Content-Type": "image/png", ...h }, body: buf }); return { status: r.status, body: await r.json().catch(() => null) }; };
+  const ok = await put(s.auth(E), png(1280, 720));
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.match(ok.body.url, new RegExp(`^${SUPA}/storage/v1/object/public/guild-media/proofs/${fx}/${g}-[a-f0-9]{32}\\.png$`));
+  assert.ok(storage().includes("guild-media/" + ok.body.url.split("/guild-media/")[1]), "Storage-та сақталды");
+  assert.equal((await put(s.auth(E), Buffer.from("<svg onload=alert(1)></svg>"))).body.error, "image_bad_format");
+  assert.equal((await put(s.auth(E), Buffer.alloc(10 * 1024 * 1024 + 10, 1))).status, 413, "дәлел > 10 МБ");
+  const { validateImage } = require("../lib/images");
+  assert.equal(validateImage(png(100, 100), "proof").code, "too_small");
+  const before = storage().length;
+  assert.equal((await put(s.auth(C), png(1280, 720))).status, 403, "басқа гильдияның басшысы");
+  assert.equal((await put({}, png(1280, 720))).status, 401, "кірмеген");
+  assert.equal((await put(s.auth(E), png(1280, 720), "not-a-uuid")).status, 400);
+  assert.equal(storage().length, before, "құқық жоқ болса файл қалмайды");
+  assert.equal((await put(admin, png(1280, 720))).status, 200, "иесі (PIN)");
+  assert.equal((await upload(null, g, "logo", png(512, 512), admin)).status, 200, "иесі бөтен гильдияның логотипін өзгертеді");
+  assert.equal((await upload(null, g, "banner", png(1920, 640), admin)).status, 200, "иесі бөтен гильдияның баннерін өзгертеді");
+  assert.equal((await upload(null, g, "logo", png(512, 512), { Authorization: admin.Authorization })).status, 403, "PIN-сіз иесі — тек басшы емес");
+  assert.ok(storage().some(k => k.includes("/proofs/")), "тазалау дәлелдерге тиіспейді");
 });
 
 test("тазалау кезегі: Storage істен шықса файл кезекте қалады, кейін қайталанып өшеді; қолданыстағы файл өшпейді", opts, async () => {
