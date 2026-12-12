@@ -9,6 +9,8 @@
 (()=>{try{const r=document.documentElement,q=new URLSearchParams(location.search),n=navigator,ls=localStorage;
 const u=q.get("ui");if(u==="classic"||u==="pro")ls.setItem("a782-ui",u);
 if(ls.getItem("a782-ui")==="classic")r.dataset.ui="classic";
+/* Басты бет preview: ?home=v2 — жаңа нұсқа, ?home=v1 — қазіргі. Мақұлданғанша әдепкі v1. */
+const hv=q.get("home");if(hv==="v1"||hv==="v2")ls.setItem("a782-home",hv);if(ls.getItem("a782-home")==="v2")r.dataset.home="v2";
 const p=q.get("perf");if(p==="lite"||p==="full")ls.setItem("a782-perf",p);
 const saved=ls.getItem("a782-perf");
 const ios=/iP(hone|od|ad)/.test(n.userAgent)||(n.platform==="MacIntel"&&n.maxTouchPoints>1);
@@ -3167,7 +3169,78 @@ function ordersTable(list){
 }
 
 
+// Басты бет v2 (preview): тек көрініс. Деректер — бұрынғы D.* және ашық гильдия API.
+function pHomeV2(){
+  const giveaways=D.giveaways.filter(g=>!g.winner);
+  const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);
+  const title=siteCopy("homeTitle",t("htitle")),prefix="A782 — ";
+  const all=tri('Барлығы','Все','All');
+  const stats=[[D.games.length,tri('Ойын чаты','Игровых чатов','Game chats')],[giveaways.length,t('sgw')],[D.modpacks.length,t('smp')],[downloads,t('sdl')]];
+  const sections=[['guilds','shield',tri('Гильдиялар','Гильдии','Guilds')],['minecraft','cube',t('bmc')],['streams','radio',t('st')],['giveaways','gift',t('gw')]];
+  queueMicrotask(hv2Arena);
+  return `<section class="hero hv2-hero" aria-labelledby="homeTitle">
+    <div class="landscape" aria-hidden="true">
+      <div class="winter-sky"><span class="moon"></span><span class="moon-orbit"></span></div>
+      <div class="ridge ridge-far"></div><div class="ridge ridge-middle"></div><div class="ridge ridge-near"></div>
+      ${siteArt(siteAppearance().heroImage || D.owner.banner,"winter-banner")}
+    </div>
+    <div class="hero-copy">
+      <span class="hv2-kicker">${tri('Қауымдастық · Турнирлер · Рейтинг','Сообщество · Турниры · Рейтинг','Community · Tournaments · Ranking')}</span>
+      <h1 id="homeTitle">${title.startsWith(prefix)?`<span class="hero-wordmark">A782</span> <span class="hero-subtitle">${esc(title.slice(prefix.length))}</span>`:esc(title)}</h1>
+      <div class="row hero-actions">
+        <a class="btn" href="#guilds">${tri('Аренаға кіру','Войти в арену','Enter the arena')} ${ic('arrow')}</a>
+        <a class="btn ghost" href="#chats">${t('chooseChat')}</a>
+      </div>
+    </div>
+  </section>
+  <div class="hv2-ticker rv">${stats.map(([n,l])=>`<div><b data-count="${n}">${fmt(n)}</b><span>${l}</span></div>`).join('')}
+    <a class="hv2-live" href="#streams"><span class="dot ${D.stream.live?'on':''}"></span><span>${D.stream.live?t('live'):t('next')}</span><div class="cd" id="cd"></div></a>
+  </div>
+  <div class="hv2-arena">
+    <section class="hv2-panel hv2-rank" aria-labelledby="hv2r"><header class="hv2-h"><h2 id="hv2r">${tri('Рейтинг','Рейтинг','Ranking')} <small id="hv2-game"></small></h2><a class="section-link" href="#guilds" id="hv2-rlink">${all} ${ic('arrow')}</a></header>
+      <div id="hv2-top3"><div class="gd-skel" style="height:150px"></div></div></section>
+    <section class="hv2-panel hv2-tours" aria-labelledby="hv2t"><header class="hv2-h"><h2 id="hv2t">${tri('Турнирлер','Турниры','Tournaments')}</h2><a class="section-link" href="#guilds" id="hv2-tlink">${all} ${ic('arrow')}</a></header>
+      <div id="hv2-tlist"><div class="gd-skel" style="height:150px"></div></div></section>
+  </div>
+  <section class="home-section hv2-chats"><header class="section-heading"><h2>${t('chats')}</h2><a class="section-link" href="#chats">${all} ${ic('arrow')}</a></header>
+    <div class="hv2-table">${D.games.map((g,i)=>`<div class="hv2-row rv" style="--d:${i*30}ms"><span class="hv2-idx">${String(i+1).padStart(2,'0')}</span><b>${esc(g.name)}</b>${g.link?`<a href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">${t('openChat')} ${ic('ext')}</a>`:`<span class="mute">${t('soon')}</span>`}</div>`).join('')||`<div class="empty">${t('nores')}</div>`}</div>
+  </section>
+  <nav class="home-directory hv2-dir rv" aria-label="${tri('A782 бөлімдері','Разделы A782','A782 sections')}">
+    ${sections.map(([route,icon,name])=>`<a href="#${route}"><span class="directory-icon">${ic(icon)}</span>${ic('arrow','directory-arrow')}<b>${name}</b></a>`).join('')}
+  </nav>
+  <div class="hv2-split">
+    <section class="home-section"><header class="section-heading"><h2>${t('secgw')}</h2><a class="section-link" href="#giveaways">${all} ${ic('arrow')}</a></header>
+      <div class="grid">${giveaways.slice(0,2).map(gwCard).join('')||`<div class="empty">${t('nores')}</div>`}</div></section>
+    <section class="home-section"><header class="section-heading"><h2>${t('secmp')}</h2><a class="section-link" href="#minecraft">${all} ${ic('arrow')}</a></header>
+      <div class="grid">${D.modpacks.slice(0,2).map(mpCard).join('')||`<div class="empty">${t('nores')}</div>`}</div></section>
+  </div>
+  <section class="hv2-contact rv">
+    ${siteArt(D.owner.avatar,"owner-photo",true)}
+    <div><h2>${t('ct')}</h2><p class="mute">${esc(L(D.owner.bio)||t('cp'))}</p></div>
+    <a class="btn ghost" href="${esc(D.owner.telegram)}" target="_blank" rel="noopener">${ic('send')} ${t('ctg')}</a>
+  </section>
+  ${footer()}`;
+}
+// Арена блогы: рейтингі бар бірінші ойын + жақын турнирлер (ашық GET API, өзгеріс жасамайды)
+async function hv2Arena(){
+  const put=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
+  try{
+    if(!GD.games)GD.games=(await api("GET","/api/games")).games;
+    const games=(GD.games||[]).slice(0,6);
+    const rated=await Promise.all(games.map(g=>api("GET",`/api/games/${encodeURIComponent(g.slug)}/rating`).then(d=>({g,d})).catch(()=>({g,d:null}))));
+    const hit=rated.find(x=>x.d&&(x.d.entries||[]).length)||rated[0];
+    if(hit){GD.rating[hit.g.slug]=hit.d;put("hv2-game",esc(hit.g.name));const l=document.getElementById("hv2-rlink");if(l)l.href=gdHubHref(hit.g.slug,"rating");}
+    const top=(hit&&hit.d&&hit.d.entries||[]).slice(0,3);
+    put("hv2-top3",top.length?gdTop3Html(top):`<div class="gd-state">${tri("Рейтинг бос","Рейтинг пуст","No rankings yet")}</div>`);
+    const tours=(await Promise.all(games.map(g=>api("GET",`/api/games/${encodeURIComponent(g.slug)}/tournaments`).then(r=>(r.tournaments||[]).map(t=>({...t,game:g.name}))).catch(()=>[])))).flat()
+      .filter(t=>["registration","ongoing"].includes(t.status)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at)).slice(0,4);
+    put("hv2-tlist",tours.length?tours.map(t=>`<a class="hv2-trow" href="#guilds/t/${esc(t.slug)}"><span class="gd-tst st-${esc(t.status)}">${gdTStatus(t.status)}</span>
+      <b>${esc(t.title)}</b><small>${esc(t.game)} · ${gdDate(t.starts_at)}</small><span class="hv2-slots">${Number(t.approved)||0}${t.max_guilds?"/"+Number(t.max_guilds):""}</span></a>`).join("")
+      :`<div class="gd-state">${tri("Турнир жоқ. Анонсты күт.","Турниров нет. Следи за анонсами.","No tournaments. Watch for announcements.")}</div>`);
+  }catch{put("hv2-top3",`<div class="gd-state">${tri("Жүктелмеді. Қайта көр.","Не загрузилось. Повтори.","Failed to load. Retry.")}</div>`);put("hv2-tlist","")}
+}
 function pHome(){
+  if(document.documentElement.dataset.home==="v2"&&document.documentElement.dataset.ui==="pro")return pHomeV2();
   const ultraHome=!!ME?.vip && (ME.vip.visualTier||ME.vip.tier)==="VIP-ULTRA";
   const giveaways=D.giveaways.filter(g=>!g.winner);
   const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);

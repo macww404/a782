@@ -464,6 +464,73 @@ html:root[data-ui="pro"] body #reelPanel .reel-announcement .ic { color:var(--in
 html:root[data-ui="pro"] body #reelPanel .rarity-key > li::before { border-radius:1px; box-shadow:none; }
 
 /* =====================================================================
+   БАСТЫ БЕТ v2 (preview, ?home=v2) — арена: тікер, рейтинг TOP3, турнирлер, чат кестесі
+   ===================================================================== */
+html:root[data-ui="pro"] .pg .hero.hv2-hero { min-height:clamp(300px,30vw,440px); align-items:end; }
+html:root[data-ui="pro"] .hv2-kicker { display:inline-block; margin-bottom:12px; font:600 .7rem/1 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--mute); padding:6px 8px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:color-mix(in srgb,var(--bg) 70%,transparent); }
+html:root[data-ui="pro"][data-theme="light"] .hv2-kicker { color:#c9ced6; background:#0d0f12a8; border-color:#ffffff2a; }
+html:root[data-ui="pro"] .hv2-ticker { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr); margin:12px 0 0; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); overflow:hidden; }
+html:root[data-ui="pro"] .hv2-ticker > * { padding:14px 16px; border-inline-end:1px solid var(--line); min-width:0; }
+html:root[data-ui="pro"] .hv2-ticker > :last-child { border-inline-end:0; }
+html:root[data-ui="pro"] .hv2-ticker b { display:block; font:700 1.5rem/1 var(--mono); letter-spacing:-.02em; color:var(--ink); }
+html:root[data-ui="pro"] .hv2-ticker span { display:block; margin-top:6px; font:600 .68rem/1.2 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--mute); }
+html:root[data-ui="pro"] .hv2-live { display:flex !important; align-items:center; gap:10px; color:var(--ink); text-decoration:none; background:var(--raised); }
+html:root[data-ui="pro"] .hv2-live > span:not(.dot) { margin:0 !important; white-space:nowrap; }
+html:root[data-ui="pro"] .hv2-live .dot { width:8px; height:8px; border-radius:50%; background:var(--faint); flex:none; }
+html:root[data-ui="pro"] .hv2-live .dot.on { background:#ff4d4d; }
+html:root[data-ui="pro"] .hv2-live .cd { display:flex; gap:6px; margin-inline-start:auto; }
+html:root[data-ui="pro"] .hv2-live .cd div { display:flex; align-items:baseline; gap:2px; padding:0; background:none; border:0; min-width:0; }
+html:root[data-ui="pro"] .hv2-live .cd b { font:700 1rem/1 var(--mono); display:inline; }
+html:root[data-ui="pro"] .hv2-live .cd { gap:0; }
+html:root[data-ui="pro"] .hv2-live .cd span { display:none; }
+html:root[data-ui="pro"] .hv2-live .cd div:not(:last-child)::after { content:":"; font:700 1rem/1 var(--mono); color:var(--faint); padding:0 2px; }
+html:root[data-ui="pro"] .hv2-live:hover { background:var(--panel); }
+
+html:root[data-ui="pro"] .hv2-arena { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:12px; margin-top:28px; }
+html:root[data-ui="pro"] .hv2-panel { border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); padding:14px; min-width:0; }
+html:root[data-ui="pro"] .hv2-h { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 12px; }
+html:root[data-ui="pro"] .hv2-h h2 { margin:0; font:800 .95rem/1 var(--display); letter-spacing:.02em; text-transform:uppercase; }
+html:root[data-ui="pro"] .hv2-h h2 small { margin-inline-start:8px; font:600 .7rem/1 var(--mono); letter-spacing:.08em; color:var(--mute); }
+html:root[data-ui="pro"] .hv2-rank .gd-top3 { margin:0; }
+html:root[data-ui="pro"] .hv2-trow { display:grid; grid-template-columns:1fr auto; gap:4px 10px; padding:10px 0; border-top:1px solid var(--line); color:var(--ink); text-decoration:none; }
+html:root[data-ui="pro"] .hv2-trow:first-child { border-top:0; padding-top:0; }
+html:root[data-ui="pro"] .hv2-trow .gd-tst { grid-column:1/-1; justify-self:start; }
+html:root[data-ui="pro"] .hv2-trow b { font:700 .95rem/1.2 var(--display); }
+html:root[data-ui="pro"] .hv2-trow small { grid-column:1; font:500 .72rem/1.2 var(--mono); color:var(--mute); }
+html:root[data-ui="pro"] .hv2-slots { grid-column:2; grid-row:2 / span 2; align-self:center; font:700 .85rem/1 var(--mono); color:var(--ink); padding:6px 8px; border:1px solid var(--line); border-radius:var(--radius-sm); }
+html:root[data-ui="pro"] .hv2-trow:hover b { color:var(--acc); }
+
+html:root[data-ui="pro"] .hv2-table { border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); overflow:hidden; }
+html:root[data-ui="pro"] .hv2-row { display:grid; grid-template-columns:36px 1fr auto; align-items:center; gap:12px; padding:11px 14px; border-top:1px solid var(--line); }
+html:root[data-ui="pro"] .hv2-row:first-child { border-top:0; }
+html:root[data-ui="pro"] .hv2-row:hover { background:var(--raised); }
+html:root[data-ui="pro"] .hv2-idx { font:600 .75rem/1 var(--mono); color:var(--faint); }
+html:root[data-ui="pro"] .hv2-row b { font:700 .95rem/1.2 var(--display); }
+html:root[data-ui="pro"] .hv2-row a { display:inline-flex; align-items:center; gap:6px; font:600 .78rem/1 var(--mono); color:var(--mute); text-decoration:none; }
+html:root[data-ui="pro"] .hv2-row a:hover { color:var(--acc); }
+html:root[data-ui="pro"] .hv2-row a .ic { width:13px; height:13px; }
+html:root[data-ui="pro"] .hv2-split { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+html:root[data-ui="pro"] .hv2-split .grid { grid-template-columns:1fr; }
+html:root[data-ui="pro"] .hv2-contact { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:16px; margin-top:28px; padding:16px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); }
+html:root[data-ui="pro"] .hv2-contact h2 { margin:0 0 4px; font:800 1rem/1.1 var(--display); text-transform:uppercase; letter-spacing:.02em; }
+html:root[data-ui="pro"] .hv2-contact p { margin:0; font-size:.86rem; }
+html:root[data-ui="pro"] .hv2-contact .owner-photo { width:48px; height:48px; border-radius:var(--radius-sm); object-fit:cover; }
+@media (max-width:900px) {
+  html:root[data-ui="pro"] .hv2-arena, html:root[data-ui="pro"] .hv2-split { grid-template-columns:1fr; }
+  html:root[data-ui="pro"] .hv2-ticker { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html:root[data-ui="pro"] .hv2-ticker > * { border-bottom:1px solid var(--line); }
+  html:root[data-ui="pro"] .hv2-ticker > :nth-child(2n) { border-inline-end:0; }
+  html:root[data-ui="pro"] .hv2-live { grid-column:1/-1; border-bottom:0 !important; }
+}
+@media (max-width:560px) {
+  html:root[data-ui="pro"] .hv2-ticker b { font-size:1.2rem; }
+  html:root[data-ui="pro"] .hv2-kicker { font-size:.6rem; letter-spacing:.08em; padding:5px 6px; max-width:100%; white-space:normal; }
+  html:root[data-ui="pro"] .hv2-contact { grid-template-columns:auto 1fr; }
+  html:root[data-ui="pro"] .hv2-contact .btn { grid-column:1/-1; }
+  html:root[data-ui="pro"] .hv2-row { grid-template-columns:28px 1fr auto; padding:10px 12px; }
+}
+
+/* =====================================================================
    ЖЕҢІЛ РЕЖИМ (html[data-perf="lite"]) — екі дизайнда да жұмыс істейді.
    Әлсіз телефонда GPU-ды ең көп жейтіндер: толық экранды blur/blend қабаттары,
    backdrop-filter, үздіксіз анимациялар. Қысқа hover/ашылу transition-дары қалады.
