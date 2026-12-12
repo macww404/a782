@@ -287,3 +287,61 @@ html:root[data-ui="pro"] .gd-rrow .gd-rpts { font-weight:700; font-variant-numer
 html:root[data-ui="pro"] .gd-rrow .gd-rlogo { border-radius:9px; box-shadow:inset 0 0 0 1px var(--line-strong); border:0; }
 html:root[data-ui="pro"] .gd-rrow.me { background:color-mix(in srgb,var(--acc) 7%,transparent); box-shadow:inset 2px 0 0 var(--acc); }
 html:root[data-ui="pro"] .gd-rme .gd-rrow { border:1px solid var(--line); border-radius:var(--radius); }
+
+/* =====================================================================
+   ЖЕҢІЛ РЕЖИМ (html[data-perf="lite"]) — екі дизайнда да жұмыс істейді.
+   Әлсіз телефонда GPU-ды ең көп жейтіндер: толық экранды blur/blend қабаттары,
+   backdrop-filter, үздіксіз анимациялар. Қысқа hover/ашылу transition-дары қалады.
+   ===================================================================== */
+html[data-perf="lite"] body::before,
+html[data-perf="lite"] body::after { display:none !important; animation:none !important; }
+html[data-perf="lite"] *,
+html[data-perf="lite"] *::before,
+html[data-perf="lite"] *::after { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+html[data-perf="lite"] :is(.top,.tabbar) { background:var(--bg) !important; }
+html[data-perf="lite"] .sheet-wrap { background:#000a; }
+/* Үздіксіз (infinite) декоративті анимациялар тоқтайды */
+html[data-perf="lite"] :is(#brand,.hero.hero,.hero-wordmark,.hero-wordmark .title-rise-word,.moon-orbit,.reel-machine,.premium-pass,.broadcast-meter i,.gd-prim,.gd-pglow,.gd-crown,.gd-psparks i,#splash b),
+html[data-perf="lite"] :is(.hero .winter-sky,.gd-pface,.gd-prim)::before,
+html[data-perf="lite"] :is(.gd-pface)::after { animation:none !important; }
+html[data-perf="lite"] .hero .winter-sky::before { filter:none !important; opacity:.25 !important; }
+html[data-perf="lite"] :is(#winterSnow,.snow-drift,#fx-stars,#fx-spot,#fx-glow,#fx-sweep,#fx-intro,.fx-spark,.fx-flake,.fx-shoot,.fx-hero-light) { display:none !important; }
+html[data-perf="lite"] .fx-intro-on body > * { opacity:1 !important; }
+
+/* ------------------------------ ҚАР ------------------------------ */
+/* Ескі дизайн бұрынғыдай 16 түйіршіктен аспайды */
+html:root:not([data-ui="pro"]) #winterSnow i:nth-child(n+17) { display:none; }
+/* Жаңа дизайн: «light» — desktop 18 / телефон 10, «full» — 28 / 14. Жұмсақ, жарқылсыз */
+html:root[data-ui="pro"] #winterSnow i { opacity:.55; box-shadow:none; background:#f4f5f8; }
+html:root[data-ui="pro"][data-theme="light"] #winterSnow i { background:#b9bcc8; }
+html:root[data-ui="pro"][data-snow="light"] #winterSnow i:nth-child(-n+18) { display:block; }
+html:root[data-ui="pro"][data-snow="light"] #winterSnow i:nth-child(n+19) { display:none; }
+@media (max-width:760px) {
+  html:root[data-ui="pro"][data-snow="light"] #winterSnow i:nth-child(n+11),
+  html:root[data-ui="pro"][data-snow="full"] #winterSnow i:nth-child(n+15) { display:none; }
+  html:root[data-ui="pro"][data-snow="light"] #winterSnow i:nth-child(-n+10),
+  html:root[data-ui="pro"][data-snow="full"] #winterSnow i:nth-child(-n+14) { display:block; }
+}
+html:root[data-ui="pro"] body.calm #winterSnow { display:none; }
+
+/* ------------------------------ PREMIUM / VIP ------------------------------ */
+/* Тариф карталары: бірдей графит негіз, тариф түсі тек мүсінде және жиекте — бәсең */
+html:root[data-ui="pro"] .premium-pass[data-design] {
+  background:linear-gradient(135deg,#1c1d23,#141519) !important; color:#f2f2f5;
+  border:1px solid color-mix(in srgb,var(--tier-highlight,#fff) 22%,#ffffff14) !important;
+  border-radius:16px !important; box-shadow:inset 0 1px 0 #ffffff0d !important;
+}
+html:root[data-ui="pro"] .premium-pass[data-design]::before { opacity:.08; }
+html:root[data-ui="pro"] .premium-pass[data-design]::after { display:none; }
+html:root[data-ui="pro"] .premium-pass .pass-sculpture { filter:saturate(.3) brightness(.92); opacity:.9; }
+html:root[data-ui="pro"] .premium-pass[data-design="solstice"] .pass-sculpture { filter:saturate(.55) brightness(.95); }
+html:root[data-ui="pro"] .premium-pass .pass-title { font-style:normal; font-weight:700; letter-spacing:-.04em; color:#f2f2f5; }
+html:root[data-ui="pro"] .premium-pass .pass-brand { color:#ffffff99; }
+html:root[data-ui="pro"] .premium-pass[data-pass-tier="VIP-ULTRA"] .pass-emblem { background:#1c1d23; }
+/* Premium басындағы блок */
+html:root[data-ui="pro"][data-theme] .pg .nexus-landing { background:var(--panel) !important; border:1px solid var(--line) !important; border-radius:20px !important; box-shadow:none !important; }
+html:root[data-ui="pro"][data-theme] .pg .nexus-landing::before,
+html:root[data-ui="pro"][data-theme] .pg .nexus-landing::after { display:none; }
+html:root[data-ui="pro"][data-theme] .nexus-landing-copy h1 { background:none; -webkit-text-fill-color:var(--ink); color:var(--ink); text-shadow:none; }
+html:root[data-ui="pro"][data-theme] .nexus-landing-copy h1 em { color:var(--mute); }
+html:root[data-ui="pro"][data-theme] .nexus-tier { background:var(--panel); border-color:var(--line); }

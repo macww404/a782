@@ -3,9 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Дизайн нұсқасы: ?ui=classic — бұрынғы, ?ui=pro — жаңа жүйе. Таңдау осы браузерде сақталады. */
-(()=>{try{const q=new URLSearchParams(location.search).get("ui");if(q==="classic"||q==="pro")localStorage.setItem("a782-ui",q);
-if(localStorage.getItem("a782-ui")==="classic")document.documentElement.dataset.ui="classic";}catch(e){}})();
+/* Дизайн нұсқасы: ?ui=classic — бұрынғы, ?ui=pro — жаңа жүйе. Таңдау осы браузерде сақталады.
+   Жеңіл режим (data-perf="lite"): әлсіз телефонда сурет салынбай тұрып қосылады — blur, үздіксіз анимация, қар, жұлдыз өшеді.
+   a782-perf: "lite"/"full" — қолданушы таңдауы, "auto-lite" — FPS өлшеуі бойынша. ?perf=lite|full — тексеру үшін. */
+(()=>{try{const r=document.documentElement,q=new URLSearchParams(location.search),n=navigator,ls=localStorage;
+const u=q.get("ui");if(u==="classic"||u==="pro")ls.setItem("a782-ui",u);
+if(ls.getItem("a782-ui")==="classic")r.dataset.ui="classic";
+const p=q.get("perf");if(p==="lite"||p==="full")ls.setItem("a782-perf",p);
+const saved=ls.getItem("a782-perf");
+const ios=/iP(hone|od|ad)/.test(n.userAgent)||(n.platform==="MacIntel"&&n.maxTouchPoints>1);
+const weak=!!(n.connection&&n.connection.saveData)||(n.deviceMemory>0&&n.deviceMemory<=4)||
+  (!ios&&n.hardwareConcurrency>0&&n.hardwareConcurrency<=4&&matchMedia("(pointer:coarse)").matches)||
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
+if(saved==="lite"||saved==="auto-lite"||(saved!=="full"&&weak))r.dataset.perf="lite";
+}catch(e){}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070818">
@@ -2939,15 +2950,35 @@ const io = new IntersectionObserver(entries => {
     io.unobserve(entry.target);
   }
 }, {threshold:.12});
+// Әлсіз телефонды нақты өлшеу: жүктелгеннен кейін 2 с бойы кадр уақыты. Орташа > 28 мс (≈35 FPS-тен төмен)
+// немесе кадрлардың төрттен бірі 50 мс-тан ұзақ болса — жеңіл режим қосылып, есте сақталады. Қолданушы таңдауы басым.
+function probePerf(){
+  const root=document.documentElement;let saved=null;try{saved=localStorage.getItem("a782-perf")}catch(e){}
+  if(root.dataset.perf==="lite"||saved==="full"||saved==="lite")return;
+  setTimeout(()=>{
+    if(document.hidden)return;
+    const gaps=[];let last=0,start=0;
+    const step=t=>{
+      if(document.hidden)return;
+      if(last)gaps.push(t-last);else start=t;last=t;
+      if(t-start<2000)return requestAnimationFrame(step);
+      const avg=gaps.reduce((a,b)=>a+b,0)/Math.max(1,gaps.length),slow=gaps.filter(g=>g>50).length/Math.max(1,gaps.length);
+      if(gaps.length>10&&(avg>28||slow>.25)){root.dataset.perf="lite";try{localStorage.setItem("a782-perf","auto-lite")}catch(e){}}
+    };
+    requestAnimationFrame(step);
+  },2500);
+}
 function initSnow(){
   const layer=document.getElementById("winterSnow");
-  for(let i=0;i<16;i++){
+  // 28 қар түйіршігі; қаншасы көрінетінін CSS шешеді (ескі дизайн 16-дан аспайды, жаңасы сәл көбірек)
+  for(let i=0;i<28;i++){
     const flake=document.createElement("i");
     flake.style.cssText=`--x:${(i*37+3)%100}%;--size:${2+i%3}px;--drift:${14-i%5*10}px;--duration:${25+i%6*3}s;--delay:-${(i*7+5)%32}s`;
     layer.append(flake);
   }
   const pause=()=>{layer.toggleAttribute("data-paused",document.hidden)};
   pause();
+  probePerf();
   document.addEventListener("visibilitychange",pause);
 }
 function reveal(root){
@@ -3762,6 +3793,7 @@ function pSettings(){
     ].map(([key,label])=>`<button type="button" data-font="${key}" aria-pressed="${key===S.font}">${label}</button>`).join("")}</div></fieldset>
   </section>
   <section class="glass rv bl">${sw("mo",t("motion"),t("motiond"))}</section>
+  <section class="glass rv bl"><div class="set"><div><b>${tri("Жеңіл режим","Лёгкий режим","Lite mode")}</b><small class="mute" style="display:block">${tri("Әлсіз телефондар үшін: бұлдыр фон, қар және үздіксіз анимациялар өшеді. Сайт бәрібір толық жұмыс істейді.","Для слабых телефонов: отключает размытие, снег и бесконечные анимации. Сайт работает полностью.","For slower phones: turns off blur, snow and looping animations. Everything still works.")}</small></div><label class="switch"><input type="checkbox" id="lite" ${document.documentElement.dataset.perf==="lite"?"checked":""}><span></span></label></div></section>
   <section class="glass rv bl"><div class="set"><b>${tri("Рулетка дыбысы","Звук рулетки","Reel sound")}</b>${reelSoundButton()}</div></section>
   ${ownerView()?`<section class="glass rv bl" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><b>${t("admt")}</b><a class="btn ghost sm" href="#admin">${ic("lock")} ${t("admgo")}</a></section>`:""}
   ${footer()}`;
@@ -5276,6 +5308,7 @@ document.addEventListener("change",e=>{
     return;
   }
   if(id==="fSort"){MC.sort=el.value;searchMC();return}
+  if(id==="lite"){try{localStorage.setItem("a782-perf",el.checked?"lite":"full")}catch(e){}if(el.checked)document.documentElement.dataset.perf="lite";else delete document.documentElement.dataset.perf;return}
   if(id==="mo"){S.motion=el.checked;localStorage.setItem("a782-motion",S.motion?"1":"0");applySettings();return}
   if(el.name==="id"&&el.form?.getAttribute("id")==="newWheelPrize"){fillPrizeEditor(el.form);return}
   if(el.type==="checkbox" && el.checked && el.name.startsWith("clear_") && el.closest(".image-editor")){
@@ -5681,7 +5714,7 @@ addEventListener("hashchange",()=>render());
 
   /* 0 = анимация жоқ, 1 = жұмсақ, 2 = толық */
   const level = () => {
-    if (mqReduce.matches || document.body.classList.contains("calm")) return 0;
+    if (mqReduce.matches || document.body.classList.contains("calm") || root.dataset.perf === "lite") return 0;
     const m = root.dataset.motion;
     return m === "off" ? 0 : m === "soft" ? 1 : 2;
   };
@@ -6194,7 +6227,7 @@ addEventListener("hashchange",()=>render());
     if (LV < 1) hideSpot();
     scan(false);
   }
-  new MutationObserver(applyLevel).observe(root, { attributes: true, attributeFilter: ["data-motion", "data-theme", "data-palette"] });
+  new MutationObserver(applyLevel).observe(root, { attributes: true, attributeFilter: ["data-motion", "data-theme", "data-palette", "data-perf"] });
   new MutationObserver(applyLevel).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   mqReduce.addEventListener && mqReduce.addEventListener("change", applyLevel);
   setInterval(() => { if (starsOn) readColors(); }, 2500);
