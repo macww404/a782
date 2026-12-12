@@ -412,6 +412,57 @@ html:root[data-ui="pro"] .gd-t3-pts span { font-family:var(--mono); font-size:.6
 html:root[data-ui="pro"] .gd-rrow { padding:8px 12px; }
 html:root[data-ui="pro"] .gd-rrow .gd-rlogo { border-radius:4px; }
 
+/* Гильдия баннері/обложка: сурет жоқ болса — бейтарап штрих, акцентке боялмайды (сурет inline style арқылы үстінен шығады) */
+html:root[data-ui="pro"] :is(.gd-cover,.gd-pban) {
+  background-color:var(--raised);
+  background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ink) 4%,transparent) 0 1px,transparent 1px 11px);
+  background-size:cover; background-position:center;
+}
+html:root[data-ui="pro"] .gd-cover { height:64px; border-bottom:1px solid var(--line); }
+html:root[data-ui="pro"] .gd-pban { height:clamp(110px,18vw,200px); border-radius:var(--radius); }
+html:root[data-ui="pro"] .gd-plogo { width:84px; height:84px; border-radius:8px; border:1px solid var(--line-strong); background:var(--panel); color:var(--ink); font:800 1.5rem/1 var(--display); }
+html:root[data-ui="pro"] .gd-phead { margin-top:-36px; gap:14px; }
+html:root[data-ui="pro"] .gd-logo { width:44px; height:44px; background:var(--panel); }
+
+/* Ұтыс лентасы — неонсыз: графит панель, сирек түс тек жұқа жиекте */
+html:root[data-ui="pro"] body #reelPanel {
+  --ink:#eceef1; --mute:#8b919c; --line:#22262e; --panel:#14171c; --bg2:#101317; --input:#0f1216; --bg:#0d0f12; --raised:#1a1e24;
+  --rz1:var(--line-strong); --rz2:var(--acc); --rz3:var(--panel);
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:none;
+}
+html:root[data-ui="pro"] body #reelPanel h2 { font:800 clamp(1.4rem,2.6vw,2rem)/1.05 var(--display); letter-spacing:-.03em; background:none; color:var(--ink); -webkit-text-fill-color:currentColor; }
+html:root[data-ui="pro"] body #reelPanel .reel-counter { font-family:var(--mono); color:var(--ink); background:var(--raised); border:1px solid var(--line); border-radius:var(--radius-sm); box-shadow:none; }
+html:root[data-ui="pro"] body #reelPanel .reel-machine {
+  border:1px solid var(--line); border-radius:var(--radius); padding:18px 0;
+  background:var(--bg) repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 24px) 0 0/100% 6px no-repeat;
+  box-shadow:none;
+}
+html:root[data-ui="pro"] body #reelPanel .reel-viewport::after { background:linear-gradient(90deg,var(--bg),transparent 12% 88%,var(--bg)); }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li) { --rarity:#8b919c; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Rare"] { --rarity:#5fa8c8; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Epic"] { --rarity:#9a86c8; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Legendary"] { --rarity:#d4a94a; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Mythic"] { --rarity:#d0677a; }
+html:root[data-ui="pro"] body #reelPanel .reel-prize {
+  border-radius:var(--radius-sm); color:var(--ink); background:var(--raised);
+  border:1px solid var(--line); border-top:2px solid var(--rarity); box-shadow:none;
+}
+html:root[data-ui="pro"] body #reelPanel .reel-prize-icon { border-radius:var(--radius-sm); color:var(--rarity); background:transparent; border:1px solid var(--line-strong); box-shadow:none; }
+html:root[data-ui="pro"] body #reelPanel .reel-prize b { color:var(--ink); }
+html:root[data-ui="pro"] body #reelPanel .reel-prize small { font-family:var(--mono); text-transform:uppercase; letter-spacing:.06em; color:var(--rarity); border-top:1px solid var(--line); }
+html:root[data-ui="pro"] body #reelPanel .selection-window { border:1px solid var(--acc); border-radius:var(--radius); box-shadow:none; }
+html:root[data-ui="pro"] body #reelPanel .selection-window::before,
+html:root[data-ui="pro"] body #reelPanel .selection-window::after { background:var(--acc); box-shadow:none; }
+html:root[data-ui="pro"] body #reelPanel .reel-machine.is-spinning .selection-window { animation:ui-reel-pulse .5s ease-in-out infinite alternate; }
+@keyframes ui-reel-pulse { to { border-color:var(--ink); } }
+html:root[data-ui="pro"] body #reelPanel .reel-prize.is-selected { box-shadow:0 0 0 1px var(--acc); border-color:var(--acc); }
+html:root[data-ui="pro"][data-theme] body #reelPanel .reel-spin-btn:not(.ghost) { background:var(--acc); color:var(--action-ink); box-shadow:none; border-radius:var(--radius-sm); font-weight:700; letter-spacing:0; }
+html:root[data-ui="pro"][data-theme="light"] body #reelPanel { --ink:#0d0f12; --mute:#5b616c; --line:#dfe2e7; --panel:#fff; --bg2:#fafbfc; --input:#fff; --bg:#f4f5f7; --raised:#eef0f3; }
+html:root[data-ui="pro"] body #reelPanel .reel-announcement { border-radius:var(--radius-sm); background:var(--bg); border-color:var(--line); }
+html:root[data-ui="pro"] body #reelPanel .reel-announcement b,
+html:root[data-ui="pro"] body #reelPanel .reel-announcement .ic { color:var(--ink); }
+html:root[data-ui="pro"] body #reelPanel .rarity-key > li::before { border-radius:1px; box-shadow:none; }
+
 /* =====================================================================
    ЖЕҢІЛ РЕЖИМ (html[data-perf="lite"]) — екі дизайнда да жұмыс істейді.
    Әлсіз телефонда GPU-ды ең көп жейтіндер: толық экранды blur/blend қабаттары,
