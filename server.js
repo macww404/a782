@@ -29,6 +29,8 @@ const DATA_FILE = path.join(__dirname, "data.json");
 const rootIndex = path.join(__dirname, "public", "index.html");
 const indexFile = fs.existsSync(rootIndex) ? rootIndex : path.join(__dirname, "public", "index.html");
 const ADMIN_PIN = process.env.ADMIN_PIN || crypto.randomBytes(3).toString("hex");
+// PIN мәні ешқашан логқа шықпайды: тек әлсіз екені туралы ескерту (ұзындығы < 8 немесе бір ғана таңба түрі)
+if (process.env.ADMIN_PIN && (ADMIN_PIN.length < 8 || /^(\d+|[a-z]+|[A-Z]+)$/.test(ADMIN_PIN))) console.warn("ADMIN_PIN әлсіз: кемінде 8 таңба, әріп пен сан аралас болсын");
 // Configure ONLY in Render Environment. Fail closed when no owner email is configured.
 const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
 // Owner — бот растаған тұрақты сандық Telegram ID бойынша (боттағы ADMIN_ID-мен бірдей мән). Username ешқашан құқық бермейді.
@@ -1636,7 +1638,22 @@ async function adminRoute(req, m, p, body) {
 
 const html = fs.readFileSync(indexFile);
 const gzip = require("node:zlib").gzipSync(html);
+// Дизайн жүйесінің файлдары: тек осы тізімдегі файлдар (жол сырттан алынбайды), іске қосылғанда жадқа оқылады
+const ASSETS = new Map([["/assets/ui.css", "text/css; charset=utf-8"]].map(([url, type]) => {
+  const body = fs.readFileSync(path.join(path.dirname(indexFile), url.slice(1)));
+  return [url, { type, body, gz: require("node:zlib").gzipSync(body), etag: '"' + crypto.createHash("sha256").update(body).digest("hex").slice(0, 16) + '"' }];
+}));
+function serveAsset(req, asset, res) {
+  if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405, {Allow: "GET, HEAD"}); return res.end(); }
+  if (req.headers["if-none-match"] === asset.etag) { res.writeHead(304, {ETag: asset.etag}); return res.end(); }
+  const gz = /\bgzip\b/i.test(String(req.headers["accept-encoding"] || ""));
+  const data = gz ? asset.gz : asset.body;
+  res.writeHead(200, {"Content-Type": asset.type, "Content-Length": data.length, "Cache-Control": "no-cache", ETag: asset.etag,
+    Vary: "Accept-Encoding", ...(gz ? {"Content-Encoding": "gzip"} : {})});
+  res.end(req.method === "HEAD" ? undefined : data);
+}
 function serveSite(req, pathname, res) {
+  if (ASSETS.has(pathname)) return serveAsset(req, ASSETS.get(pathname), res);
   if (!["/", "/index.html", "/public/index.html"].includes(pathname)) {
     res.writeHead(404);
     return res.end();

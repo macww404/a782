@@ -62,3 +62,17 @@ test("қате жауаптары: стек, жол, SQL мәтіні шықпа
     assert.equal((await s.call("GET", "/.env")).status, 404);
   } finally { await s.stop(); }
 });
+
+test("дизайн файлдары: тек /assets/ui.css беріледі, басқа жол 404", async () => {
+  const s = await start(workspace());
+  try {
+    const r = await fetch(s.base + "/assets/ui.css");
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type"), /^text\/css/);
+    assert.ok((await r.text()).includes('data-ui="pro"'));
+    const etag = r.headers.get("etag");
+    assert.equal((await fetch(s.base + "/assets/ui.css", { headers: { "If-None-Match": etag } })).status, 304);
+    for (const bad of ["/assets/", "/assets/x.css", "/assets/..%2fserver.js", "/public/assets/ui.css"]) assert.equal((await fetch(s.base + bad)).status, 404, bad);
+    assert.equal((await fetch(s.base + "/assets/ui.css", { method: "POST" })).status, 405);
+  } finally { await s.stop(); }
+});

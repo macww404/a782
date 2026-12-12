@@ -1,7 +1,12 @@
 <!DOCTYPE html>
-<html lang="kk" data-font="system" data-theme="dark" data-finish="summit" data-palette="cobalt">
+<html lang="kk" data-font="system" data-theme="dark" data-finish="summit" data-palette="cobalt" data-ui="pro">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Дизайн нұсқасы: ?ui=classic — бұрынғы, ?ui=pro — жаңа жүйе. Таңдау осы браузерде сақталады. */
+(()=>{try{const q=new URLSearchParams(location.search).get("ui");if(q==="classic"||q==="pro")localStorage.setItem("a782-ui",q);
+if(localStorage.getItem("a782-ui")==="classic")document.documentElement.dataset.ui="classic";}catch(e){}})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070818">
 <title>A782 — ойыншылар қауымдастығы</title>
@@ -2580,6 +2585,7 @@ html:root[data-theme] .sheet h2, html:root[data-theme] .home-contact h2, html:ro
 html:root[data-theme="light"] body .pg .hero .hero-actions .btn:not(.ghost):not(.red) { color:#fff; }
 
 </style>
+<link rel="stylesheet" href="/assets/ui.css">
 </head>
 <body>
 <div id="splash" role="status" aria-label="A782 DIGITAL"><b>A782 DIGITAL</b></div>
@@ -5903,7 +5909,7 @@ addEventListener("hashchange",()=>render());
     ctx.globalAlpha = 1;
   }
   function startStars() {
-    if (starsOn) return;
+    if (starsOn || root.dataset.ui === "pro") return; // жаңа дизайнда жұлдыз фоны салынбайды (CPU үнемделеді)
     starsOn = true; cv.style.display = "";
     readColors(); sizeStars(); starRAF = requestAnimationFrame(drawStars);
   }
@@ -5959,7 +5965,8 @@ addEventListener("hashchange",()=>render());
   }
 
   document.addEventListener("pointermove", e => {
-    if (e.pointerType !== "mouse" || LV < 1) return;
+    // Дизайн жүйесінде (data-ui="pro") курсор жарығы мен 3D еңкею жоқ — hover-ді CSS береді
+    if (e.pointerType !== "mouse" || LV < 1 || root.dataset.ui === "pro") return;
     lastX = e.clientX; lastY = e.clientY;
     const card = e.target.closest && e.target.closest(CARD);
     const ok = card && $("#main") && $("#main").contains(card);
@@ -6635,7 +6642,21 @@ function gdRatingHtml(){
   if(mine){const me=list.find(e=>e.slug===mine.slug);
     if(!me)meBox=`<div class="gd-rme"><p class="gd-sub">${tri("Менің гильдиям","Моя гильдия","My guild")}</p><a class="gd-rrow me" href="#guilds/${esc(mine.slug)}"><span class="gd-rn">—</span>${gdRLogo(mine,"gd-rlogo")}<span class="gd-rname">${esc(mine.name)}<small>${tri("Әзірге ұпай жоқ — рейтингте жоқ","Пока нет очков — вне рейтинга","No points yet — not ranked")}</small></span></a></div>`;
     else if(Number(me.rank)>shown)meBox=`<div class="gd-rme"><p class="gd-sub">${tri("Менің гильдиям","Моя гильдия","My guild")}</p>${row(me,true)}</div>`;}
-  return note+`<div class="gd-podium">${order.map(pod).join("")}</div>`+(rest.length?`<div class="gd-rlist">${rest.map(e=>row(e,mine&&e.slug===mine.slug)).join("")}</div>`:"")+more+meBox;
+  return note+(document.documentElement.dataset.ui==="pro"?gdTop3Html(top):`<div class="gd-podium">${order.map(pod).join("")}</div>`)+(rest.length?`<div class="gd-rlist">${rest.map(e=>row(e,mine&&e.slug===mine.slug)).join("")}</div>`:"")+more+meBox;
+}
+// TOP 3 (дизайн жүйесі): тек көрініс — орын, ұпай, жеңіс/жеңіліс серверден келген күйінде
+function gdTop3Html(top){
+  const members=slug=>{const g=(GD.byGame[GD.game]||[]).find(x=>x.slug===slug);return g?Number(g.member_count)||0:null};
+  const label=[0,tri("Бірінші орын","Первое место","First place"),tri("Екінші орын","Второе место","Second place"),tri("Үшінші орын","Третье место","Third place")];
+  const card=(e,i)=>{const n=Math.min(Number(e.rank),3),bn=gdImg(e.banner_url),logo=gdImg(e.logo_url),mc=members(e.slug),t=Number(e.tournaments)||0;
+    return `<a class="gd-t3 r${n}" style="--i:${i}" href="#guilds/${esc(e.slug)}" aria-label="${esc(`#${e.rank} ${e.name}`)}">
+    ${bn?`<span class="gd-t3-bn" aria-hidden="true"><img src="${esc(bn)}" alt="" loading="lazy"></span>`:""}
+    <span class="gd-t3-head"><span class="gd-t3-rank"><b>${String(Number(e.rank)).padStart(2,"0")}</b><small>${label[n]}</small></span>${gdChange(e)}</span>
+    <span class="gd-t3-id"><span class="gd-t3-logo">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:gdInit(e.name)}</span>
+      <span class="gd-t3-name"><h3>${esc(e.name)}</h3><small>${mc!=null?`${mc} ${gdT.members()}`:""}${mc!=null&&t?" · ":""}${t?`${t} ${tri("турнир","турнир.","tournaments")}`:""}</small></span></span>
+    <span class="gd-t3-foot"><span class="gd-t3-pts"><b>${Number(e.points)||0}</b><span>${gdT.points()}</span></span>
+      <span class="gd-t3-meta"><span>${tri("Жеңіс","Побед","Wins")} ${Number(e.wins)||0}</span><span>${tri("Жеңіліс","Поражений","Losses")} ${Number(e.losses)||0}</span></span></span></a>`};
+  return `<div class="gd-top3">${top.map(card).join("")}</div>`;
 }
 function gdToursHtml(){
   const list=GD.tours[GD.game];
