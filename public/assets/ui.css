@@ -655,3 +655,13 @@ html:root[data-ui="pro"][data-theme] .pg .nexus-landing::after { display:none; }
 html:root[data-ui="pro"][data-theme] .nexus-landing-copy h1 { background:none; -webkit-text-fill-color:var(--ink); color:var(--ink); text-shadow:none; }
 html:root[data-ui="pro"][data-theme] .nexus-landing-copy h1 em { color:var(--mute); }
 html:root[data-ui="pro"][data-theme] .nexus-tier { background:var(--panel); border-color:var(--line); }
+
+/* ------------------------------ РАСТАУ ТЕРЕЗЕСІ ------------------------------ */
+.ask { width:min(420px,calc(100vw - 32px)); margin:auto; padding:20px; background:var(--panel); color:var(--ink); border:1px solid var(--line-strong,var(--line)); border-radius:12px; animation:ask-in .16s ease-out; }
+.ask::backdrop { background:#000a; }
+.ask p { margin:0; font-size:.95rem; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
+.ask-row { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }
+.ask-row .gd-btn { min-height:40px; padding-inline:16px; }
+@keyframes ask-in { from { opacity:0; transform:translateY(6px); } }
+@media (prefers-reduced-motion:reduce) { .ask { animation:none; } }
+@media (max-width:480px) { .ask-row .gd-btn { flex:1; } }

@@ -2940,6 +2940,24 @@ function closeSheet(){
   ++sheetRevision;
   $("#sheetWrap").classList.remove("on");
 }
+// Растау терезесі (browser confirm() орнына): true — тек «Растау» басылса; Болдырмау, Escape, бет ауысуы — false.
+// Фокус «Болдырмау» батырмасында: кездейсоқ Enter әрекетті орындамайды. Бір уақытта бір ғана терезе.
+function ask(message,danger){
+  if(document.getElementById("askBox"))return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const box=document.createElement("dialog"),back=document.activeElement;
+    box.id="askBox";box.className="ask";box.setAttribute("role","alertdialog");box.setAttribute("aria-labelledby","askText");
+    box.innerHTML=`<p id="askText">${esc(message)}</p><div class="ask-row"><button type="button" class="gd-btn" data-ask="0" autofocus>${tri("Болдырмау","Отмена","Cancel")}</button><button type="button" class="gd-btn ${danger?"bad":"pri"}" data-ask="1">${tri("Растау","Подтвердить","Confirm")}</button></div>`;
+    let settled=false;
+    const done=yes=>{if(settled)return;settled=true;removeEventListener("hashchange",leave);box.close();box.remove();if(back&&back.isConnected)back.focus({preventScroll:true});resolve(yes)};
+    const leave=()=>done(false);
+    box.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-ask]");if(b)done(b.dataset.ask==="1")});
+    box.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();done(false)}});
+    box.addEventListener("cancel",e=>{e.preventDefault();done(false)});
+    addEventListener("hashchange",leave);
+    document.body.append(box);box.showModal();
+  });
+}
 async function loadData(){D=await api("GET","/api/data");
   // Kaspi нөмірі тек кірген қолданушыға, промокодтар тізімі тек Owner+PIN (ашық /api/data-да жоқ)
   const extra=[];
@@ -4096,7 +4114,7 @@ async function removeWheelPrize(button){
   const form=button.closest("form");
   const id=form.elements.id.value;
   if(!id||button.disabled)return;
-  if(!confirm(tri("Осы 0% жүлдені өшіру керек пе?","Удалить этот приз с шансом 0%?","Remove this 0% prize?")))return;
+  if(!await ask(tri("Осы 0% жүлдені өшіру керек пе?","Удалить этот приз с шансом 0%?","Remove this 0% prize?")))return;
   button.disabled=true;
   try{
     await api("DELETE","/api/admin/wheel-prizes/"+encodeURIComponent(id),null,true);
@@ -4226,7 +4244,7 @@ async function saveCoupon(form){
   }
 }
 async function removeCoupon(code,button){
-  if(button.disabled || !confirm(tri("Осы промокодты өшіру керек пе?","Удалить этот промокод?","Remove this coupon?")))return;
+  if(button.disabled || !await ask(tri("Осы промокодты өшіру керек пе?","Удалить этот промокод?","Remove this coupon?")))return;
   button.disabled=true;
   try{
     await api("DELETE","/api/admin/coupons/"+encodeURIComponent(code),null,true);
@@ -5348,9 +5366,9 @@ document.addEventListener("click",async e=>{
   if(d.premiumpreview){showPremiumPreview(d.premiumpreview);return}
   if(d.viptrial){claimVipTrial();return}
   if(d.vipbuy){buyVip(d.vipbuy);return}
-  if(d.vipapprove){if(confirm("Төлемді тексердіңіз бе? VIP берілсін бе?"))api("POST",`/api/admin/vip-orders/${d.vipapprove}/approve`,{},true).then(r=>{if(ME&&r.user&&ME.id===r.user.id)ME=r.user;toast("VIP тексерілді / іске қосылды");loadAdmin()}).catch(e=>toast(errMsg(e),true));return}
+  if(d.vipapprove){ask("Төлемді тексердіңіз бе? VIP берілсін бе?").then(yes=>yes&&api("POST",`/api/admin/vip-orders/${d.vipapprove}/approve`,{},true).then(r=>{if(ME&&r.user&&ME.id===r.user.id)ME=r.user;toast("VIP тексерілді / іске қосылды");loadAdmin()}).catch(e=>toast(errMsg(e),true)));return}
   if(d.vipedit){editVipPlan(d.vipedit);return}
-  if(d.vipdel){if(confirm("Тарифті өшіру керек пе?"))api("DELETE",`/api/admin/vip-plans/${d.vipdel}`,null,true).then(async()=>{await loadData();render(true)}).catch(e=>toast(errMsg(e),true));return}
+  if(d.vipdel){ask("Тарифті өшіру керек пе?").then(yes=>yes&&api("DELETE",`/api/admin/vip-plans/${d.vipdel}`,null,true).then(async()=>{await loadData();render(true)}).catch(e=>toast(errMsg(e),true)));return}
   switch(btn.id){
     case "vipCopy":copyText($("#vipMsg").value).then(ok=>toast(ok?t("copied"):"Copy failed",!ok));return;
     case "spinBtn":case "hub":spin();return;
@@ -7164,17 +7182,17 @@ function gdAdminHtml(gm){
 }
 async function gdDo(fn,ok){try{await fn();if(ok)toast(ok);GD.byGame={};GD.rating={};GD.tours={};GD.tour={};GD.adminT={};GD.mine=null;GD.admin=null;await gdLoad(true)}catch(e){toast(gdErr(e),true)}}
 document.addEventListener("input",e=>{if(e.target.id==="gd-q"){GD.q=e.target.value;const pos=e.target.selectionStart;gdPaint(gdHubHtml());const el=document.getElementById("gd-q");el?.focus();el?.setSelectionRange(pos,pos)}});
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   const sw=e.target.closest("[data-gd-game],[data-gd-tab]");
   if(sw&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.button===0){e.preventDefault();
     if(sw.dataset.gdGame)return gdSwitch(sw.dataset.gdGame,GD.tab);return gdSwitch(GD.game,sw.dataset.gdTab)}
   const b=e.target.closest("[data-gd^='t-'],[data-gd^='m-'],[data-gd^='r-'],[data-gd^='fx-'],[data-gd^='tr-'],[data-gd='f-approve']");if(!b)return;const d=b.dataset;
-  if(d.gd==="t-register"&&confirm(tri("Гильдияны тіркейміз бе? Кіру тегін.","Регистрируем гильдию? Вход бесплатный.","Register the guild? Free entry.")))
+  if(d.gd==="t-register"&&await ask(tri("Гильдияны тіркейміз бе? Кіру тегін.","Регистрируем гильдию? Вход бесплатный.","Register the guild? Free entry.")))
     return gdDo(()=>api("POST",`/api/tournaments/${d.t}/register`,{guildId:d.g}),tri("Тіркелді","Зарегистрировано","Registered"));
-  if(d.gd==="t-withdraw"&&confirm(tri("Тіркеуді қайтарып алу керек пе? Құрам өшіріледі.","Отозвать регистрацию? Состав будет удалён.","Withdraw? The roster will be cleared.")))
+  if(d.gd==="t-withdraw"&&await ask(tri("Тіркеуді қайтарып алу керек пе? Құрам өшіріледі.","Отозвать регистрацию? Состав будет удалён.","Withdraw? The roster will be cleared.")))
     return gdDo(()=>api("POST",`/api/tournaments/registrations/${d.reg}/withdraw`,{}),"✓");
   if(d.gd==="fx-video")return gdDo(()=>api("PUT",`/api/admin/tournaments/fixtures/${d.id}/video`,{required:d.on==="1"},true),"✓");
-  if(d.gd==="fx-cancel"&&confirm(tri("Матч болдырылмасын ба?","Отменить матч?","Cancel this match?")))return gdDo(()=>api("POST",`/api/admin/tournaments/fixtures/${d.id}/cancel`,{},true),"✓");
+  if(d.gd==="fx-cancel"&&await ask(tri("Матч болдырылмасын ба?","Отменить матч?","Cancel this match?")))return gdDo(()=>api("POST",`/api/admin/tournaments/fixtures/${d.id}/cancel`,{},true),"✓");
   if(d.gd==="tr-decide")return gdDo(()=>api("POST",`/api/admin/tournaments/time-requests/${d.id}/decide`,{approve:d.ok==="1"},true),"✓");
   if(d.gd==="r-full"){GD.ratingFull=GD.ratingFull===GD.game?null:GD.game;return gdPaint(gdHubHtml())}
   if(d.gd==="m-replay"){
@@ -7183,38 +7201,38 @@ document.addEventListener("click",e=>{
     const reason=prompt(tri("Қайта ойын себебі (міндетті, кемі 5 таңба):","Причина переигровки (обязательно, не менее 5 символов):","Replay reason (required, min 5 chars):"));if(reason==null)return;
     const k="gd-replay-"+d.id;let rid=sessionStorage.getItem(k);if(!rid){rid=gdUuid();sessionStorage.setItem(k,rid)}
     return gdDo(()=>api("POST",`/api/admin/tournaments/matches/${d.id}/replay`,{scoreA:Number(mm[1]),scoreB:Number(mm[2]),reason,requestId:rid},true),tri("Қайта ойын жазылды","Переигровка записана","Replay recorded"))}
-  if(d.gd==="m-del"&&confirm(tri("Матч өшірілсін бе?","Удалить матч?","Delete this match?")))return gdDo(()=>api("DELETE",`/api/admin/tournaments/matches/${d.id}`,null,true),"✓");
+  if(d.gd==="m-del"&&await ask(tri("Матч өшірілсін бе?","Удалить матч?","Delete this match?")))return gdDo(()=>api("DELETE",`/api/admin/tournaments/matches/${d.id}`,null,true),"✓");
   if(d.gd==="t-decide")return gdDo(()=>api("POST",`/api/admin/tournaments/registrations/${d.reg}/decide`,{approve:d.ok==="1"},true),"✓");
   if(d.gd==="t-pause"){const on=d.p==="1",r=prompt(on?tri(`«${d.title}» уақытша тоқтатылады: басшылар есеп/дәлел жібере алмайды. Себебі:`,`Приостановить «${d.title}»? Причина:`,`Pause «${d.title}»? Reason:`):tri(`«${d.title}» жалғастырылсын ба? Себебі:`,`Продолжить «${d.title}»? Причина:`,`Resume «${d.title}»? Reason:`));
     if(r==null)return;if(r.trim().length<3)return toast(tri("Себебін жазыңыз","Укажите причину","Enter a reason"),true);
     return gdDo(()=>api("POST",`/api/admin/tournaments/${d.t}/pause`,{paused:on,reason:r.trim()},true),on?tri("Турнир тоқтатылды","Турнир приостановлен","Tournament paused"):tri("Турнир жалғасты","Турнир продолжен","Tournament resumed"))}
   if(d.gd==="t-status"){const msg=d.s==="ongoing"?tri("Турнир басталады: шешім күтіп тұрған тіркеулер қабылданбайды.","Турнир начнётся: ожидающие заявки будут отклонены.","Start: pending registrations will be rejected.")
       :d.s==="cancelled"?tri("Турнир болдырылмайды. Бұл әрекет қайтарылмайды.","Турнир будет отменён. Это необратимо.","The tournament will be cancelled. This is final."):tri("Мәртебе өзгереді.","Статус изменится.","Status will change.");
-    if(!confirm(`${d.title}\n\n${msg}`))return;return gdDo(()=>api("POST",`/api/admin/tournaments/${d.t}/status`,{status:d.s},true),"✓")}
-  if(d.gd==="t-award"&&confirm(`${d.title}\n\n${tri("Бекітілген формуламен рейтинг ұпайы беріледі (тек осы ойынның рейтингіне, бір рет).","Очки будут начислены по утверждённой формуле (только в рейтинг этой игры, один раз).","Points will be awarded with the approved formula (this game only, once).")}`))
+    if(!await ask(`${d.title}\n\n${msg}`))return;return gdDo(()=>api("POST",`/api/admin/tournaments/${d.t}/status`,{status:d.s},true),"✓")}
+  if(d.gd==="t-award"&&await ask(`${d.title}\n\n${tri("Бекітілген формуламен рейтинг ұпайы беріледі (тек осы ойынның рейтингіне, бір рет).","Очки будут начислены по утверждённой формуле (только в рейтинг этой игры, один раз).","Points will be awarded with the approved formula (this game only, once).")}`))
     return gdDo(()=>api("POST",`/api/admin/tournaments/${d.t}/award`,{},true),"✓");
   if(d.gd==="f-approve"){const game=(GD.games||[]).find(x=>x.slug===GD.game)?.name||GD.game;
-    if(!confirm(tri(`${game} рейтингі үшін формула v${d.v} бекітілсін бе?\n${d.desc}\n\nБұдан кейін осы формуламен турнир ұпайлары беріледі.`,`Утвердить формулу v${d.v} для рейтинга ${game}?\n${d.desc}\n\nПосле этого очки будут начисляться по ней.`,`Approve formula v${d.v} for the ${game} rating?\n${d.desc}\n\nTournament points will then be awarded with it.`)))return;
+    if(!await ask(tri(`${game} рейтингі үшін формула v${d.v} бекітілсін бе?\n${d.desc}\n\nБұдан кейін осы формуламен турнир ұпайлары беріледі.`,`Утвердить формулу v${d.v} для рейтинга ${game}?\n${d.desc}\n\nПосле этого очки будут начисляться по ней.`,`Approve formula v${d.v} for the ${game} rating?\n${d.desc}\n\nTournament points will then be awarded with it.`)))return;
     return gdDo(()=>api("POST",`/api/admin/rating-formulas/${d.id}/approve`,{confirm:true},true),"✓")}
 });
-document.addEventListener("submit",e=>{
+document.addEventListener("submit",async e=>{
   const f=e.target;
   const iso=v=>v?new Date(v).toISOString():null;
   if(f.id==="gd-perms"){e.preventDefault();const perms=[...f.querySelectorAll("input[type=checkbox]:checked")].map(x=>x.name);
     return gdDo(()=>api("POST",`/api/admin/guilds/${f.dataset.id}/leader-permissions`,{perms},true),tri("Құқықтар сақталды","Права сохранены","Permissions saved"))}
   if(f.classList.contains("gd-fx-report")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
-    if(!confirm(tri("Нәтиже Owner-ге растауға жіберіледі. Түпкілікті нәтижені тек Owner бекітеді.","Результат уйдёт владельцу на подтверждение.","The result goes to the owner for confirmation.")))return;
+    if(!await ask(tri("Нәтиже Owner-ге растауға жіберіледі. Түпкілікті нәтижені тек Owner бекітеді.","Результат уйдёт владельцу на подтверждение.","The result goes to the owner for confirmation.")))return;
     return gdDo(()=>api("POST",`/api/tournaments/fixtures/${f.dataset.fx}/report`,{guildId:f.dataset.g,scoreA:Number(o.scoreA),scoreB:Number(o.scoreB),proofUrl:o.proofUrl,proofKind:o.proofKind,note:o.note}),tri("Есеп жіберілді","Отчёт отправлен","Report sent"))}
   if(f.classList.contains("gd-fx-evidence")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
-    if(!confirm(tri("Дәлел жіберілгеннен кейін өзгертілмейді және өшірілмейді. Жіберу керек пе?","После отправки доказательство нельзя изменить или удалить. Отправить?","Evidence cannot be changed or deleted after sending. Send?")))return;
+    if(!await ask(tri("Дәлел жіберілгеннен кейін өзгертілмейді және өшірілмейді. Жіберу керек пе?","После отправки доказательство нельзя изменить или удалить. Отправить?","Evidence cannot be changed or deleted after sending. Send?")))return;
     return gdDo(()=>api("POST",`/api/tournaments/fixtures/${f.dataset.fx}/evidence`,{guildId:f.dataset.g,url:o.url,kind:o.kind,note:o.note}),tri("Дәлел жіберілді","Доказательство отправлено","Evidence sent"))}
   if(f.classList.contains("gd-fx-resolve")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
     if(o.decision==="approve"&&(o.scoreA===""||o.scoreB===""))return toast(tri("Бекіту үшін есепті жазыңыз","Укажите счёт для утверждения","Enter the score to approve"),true);
     if(o.decision!=="approve"&&o.reason.trim().length<3)return toast(tri("Себебін жазыңыз","Укажите причину","Enter a reason"),true);
-    if(o.decision==="approve"&&!confirm(tri(`Нәтиже ${o.scoreA}:${o.scoreB} түпкілікті бекітілсін бе?`,`Окончательно утвердить ${o.scoreA}:${o.scoreB}?`,`Finalize ${o.scoreA}:${o.scoreB}?`)))return;
+    if(o.decision==="approve"&&!await ask(tri(`Нәтиже ${o.scoreA}:${o.scoreB} түпкілікті бекітілсін бе?`,`Окончательно утвердить ${o.scoreA}:${o.scoreB}?`,`Finalize ${o.scoreA}:${o.scoreB}?`)))return;
     return gdDo(()=>api("POST",`/api/admin/tournaments/fixtures/${f.dataset.fx}/resolve`,{decision:o.decision,scoreA:o.scoreA===""?null:Number(o.scoreA),scoreB:o.scoreB===""?null:Number(o.scoreB),reason:o.reason},true),tri("Шешім сақталды, басшыларға хабар кетеді","Решение сохранено, лидеры получат уведомление","Decision saved, leaders notified"))}
   if(f.classList.contains("gd-fx-sanction")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
-    if(!confirm(o.kind==="disqualify"?tri("Гильдия турнирден шеттетіледі: қалған матчтары техникалық жеңіліс болады. Қайтарылмайды. Жалғастырасыз ба?","Гильдия будет отстранена: оставшиеся матчи — техническое поражение. Необратимо. Продолжить?","The guild will be disqualified: remaining matches become technical losses. Irreversible. Continue?")
+    if(!await ask(o.kind==="disqualify"?tri("Гильдия турнирден шеттетіледі: қалған матчтары техникалық жеңіліс болады. Қайтарылмайды. Жалғастырасыз ба?","Гильдия будет отстранена: оставшиеся матчи — техническое поражение. Необратимо. Продолжить?","The guild will be disqualified: remaining matches become technical losses. Irreversible. Continue?")
       :tri("Гильдияға ескерту беріледі және журналға жазылады. Жалғастырасыз ба?","Гильдии будет выдано предупреждение. Продолжить?","Issue a warning to the guild?")))return;
     return gdDo(()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/sanctions`,{guildId:o.guildId,kind:o.kind,reason:o.reason,fixtureId:f.dataset.fx},true),"✓")}
   if(f.classList.contains("gd-fx-treq")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
@@ -7223,7 +7241,7 @@ document.addEventListener("submit",e=>{
     if(o.guildA===o.guildB)return toast(tri("Екі түрлі гильдия таңдаңыз","Выберите две разные гильдии","Pick two different guilds"),true);
     return gdDo(()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/fixtures`,{guildA:o.guildA,guildB:o.guildB,round:o.round,at:iso(o.at)},true),tri("Матч қосылды, басшыларға хабар кетеді","Матч добавлен, лидеры получат уведомление","Match added, leaders will be notified"))}
   if(f.classList.contains("gd-fx-correct")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
-    if(!confirm(tri("Расталған нәтиже түзетіледі және журналға жазылады. Жалғастырасыз ба?","Подтверждённый результат будет исправлен и записан в журнал. Продолжить?","The confirmed result will be corrected and logged. Continue?")))return;
+    if(!await ask(tri("Расталған нәтиже түзетіледі және журналға жазылады. Жалғастырасыз ба?","Подтверждённый результат будет исправлен и записан в журнал. Продолжить?","The confirmed result will be corrected and logged. Continue?")))return;
     return gdDo(()=>api("POST",`/api/admin/tournaments/fixtures/${f.dataset.fx}/correct`,{scoreA:Number(o.scoreA),scoreB:Number(o.scoreB),reason:o.reason},true),tri("Нәтиже түзетілді","Результат исправлен","Result corrected"))}
   if(f.classList.contains("gd-bk-new")){e.preventDefault();const ids=[...f.querySelectorAll("input[name=g]:checked")].map(x=>x.value);
     if(ids.length<4||ids.length>64)return toast(tri("4–64 гильдия белгілеңіз (жетпеген орын BYE болады)","Отметьте 4–64 гильдии (недостающие места — BYE)","Select 4–64 guilds (missing slots become BYE)"),true);
@@ -7239,10 +7257,10 @@ document.addEventListener("submit",e=>{
       noshow:[tri(`«${nm("guild")}» турнирден шығарылсын ба? Қалған матчтары техникалық жеңіліс болады. Қайтарылмайды.`,`Исключить «${nm("guild")}» из турнира? Оставшиеся матчи — техпоражения. Необратимо.`,`Remove «${nm("guild")}» from the tournament? Remaining matches become technical losses. Irreversible.`),()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/sanctions`,{guildId:o.guild,kind:"disqualify",reason:o.reason,fixtureId:fx},true)],
       flip:[tri(`Жеңімпаз ауыстырылсын ба (${f.dataset.sb}:${f.dataset.sa})?`,`Сменить победителя (${f.dataset.sb}:${f.dataset.sa})?`,`Change winner (${f.dataset.sb}:${f.dataset.sa})?`),()=>api("POST",u+"correct",{scoreA:Number(f.dataset.sb),scoreB:Number(f.dataset.sa),reason:o.reason},true)],
       reopen:[tri("Матч қайта ашылсын ба? Нәтиже өшеді, ойналмаған келесі матч болдырылмайды.","Переоткрыть матч? Результат удалится, несыгранный следующий матч отменится.","Reopen the match? The result is removed and an unplayed next match is cancelled."),()=>api("POST",u+"reopen",{reason:o.reason},true)]}[f.dataset.op];
-    if(!Q||!confirm(Q[0]))return;
+    if(!Q||!await ask(Q[0],!!f.querySelector("button.bad")))return;
     return gdDo(Q[1],"✓")}
   if(f.classList.contains("gd-fx-confirm")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
-    if(!confirm(tri(`Нәтиже ${o.scoreA}:${o.scoreB} түпкілікті расталсын ба?`,`Окончательно подтвердить ${o.scoreA}:${o.scoreB}?`,`Finalize ${o.scoreA}:${o.scoreB}?`)))return;
+    if(!await ask(tri(`Нәтиже ${o.scoreA}:${o.scoreB} түпкілікті расталсын ба?`,`Окончательно подтвердить ${o.scoreA}:${o.scoreB}?`,`Finalize ${o.scoreA}:${o.scoreB}?`)))return;
     return gdDo(()=>api("POST",`/api/admin/tournaments/fixtures/${f.dataset.fx}/confirm`,{scoreA:Number(o.scoreA),scoreB:Number(o.scoreB)},true),"✓")}
   if(f.classList.contains("gd-t-add")){e.preventDefault();const o=Object.fromEntries(new FormData(f));
     return gdDo(()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/guilds`,{guildId:o.guildId},true),tri("Гильдия қосылды","Гильдия добавлена","Guild added"))}
@@ -7256,7 +7274,7 @@ document.addEventListener("submit",e=>{
     return gdDo(()=>api("POST","/api/admin/tournaments",o,true),tri("Турнир құрылды (жоба)","Турнир создан (черновик)","Tournament created (draft)"))}
   if(f.classList.contains("gd-t-results")){e.preventDefault();const results=[...new FormData(f)].filter(([,v])=>v!=="").map(([guildId,v])=>({guildId,place:Number(v)}));
     if(!results.length)return toast(gdErr({code:"invalid"}),true);
-    if(!confirm(tri("Нәтиже бекітіліп, турнир аяқталады. Кейін өзгертілмейді.","Результаты будут утверждены, турнир завершится. Изменить нельзя.","Results will be final and the tournament will finish.")))return;
+    if(!await ask(tri("Нәтиже бекітіліп, турнир аяқталады. Кейін өзгертілмейді.","Результаты будут утверждены, турнир завершится. Изменить нельзя.","Results will be final and the tournament will finish.")))return;
     return gdDo(()=>api("POST",`/api/admin/tournaments/${f.dataset.t}/results`,{results},true),"✓")}
   if(f.id==="gd-f-new"){e.preventDefault();const o=Object.fromEntries(new FormData(f));
     const places=String(o.places).split(/[\s,;]+/).filter(Boolean).map(Number);
@@ -7266,7 +7284,7 @@ window.addEventListener("popstate",()=>{if(location.hash.startsWith("#guilds")&&
 document.addEventListener("change",async e=>{
   const t=e.target;
   if(t.dataset.gdStatus){const st=t.value;if(!st)return;const reason=st==="suspended"?prompt(tri("Тоқтату себебі","Причина приостановки","Suspension reason")):"";if(st==="suspended"&&!reason)return;
-    if(!confirm(tri(`Мәртебені «${st}» етіп өзгерту керек пе?`,`Изменить статус на «${st}»?`,`Change status to "${st}"?`)))return;
+    if(!await ask(tri(`Мәртебені «${st}» етіп өзгерту керек пе?`,`Изменить статус на «${st}»?`,`Change status to "${st}"?`)))return;
     return gdDo(()=>api("POST",`/api/admin/guilds/${t.dataset.gdStatus}/status`,{status:st,reason},true),"✓")}
   if(t.dataset.gdproof){const f0=t.files?.[0],form=t.closest("form");if(!f0||!form)return;
     // Матч дәлелі: WebP-ке сығып жүктеу → URL өріске қойылады (форма қайта салынбайды, енгізілген есеп сақталады)
@@ -7280,7 +7298,7 @@ document.addEventListener("change",async e=>{
     gdDo(async()=>{const f=await gdPrepImage(f0,t.dataset.gdup);const r=await fetch(`/api/guilds/${t.dataset.id}/media/${t.dataset.gdup}`,{method:"PUT",headers:{"Content-Type":f.type||"application/octet-stream",Authorization:"Bearer "+TOKEN,...(ADMIN?{"x-admin-token":ADMIN}:{})},body:f});
       if(!r.ok){const d=await r.json().catch(()=>({}));throw Object.assign(new Error(d.error||"generic"),{code:d.error||(r.status===413?"too_large":"generic")})}},tri("Сурет жаңартылды","Изображение обновлено","Image updated"))}
 });
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-gd]");if(!b||b.dataset.gd.startsWith("t-")||b.dataset.gd==="f-approve")return;const d=b.dataset,{slug}=gdRoute(),g=GD.prof[slug]?.guild;
   if(d.gd==="reload")return gdDo(()=>Promise.resolve());
   if(d.gd==="leadsearch")return gdLeadSearch();
@@ -7295,19 +7313,19 @@ document.addEventListener("click",e=>{
     return gdDo(()=>api("PUT",`/api/admin/players/${d.id}/name`,{name:nm.trim(),reason:reason.trim()},true),"✓")}
   if(d.gd==="apply"){const msg=prompt(tri("Басшыға қысқа хабарлама (міндетті емес)","Короткое сообщение лидеру (необязательно)","Short message to the leader (optional)"),"");if(msg===null)return;
     return gdDo(()=>api("POST",`/api/guilds/${d.id}/apply`,{message:msg}),tri("Өтініш жіберілді","Заявка отправлена","Application sent"))}
-  if(d.gd==="withdraw"&&confirm(tri("Өтінішті қайтарып алу керек пе?","Отозвать заявку?","Withdraw the application?")))return gdDo(()=>api("POST",`/api/guilds/applications/${d.id}/withdraw`,{}),"✓");
+  if(d.gd==="withdraw"&&await ask(tri("Өтінішті қайтарып алу керек пе?","Отозвать заявку?","Withdraw the application?")))return gdDo(()=>api("POST",`/api/guilds/applications/${d.id}/withdraw`,{}),"✓");
   if(d.gd==="decide")return gdDo(()=>api("POST",`/api/guilds/applications/${d.app}/decide`,{approve:d.ok==="1"},true),"✓");
-  if(d.gd==="member"){if(d.act==="remove"&&!confirm(tri(`${d.name} гильдиядан шығарылсын ба?`,`Исключить ${d.name}?`,`Remove ${d.name}?`)))return;
+  if(d.gd==="member"){if(d.act==="remove"&&!await ask(tri(`${d.name} гильдиядан шығарылсын ба?`,`Исключить ${d.name}?`,`Remove ${d.name}?`)))return;
     return gdDo(()=>api("POST",`/api/guilds/${g.id}/members/${d.acc}`,{action:d.act},true),"✓")}
   if(d.gd==="transfer"){const reason=prompt(tri(`${d.name} — жаңа басшы. Себебін жазыңыз:`,`${d.name} станет лидером. Укажите причину:`,`${d.name} becomes leader. Reason:`));if(!reason)return;
-    if(!confirm(tri("Басшылықты беру қайтарылмайды: сіз орынбасар боласыз. Жалғастыру керек пе?","Передача лидерства необратима: вы станете заместителем. Продолжить?","Transfer is final: you become a deputy. Continue?")))return;
+    if(!await ask(tri("Басшылықты беру қайтарылмайды: сіз орынбасар боласыз. Жалғастыру керек пе?","Передача лидерства необратима: вы станете заместителем. Продолжить?","Transfer is final: you become a deputy. Continue?")))return;
     return gdDo(()=>api("POST",`/api/guilds/${g.id}/transfer`,{accountId:d.acc,reason},true),"✓")}
-  if(d.gd==="alliance"){const reason=prompt(tri("Себебі","Причина","Reason"));if(reason===null)return;if(!confirm(tri("Растайсыз ба?","Подтверждаете?","Confirm?")))return;
+  if(d.gd==="alliance"){const reason=prompt(tri("Себебі","Причина","Reason"));if(reason===null)return;if(!await ask(tri("Растайсыз ба?","Подтверждаете?","Confirm?")))return;
     return gdDo(()=>api("POST",`/api/admin/guilds/${d.id}/alliance`,{member:d.member==="1",reason},true),"✓")}
   if(d.gd==="setleader")return (async()=>{let nm="",tg=String(prompt(tri("Жаңа басшы: @username немесе Telegram ID","Новый лидер: @username или Telegram ID","New leader: @username or Telegram ID"))||"").trim();if(!tg)return;
     if(!/^[0-9]{3,15}$/.test(tg)){const u=await gdFindUsers(tg);const x=u&&u.find(v=>v.username.toLowerCase()==="@"+tg.replace(/^@/,"").toLowerCase());
       if(!x){toast(tri("Ботта мұндай username табылмады","Такой username не найден в боте","Username not found in the bot"),true);return}
-      if(!confirm(`${x.username} · ${x.name||"—"} · ID ${x.telegramId} · ${x.siteRegistered?tri("сайтқа тіркелген","на сайте зарегистрирован","registered on site"):tri("сайтқа тіркелмеген","на сайте не зарегистрирован","not registered on site")}\n${tri("Басшы болсын ба?","Назначить лидером?","Make leader?")}`))return;tg=x.telegramId;nm=String(x.name||"").slice(0,40)}
+      if(!await ask(`${x.username} · ${x.name||"—"} · ID ${x.telegramId} · ${x.siteRegistered?tri("сайтқа тіркелген","на сайте зарегистрирован","registered on site"):tri("сайтқа тіркелмеген","на сайте не зарегистрирован","not registered on site")}\n${tri("Басшы болсын ба?","Назначить лидером?","Make leader?")}`))return;tg=x.telegramId;nm=String(x.name||"").slice(0,40)}
     const reason=prompt(tri("Себебі","Причина","Reason"));if(!reason)return;
     return gdDo(()=>api("POST",`/api/admin/guilds/${d.id}/leader`,{telegramId:Number(tg),name:nm||undefined,reason},true),"✓")})()
 });
