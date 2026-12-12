@@ -109,6 +109,37 @@ test("PIN-ді 10 рет қате енгізсе, бұғатталады", async
   } finally { await s.stop(); }
 });
 
+test("PIN: латын емес және қате пішімді кіріс 500 бермейді, әрқайсысы шекке саналады, дұрыс PIN саналмайды", async () => {
+  const dir = workspace();
+  let s = await start(dir);
+  const owner = { email: "owner@gmail.com", password: "owner-pass-1", nick: "Owner" };
+  await s.call("POST", "/api/register", owner);
+  await s.stop();
+  s = await start(dir, { ADMIN_EMAIL: "owner@gmail.com", ADMIN_PIN: "654321" });
+  try {
+    const o = s.auth((await s.call("POST", "/api/login", owner)).body.token);
+    const pin = v => s.call("POST", "/api/admin/login", { pin: v }, o);
+    for (let i = 0; i < 12; i++) assert.equal((await pin("654321")).status, 200, "дұрыс PIN шекті толтырмайды");
+    // Ұзындығы PIN-мен бірдей кириллица, эмодзи, толық енді цифрлар; сан, массив, объект, бос, null, тым ұзын
+    const bad = ["парөлі", "🔒🔒🔒", "６５４３２１", "654321\u0000", 654321, ["654321"], { a: 1 }, "", null, "6".repeat(5000)];
+    assert.equal(bad.length, 10);
+    for (const v of bad) {
+      const r = await pin(v);
+      assert.equal(r.status, 403, JSON.stringify(v).slice(0, 30));
+      assert.equal(r.body.error, "bad_pin");
+    }
+    assert.equal((await pin("654321")).status, 429, "қате пішімді әрекеттер де бұғаттайды");
+    assert.ok(!/TIMING_SAFE|RangeError|654321/.test(s.log()), "логта қате де, PIN де жоқ");
+  } finally { await s.stop(); }
+  // Латын емес PIN орнатылса да кіру жұмыс істейді
+  s = await start(dir, { ADMIN_EMAIL: "owner@gmail.com", ADMIN_PIN: "Құпия-2031" });
+  try {
+    const o = s.auth((await s.call("POST", "/api/login", owner)).body.token);
+    assert.equal((await s.call("POST", "/api/admin/login", { pin: "Құпия-2032" }, o)).status, 403);
+    assert.equal((await s.call("POST", "/api/admin/login", { pin: "Құпия-2031" }, o)).status, 200);
+  } finally { await s.stop(); }
+});
+
 test("Owner admin токені PIN енгізген сессияға байланған; сессиясыз logout базаға жазбайды", async () => {
   const dir = workspace();
   let s = await start(dir);

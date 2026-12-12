@@ -641,6 +641,10 @@ function isAdmin(req) {
   return false;
 }
 const pinHits = new Map();
+// PIN тек мәтін ретінде қабылданады. Хэштер салыстырылады: ұзындығы әрдайым бірдей, сондықтан кез келген таңбада қате шықпайды
+// және PIN ұзындығы жауап уақытынан білінбейді.
+const pinHash = v => crypto.createHash("sha256").update(v, "utf8").digest();
+const samePin = v => typeof v === "string" && v.length > 0 && v.length <= 200 && crypto.timingSafeEqual(pinHash(v), pinHash(ADMIN_PIN));
 
 const createMinecraftCatalog = (() => {
   const MODRINTH_API = "https://api.modrinth.com/v2";
@@ -1337,10 +1341,10 @@ async function route(req, url, user, body) {
     const hit = pinHits.get(ip) || { n: 0, t: Date.now() };
     if (Date.now() - hit.t > 15 * 60e3) { hit.n = 0; hit.t = Date.now(); }
     if (hit.n >= 10) fail(429, "too_many");
-    const b = body;
-    const pin = String(b.pin || "");
-    const ok = pin.length === ADMIN_PIN.length && crypto.timingSafeEqual(Buffer.from(pin), Buffer.from(ADMIN_PIN));
-    if (!ok) { hit.n++; pinHits.set(ip, hit); fail(403, "bad_pin"); }
+    // Әрекет салыстырудан БҰРЫН саналады: кез келген кіріс (латын емес, бос, мәтін емес, тым ұзын) шекті айналып өтпейді
+    hit.n++; pinHits.set(ip, hit);
+    if (!samePin(body.pin)) fail(403, "bad_pin");
+    hit.n--; // дұрыс PIN қате әрекет болып саналмайды
     const tok = crypto.randomBytes(24).toString("hex");
     adminTokens.set(tok, { userId: user.id, session: sessionKey(bearer(req)), exp: Date.now() + 12 * 3600e3 });
     return [200, { token: tok }];
