@@ -568,6 +568,15 @@ a.gd-person:hover { color:var(--acc); }
 .gd-roster li { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
 .gd-roster li:first-child { border-top:0; padding-top:0; }
 html:root .gd-player .gd-phead.gd-plhead { margin-top:14px; padding:0; align-items:center; }
+html:root .gd-player.has-ban .gd-phead.gd-plhead { margin-top:-36px; padding:0 16px; align-items:end; }
+.gd-pbio { margin-top:12px; display:grid; gap:10px; }
+.gd-pbio .gd-desc { margin:0; white-space:pre-line; }
+.gd-gids { display:flex; flex-wrap:wrap; gap:8px; margin:0; }
+.gd-gids > div { display:flex; gap:8px; align-items:baseline; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius-sm, 4px); background:var(--bg2); }
+.gd-gids dt { font:600 .64rem/1 var(--mono, ui-monospace, monospace); letter-spacing:.08em; text-transform:uppercase; color:var(--mute); }
+.gd-gids dd { margin:0; font:600 .85rem/1 var(--mono, ui-monospace, monospace); color:var(--ink); }
+.gd-titlebox { margin-top:6px; gap:6px; }
+.gd-titlebox input { max-width:200px; min-height:32px; padding:4px 8px; }
 @media (max-width:820px) {
   .gd-pstats, .gd-player .gd-pstats { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .gd-pstats > * { border-bottom:1px solid var(--line); }

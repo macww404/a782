@@ -39,7 +39,7 @@ test("гильдия профилі: мүшеде ашық id бар, Telegram I
   assert.equal(m.length, 2);
   assert.ok(m.every(x => /^[0-9a-f-]{36}$/.test(x.id)), "әр мүшеде ойыншы id");
   assert.deepEqual(m.map(x => x.role), ["leader", "member"]);
-  assert.ok(!/telegram_id|"111"|"222"|legacy|email/.test(JSON.stringify(r.body)), "жеке деректер шықпайды");
+  assert.ok(!/telegram_id|"111"|"222"|legacy|_site|email/.test(JSON.stringify(r.body)), "жеке деректер шықпайды");
   assert.ok(r.body.standing && r.body.standing.game_slug === "free-fire", "рейтинг күйі");
 });
 
@@ -49,7 +49,7 @@ test("ойыншы профилі: ашылады, гильдия + рөл, 404 
   assert.equal(r.body.player.guilds[0].slug, "prof-a");
   assert.equal(r.body.player.guilds[0].role, "member");
   assert.equal(r.body.canEdit, false);
-  assert.ok(!/telegram|legacy|email|"222"/.test(JSON.stringify(r.body)), "жеке деректер шықпайды");
+  assert.ok(!/telegram|legacy|_site|email|"222"/.test(JSON.stringify(r.body)), "жеке деректер шықпайды");
   assert.equal((await s.call("GET", "/api/players/00000000-0000-4000-8000-000000000000")).status, 404);
   assert.equal((await s.call("GET", "/api/players/not-a-uuid")).status, 404, "маршрутқа сәйкес емес");
   // Басшы deputy етеді → профильде рөл жаңарады (бір дерекқор)
@@ -78,8 +78,42 @@ test("ойыншы атын түзету: тек Owner, себеп міндет�
   assert.equal((await s.call("GET", "/api/guilds/prof-a", undefined, A)).body.guild.members[0].name, "Arman");
 });
 
+test("сайт профилі ашық: ойыншы өзгерткені бірден көрінеді, жеке өрістер жоқ", opts, async () => {
+  assert.equal((await s.call("PUT", "/api/me", { nick: "Bek", bio: "Снайпер, 5 жыл", ff: "123456789", tg: "@secret_tg" }, B)).status, 200);
+  const r = await s.call("GET", `/api/players/${bId}`);
+  assert.equal(r.body.player.name, "Bek");
+  assert.equal(r.body.player.bio, "Снайпер, 5 жыл");
+  assert.equal(r.body.player.games.ff, "123456789");
+  const raw = JSON.stringify(r.body);
+  assert.ok(!/secret_tg|tickets|tokens|diamonds|vip|email|_site/.test(raw), "Telegram, баланс, VIP, email шықпайды");
+  const g = await s.call("GET", "/api/guilds/prof-a");
+  assert.ok(g.body.guild.members.some(m => m.id === bId && m.name === "Bek"), "гильдия құрамында да жаңа ник");
+});
+
+test("мүше атағы: басшы өз гильдиясында қояды, басқалар қоя алмайды, рөл өзгермейді", opts, async () => {
+  const aId = sql(`select id from public.accounts where telegram_id = 111`).out;
+  const g2 = sql(`select id from public.guilds where slug = 'prof-b'`).out;
+  const C = s.auth((await s.call("POST", "/api/telegram/login", { identifier: "x", key: tgKey("C") })).body.token); // prof-b басшысы (333)
+  assert.equal((await s.call("PUT", `/api/guilds/${gid}/members/${bId}/title`, { title: "Капитан" }, B)).status, 403, "мүше өзі қоя алмайды");
+  assert.equal((await s.call("PUT", `/api/guilds/${gid}/members/${bId}/title`, { title: "Капитан" }, C)).status, 403, "бөтен гильдия басшысы");
+  assert.equal((await s.call("PUT", `/api/guilds/${gid}/members/${bId}/title`, { title: "Капитан" })).status, 401, "кірмеген");
+  assert.equal((await s.call("PUT", `/api/guilds/${gid}/members/${bId}/title`, { title: "x".repeat(25) }, A)).status, 400);
+  assert.equal((await s.call("PUT", `/api/guilds/${gid}/members/${bId}/title`, { title: "<b>" }, A)).status, 400);
+  assert.equal((await s.call("PUT", `/api/guilds/${g2}/members/${bId}/title`, { title: "X" }, C)).status, 404, "басқа гильдияның мүшесі емес");
+  assert.equal((await s.call("PUT", `/api/guilds/${gid}/members/${bId}/title`, { title: "Капитан" }, A)).status, 200);
+  assert.equal((await s.call("PUT", `/api/guilds/${gid}/members/${aId}/title`, { title: "Құрушы" }, A)).status, 200, "басшы өзіне де");
+  let m = (await s.call("GET", "/api/guilds/prof-a")).body.guild.members;
+  assert.equal(m.find(x => x.id === bId).title, "Капитан");
+  assert.equal(m.find(x => x.id === bId).role, "deputy", "рөл/құқық өзгермеді");
+  assert.equal((await s.call("GET", `/api/players/${bId}`)).body.player.guilds[0].title, "Капитан");
+  assert.equal((await s.call("PUT", `/api/guilds/${gid}/members/${bId}/title`, { title: "" }, admin)).status, 200, "Owner тазалай алады");
+  m = (await s.call("GET", "/api/guilds/prof-a")).body.guild.members;
+  assert.equal(m.find(x => x.id === bId).title, null);
+  assert.equal(sql(`select count(*) from public.audit_log where action = 'guild.member_title'`).out, "3");
+});
+
 test("SQL рұқсаты: anon/authenticated жаңа функцияларды шақыра алмайды", opts, async () => {
-  for (const f of ["a782_player_profile(uuid)", "a782_admin_set_player_name(uuid, uuid, text, text)", "a782_public_avatar(uuid)"])
+  for (const f of ["a782_player_profile(uuid)", "a782_admin_set_player_name(uuid, uuid, text, text)", "a782_set_member_title(uuid, text, uuid, uuid, text)"])
     for (const role of ["anon", "authenticated"])
       assert.equal(sql(`select has_function_privilege('${role}', 'public.${f}', 'execute')`).out, "f", `${role}: ${f}`);
 });

@@ -1733,7 +1733,14 @@ const server = http.createServer(async (req, res) => {
 
 // Owner ойыншы атын өзгерткенде сайттағы никті де жаңарту (Supabase аккаунты мен сайт профилі бірдей болсын)
 const renameSiteUser = (legacyId, name) => { const u = db.users.find(x => x.id === legacyId); if (u) { u.nick = String(name).slice(0, 24); saveDB(); } };
-const guildApi = createGuildApi({ supabase, supabaseUrl: process.env.SUPABASE_URL, userFrom, isAdmin, clientIp, tooMany, count, readJson: readBody, renameSiteUser });
+// Ойыншының ашық профилі (басқалар көреді): тек ойыншы өзі толтыратын өрістер. Email, Telegram, баланс, VIP — шықпайды.
+const pubImg = v => typeof v === "string" && v.length <= 600 && (/^https:\/\/[^\s"'<>]+$/.test(v) || /^\/[A-Za-z0-9/_.-]+$/.test(v)) ? v : null;
+const siteProfile = legacyId => {
+  const u = db.users.find(x => x.id === legacyId); if (!u) return null;
+  return { nick: str(u.nick, 24), avatar: pubImg(u.avatar), banner: pubImg(u.banner), bio: str(u.bio, 200),
+    icon: AVATARS.includes(u.icon) ? u.icon : null, games: { mc: str(u.mc, 32), ff: str(u.ff, 32), so2: str(u.so2, 32) } };
+};
+const guildApi = createGuildApi({ supabase, supabaseUrl: process.env.SUPABASE_URL, userFrom, isAdmin, clientIp, tooMany, count, readJson: readBody, renameSiteUser, siteProfile });
 
 loadDB()
   .then(() => server.listen(PORT, () => console.log(`A782 DIGITAL: порт ${PORT}`)))

@@ -1,7 +1,9 @@
--- R9 кері қайтару: жаңа функцияларды өшіреді, a782_guild_profile-ді stage2 нұсқасына қайтарады. Деректерге тимейді.
+-- R9 кері қайтару: жаңа функцияларды өшіреді, a782_guild_profile-ді stage2 нұсқасына қайтарады.
+-- НАЗАР: guild_members.title бағаны өшіріледі — басшылар қойған атақтар жоғалады (рөлдер мен мүшелер сақталады).
 begin;
 drop function if exists public.a782_admin_set_player_name(uuid, uuid, text, text);
 drop function if exists public.a782_player_profile(uuid);
+drop function if exists public.a782_set_member_title(uuid, text, uuid, uuid, text);
 create or replace function public.a782_guild_profile(p_slug text, p_viewer uuid default null)
 returns jsonb
 language sql
@@ -40,7 +42,7 @@ as $$
   from public.guilds g
   where g.slug = p_slug and g.status in ('active', 'suspended');
 $$;
-drop function if exists public.a782_public_avatar(uuid);
 revoke all on function public.a782_guild_profile(text, uuid) from public, anon, authenticated;
 grant execute on function public.a782_guild_profile(text, uuid) to service_role;
+alter table public.guild_members drop column if exists title;
 commit;

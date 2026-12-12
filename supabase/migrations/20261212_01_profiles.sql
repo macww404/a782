@@ -1,8 +1,10 @@
--- R9: Guild & Player Profiles. ЖАҢА КЕСТЕ ЖОҚ — тек функциялар.
--- 1) a782_guild_profile: мүшеге ашық идентификатор (accounts.id) және аватар (тек https) қосылады.
---    Қалған өрістер бұрынғыдай. Telegram ID, email ешқашан шықпайды.
+-- R9: Guild & Player Profiles. ЖАҢА КЕСТЕ ЖОҚ.
+-- 0) guild_members.title — басшы қоятын көрінетін атақ (міндетті емес). Рөл/құқық (leader/deputy/member) өзгермейді.
+-- 1) a782_guild_profile: мүшеге ашық идентификатор (accounts.id), атақ және «_site» (сайт аккаунты кілті —
+--    сервер ашық профиль өрістерін қосу үшін қолданады да, жауаптан өшіреді). Telegram ID, email шықпайды.
 -- 2) a782_player_profile: ойыншының ашық профилі (тек оқу).
 -- 3) a782_admin_set_player_name: тек Owner (сервер PIN арқылы тексереді), audit_log-қа жазылады.
+-- 4) a782_set_member_title: Owner не осы гильдияның басшысы ('members' құқығы), audit_log-қа жазылады.
 -- Бот пайдаланатын функциялар өзгермейді.
 -- Кері қайтару: 20261212_99_profiles_undo.sql
 begin;
@@ -10,25 +12,18 @@ begin;
 do $$
 begin
   if to_regprocedure('public.a782_guild_profile(text, uuid)') is null
-     or to_regclass('public.site_users') is null
+     or to_regprocedure('public.a782_require_perm(uuid, uuid, text, text)') is null
      or to_regclass('public.tournament_roster') is null then
-    raise exception 'ТОҚТАДЫ: алдыңғы миграциялар (stage2, stage5) жоқ';
+    raise exception 'ТОҚТАДЫ: алдыңғы миграциялар (stage2, stage4) жоқ';
   end if;
   if to_regprocedure('public.a782_player_profile(uuid)') is not null then
     raise exception 'ТОҚТАДЫ: бұл миграция бұрын орындалған';
   end if;
 end $$;
 
--- Ашық аватар: тек https сілтеме (data:/http: және т.б. шықпайды)
-create function public.a782_public_avatar(p_account uuid)
-returns text
-language sql
-stable
-set search_path = ''
-as $$
-  select case when s.doc ->> 'avatar' ~ '^https://[^\s"<>]{1,500}$' then s.doc ->> 'avatar' end
-    from public.site_users s where s.account_id = p_account;
-$$;
+-- ---------- 0. Мүше атағы ----------
+alter table public.guild_members add column title text
+  check (title is null or (length(btrim(title)) between 1 and 24 and title !~ '[[:cntrl:]<>]'));
 
 -- ---------- 1. Гильдия профилі (мүшеге id + avatar) ----------
 create or replace function public.a782_guild_profile(p_slug text, p_viewer uuid default null)
@@ -46,8 +41,8 @@ as $$
     'joined_alliance_at', (select min(a.joined_at) from public.guild_alliance_memberships a where a.guild_id = g.id),
     'points', (select coalesce(sum(e.points), 0) from public.rating_events e where e.guild_id = g.id),
     'members', coalesce((
-      select jsonb_agg(jsonb_build_object('id', acc.id, 'name', acc.display_name, 'role', m.role, 'joined_at', m.joined_at,
-                                          'avatar', public.a782_public_avatar(acc.id))
+      select jsonb_agg(jsonb_build_object('id', acc.id, 'name', acc.display_name, 'role', m.role, 'title', m.title,
+                                          'joined_at', m.joined_at, '_site', acc.legacy_site_id)
                        order by case m.role when 'leader' then 0 when 'deputy' then 1 else 2 end, m.joined_at)
         from public.guild_members m join public.accounts acc on acc.id = m.account_id
        where m.guild_id = g.id and m.left_at is null), '[]'::jsonb),
@@ -90,11 +85,9 @@ as $$
        and g.status in ('active', 'suspended')
   )
   select jsonb_build_object(
-    'id', a.id, 'name', a.display_name, 'avatar', public.a782_public_avatar(a.id),
-    'icon', (select case when s.doc ->> 'icon' ~ '^[a-z0-9-]{1,24}$' then s.doc ->> 'icon' end from public.site_users s where s.account_id = a.id),
-    'since', a.created_at,
+    'id', a.id, 'name', a.display_name, '_site', a.legacy_site_id, 'since', a.created_at,
     'guilds', coalesce((
-      select jsonb_agg(jsonb_build_object('slug', g.slug, 'name', g.name, 'game', g.game, 'role', m.role,
+      select jsonb_agg(jsonb_build_object('slug', g.slug, 'name', g.name, 'game', g.game, 'role', m.role, 'title', m.title,
                                           'logo_url', g.logo_url, 'joined_at', m.joined_at) order by m.joined_at)
         from public.guild_members m join public.guilds g on g.id = m.guild_id
        where m.account_id = a.id and m.left_at is null and g.status in ('active', 'suspended')), '[]'::jsonb),
@@ -144,12 +137,37 @@ begin
 end;
 $$;
 
--- ---------- 4. Рұқсат: тек service_role ----------
+-- ---------- 4. Мүше атағы: Owner не басшы ----------
+create function public.a782_set_member_title(p_actor uuid, p_actor_kind text, p_guild uuid, p_target uuid, p_title text)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_title text := nullif(btrim(coalesce(p_title, '')), '');
+  v_old text;
+begin
+  perform public.a782_require_manager(p_guild, p_actor, p_actor_kind, 'edit');
+  perform public.a782_require_perm(p_guild, p_actor, p_actor_kind, 'members');
+  select title into v_old from public.guild_members
+   where guild_id = p_guild and account_id = p_target and left_at is null for update;
+  if not found then
+    raise exception 'Мүше табылмады' using errcode = 'P0002';
+  end if;
+  update public.guild_members set title = v_title where guild_id = p_guild and account_id = p_target and left_at is null;
+  insert into public.audit_log (actor_account_id, actor_kind, action, entity_type, entity_id, details)
+  values (p_actor, p_actor_kind, 'guild.member_title', 'guild', p_guild::text,
+          jsonb_build_object('account', p_target, 'from', v_old, 'to', v_title));
+end;
+$$;
+
+-- ---------- 5. Рұқсат: тек service_role ----------
 do $$
 declare fn text;
 begin
-  foreach fn in array array['public.a782_public_avatar(uuid)', 'public.a782_guild_profile(text, uuid)',
-                            'public.a782_player_profile(uuid)', 'public.a782_admin_set_player_name(uuid, uuid, text, text)'] loop
+  foreach fn in array array['public.a782_guild_profile(text, uuid)', 'public.a782_player_profile(uuid)',
+                            'public.a782_admin_set_player_name(uuid, uuid, text, text)',
+                            'public.a782_set_member_title(uuid, text, uuid, uuid, text)'] loop
     execute format('revoke all on function %s from public, anon, authenticated', fn);
     execute format('grant execute on function %s to service_role', fn);
   end loop;
