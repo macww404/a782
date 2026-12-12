@@ -622,6 +622,11 @@ function limitEntry(key, windowMs) {
 const tooMany = (key, max, windowMs) => limitEntry(key, windowMs).n >= max;
 const count = (key, windowMs) => { limitEntry(key, windowMs).n++; };
 const LOGIN_WINDOW = 15 * 60e3;
+// Жалпы шек: әр сұраныс санала береді (сыртқы API квотасын, Storage-ты және базаны спамнан қорғайды)
+function rateLimit(key, max, windowMs) {
+  if (tooMany(key, max, windowMs)) fail(429, "too_many");
+  count(key, windowMs);
+}
 const adminTokens = new Map();
 function isAdmin(req) {
   const tok = req.headers["x-admin-token"];
@@ -965,6 +970,9 @@ async function route(req, url, user, body) {
   const need = () => user || fail(401, "login_required");
 
   if (m === "GET" && p === "/api/data") return [200, pubData()];
+  if (m === "GET" && p.startsWith("/api/mc/")) rateLimit("mc:" + clientIp(req), 180, 10 * 60e3);
+  // Аударманы тек әкімші формалары қолданады (бір сақтау — ондаған сұраныс): Owner+PIN шектелмейді
+  if (m === "GET" && p === "/api/translate" && !isAdmin(req)) rateLimit("tr:" + clientIp(req), 60, 10 * 60e3);
   if (m === "GET" && p === "/api/mc/search") return [200, await minecraftCatalog.search(url.searchParams)];
   if (m === "GET" && p === "/api/mc/versions") return [200, await minecraftCatalog.versions(url.searchParams)];
   if (m === "GET" && p === "/api/mc/meta") return [200, await minecraftCatalog.metadata(url.searchParams)];
@@ -1140,6 +1148,7 @@ async function route(req, url, user, body) {
   if (m === "GET" && p === "/api/pay-info") { need(); return [200, { kaspi: db.owner?.kaspi || "" }]; }
   if (m === "PUT" && p === "/api/me") {
     const u = need();
+    rateLimit("me-put:" + u.id, 30, 10 * 60e3);
     const b = body;
     u.nick = str(b.nick, 24) || u.nick;
     u.mc = str(b.mc, 32); u.ff = str(b.ff, 32); u.so2 = str(b.so2, 32); u.tg = str(b.tg, 40); u.bio = str(b.bio, 200);
@@ -1265,6 +1274,7 @@ async function route(req, url, user, body) {
   }
   if (m === "POST" && p === "/api/vip/orders") {
     const u = need();
+    rateLimit("order:" + u.id, 10, 36e5);
     const b = body;
     const plan = db.vipPlans.find(x => x.id === b.planId && x.active);
     if (!plan || tierOf(plan) === "VIP-FREE") fail(404, "not_found");
@@ -1285,6 +1295,7 @@ async function route(req, url, user, body) {
   }
   if (m === "POST" && p === "/api/orders") {
     const u = need();
+    rateLimit("order:" + u.id, 10, 36e5);
     const b = body;
     const lines = []; let sub = 0;
     for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 30)) {
@@ -1648,6 +1659,10 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Strict-Transport-Security", "max-age=15552000");
+  // Қауіпсіздік аудиті (2026-12): inline скриптерді бұзбайтын шектеулер — плагин, <base> ауыстыру, бөтен сайтқа форма, iframe
+  res.setHeader("Content-Security-Policy", "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   let url;
   try { url = new URL(req.url, "http://localhost"); } catch { return send(res, 400, { error: "invalid" }); }
   if (!url.pathname.startsWith("/api/")) return serveSite(req, url.pathname, res);
