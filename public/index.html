@@ -2918,7 +2918,12 @@ function closeSheet(){
   ++sheetRevision;
   $("#sheetWrap").classList.remove("on");
 }
-async function loadData(){D=await api("GET","/api/data")}
+async function loadData(){D=await api("GET","/api/data");
+  // Kaspi нөмірі тек кірген қолданушыға, промокодтар тізімі тек Owner+PIN (ашық /api/data-да жоқ)
+  const extra=[];
+  if(TOKEN)extra.push(api("GET","/api/pay-info").then(r=>{D.owner.kaspi=r.kaspi||""}).catch(()=>{}));
+  if(ADMIN)extra.push(api("GET","/api/admin/coupons",null,true).then(r=>{D.coupons=r.coupons||{}}).catch(()=>{}));
+  await Promise.all(extra)}
 
 
 const io = new IntersectionObserver(entries => {

@@ -476,12 +476,15 @@ const pubUser = u => ({
   tickets: u.tickets, tokens: u.tokens, diamonds: u.diamonds, wins: u.wins
 });
 const pubGw = g => ({ ...g, participants: g.participants.map(p => p.nick), winner: g.winner ? { name: g.winner.name, at: g.winner.at } : null });
+// Қауіпсіздік (2026-12): ашық /api/data-да Kaspi нөмірі мен промокодтар тізімі болмайды.
+// Kaspi — тек кірген қолданушыға (/api/pay-info), промокодтар — тек Owner+PIN (/api/admin/coupons); жеңілдікті сервер тексереді.
+const pubOwner = () => { const { kaspi, ...rest } = db.owner || {}; return { ...rest, kaspiSet: !!kaspi }; };
 const pubData = () => ({
   vipPlans: db.vipPlans.filter(p => p.active && VIP_TIERS.includes(tierOf(p)) && p.tier).map(vipPublicPlan)
     .sort((a, b) => VIP_TIERS.indexOf(a.tier) - VIP_TIERS.indexOf(b.tier)),
-  owner: db.owner, stream: db.stream, server: db.server, wheelCost: db.wheelCost,
+  owner: pubOwner(), stream: db.stream, server: db.server, wheelCost: db.wheelCost,
   appearance: db.appearance, vipDesigns: db.vipDesigns, minecraftSources: minecraftCatalog.sources,
-  prizes: db.prizes, wheelRevision: db.wheelRevision, coupons: db.coupons, demoPay: DEMO_PAY, games: db.games,
+  prizes: db.prizes, wheelRevision: db.wheelRevision, demoPay: DEMO_PAY, games: db.games,
   giveaways: db.giveaways.map(pubGw), products: db.products, modpacks: db.modpacks
 });
 function parseSchedule(value) {
@@ -1134,6 +1137,7 @@ async function route(req, url, user, body) {
     return [200, { ok: true }];
   }
   if (m === "GET" && p === "/api/me") return [200, { user: pubUser(need()) }];
+  if (m === "GET" && p === "/api/pay-info") { need(); return [200, { kaspi: db.owner?.kaspi || "" }]; }
   if (m === "PUT" && p === "/api/me") {
     const u = need();
     const b = body;
@@ -1368,6 +1372,7 @@ async function adminRoute(req, m, p, body) {
     saveDB();
     return [200, { ok: true, appearance }];
   }
+  if (m === "GET" && p === "/api/admin/coupons") return [200, { coupons: db.coupons }];
   if (m === "POST" && p === "/api/admin/coupons") {
     const code = str(body.code, 30).toUpperCase();
     if (!/^[A-Z0-9-]{2,30}$/.test(code) || /^(CP|EX)-/.test(code) ||
