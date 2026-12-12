@@ -78,14 +78,21 @@ test("ойыншы атын түзету: тек Owner, себеп міндет�
   assert.equal((await s.call("GET", "/api/guilds/prof-a", undefined, A)).body.guild.members[0].name, "Arman");
 });
 
-test("сайт профилі ашық: ойыншы өзгерткені бірден көрінеді, жеке өрістер жоқ", opts, async () => {
+test("сайт профилі ашық: ойыншы өзгерткені бірден көрінеді, «Хабарласу» Telegram-ға апарады, username көрінбейді", opts, async () => {
   assert.equal((await s.call("PUT", "/api/me", { nick: "Bek", bio: "Снайпер, 5 жыл", ff: "123456789", tg: "@secret_tg" }, B)).status, 200);
   const r = await s.call("GET", `/api/players/${bId}`);
   assert.equal(r.body.player.name, "Bek");
   assert.equal(r.body.player.bio, "Снайпер, 5 жыл");
   assert.equal(r.body.player.games.ff, "123456789");
   const raw = JSON.stringify(r.body);
-  assert.ok(!/secret_tg|tickets|tokens|diamonds|vip|email|_site/.test(raw), "Telegram, баланс, VIP, email шықпайды");
+  assert.equal(r.body.player.contact, true, "«Хабарласу» батырмасы бар");
+  assert.ok(!/secret_tg|tickets|tokens|diamonds|vip|email|_site|"222"/.test(raw), "username, Telegram ID, баланс, VIP, email JSON-да жоқ");
+  const c = await fetch(`${s.base}/api/players/${bId}/contact`, { redirect: "manual" });
+  assert.equal(c.status, 302);
+  assert.equal(c.headers.get("location"), "https://t.me/secret_tg", "басқанда Telegram чатына бағыттайды");
+  await s.call("PUT", "/api/me", { nick: "Bek", tg: "javascript:alert(1)" }, B);
+  assert.equal((await s.call("GET", `/api/players/${bId}`)).body.player.contact, false, "дұрыс емес пішім — батырма жоқ");
+  assert.equal((await fetch(`${s.base}/api/players/${bId}/contact`, { redirect: "manual" })).status, 404);
   const g = await s.call("GET", "/api/guilds/prof-a");
   assert.ok(g.body.guild.members.some(m => m.id === bId && m.name === "Bek"), "гильдия құрамында да жаңа ник");
 });
