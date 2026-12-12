@@ -162,3 +162,13 @@ test("Owner admin токені PIN енгізген сессияға байла�
 });
 
 // JSONBin сақтауы алынып тасталды (5-кезең): Supabase сақтау қабатының тесттері — tests/sitestore.test.cjs
+
+test("PIN өрістері (Профиль, Гильдия): password, әріп пен таңбаға шектеу және сандық пернетақта жоқ", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+  const fields = html.match(/<input name="pin"[^>]*>/g) || [];
+  assert.equal(fields.length, 2);
+  for (const f of fields) {
+    assert.ok(f.includes('type="password"') && f.includes("required"), f);
+    assert.ok(!/inputmode|pattern=|maxlength/.test(f), "шектеу: " + f);
+  }
+});

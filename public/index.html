@@ -4271,7 +4271,7 @@ async function removeCoupon(code,button){
 function pAdmin(){
   if(!ownerView()) return `<header class="ph"><h1>404</h1></header><p class="mute">${tri('Бет табылмады','Страница не найдена','Page not found')}</p>${footer()}`;
   if(!ADMIN) return `<header class="ph rv"><h1>${t("admt")}</h1></header>
-    <form id="pinForm" class="glass auth rv"><input name="pin" type="password" inputmode="numeric" placeholder="${esc(t("pinph"))}" required>
+    <form id="pinForm" class="glass auth rv"><input name="pin" type="password" placeholder="${esc(t("pinph"))}" required>
     <button class="btn wide" type="submit" style="margin-top:12px">${t("open")}</button>
     ${pendingAdminSave?`<p class="notice" role="status" style="margin-top:12px">${tri('Админ сессиясы жаңаруы керек. PIN енгізсең, басқан «Қосу» әрекетің жалғасады.','Сессия администратора истекла. Введи PIN, чтобы завершить сохранение.','Admin session expired. Enter your PIN to finish saving.')}</p>`:''}
     <p class="mute sm" style="margin-top:10px">${t("pinnote")}</p></form>${footer()}`;
@@ -6705,7 +6705,7 @@ function gdPinBox(){
   if(!ownerView()||ADMIN)return "";
   return `<div class="gd-box" style="margin-top:22px"><h2>${tri("Иесі: басқару панелі","Владелец: панель управления","Owner: management panel")}</h2>
   <p class="gd-sub">${tri("Гильдиялар мен турнирлерді басқару үшін PIN енгізіңіз.","Введите PIN, чтобы управлять гильдиями и турнирами.","Enter the PIN to manage guilds and tournaments.")}</p>
-  <form id="gd-pin" class="gd-form gd-row"><input name="pin" type="password" inputmode="numeric" autocomplete="off" required placeholder="PIN" aria-label="PIN">
+  <form id="gd-pin" class="gd-form gd-row"><input name="pin" type="password" autocomplete="off" required placeholder="PIN" aria-label="PIN">
   <button class="gd-btn pri">${tri("Кіру","Войти","Enter")}</button></form></div>`;
 }
 async function gdFindUsers(q){
