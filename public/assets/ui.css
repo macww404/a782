@@ -665,3 +665,8 @@ html:root[data-ui="pro"][data-theme] .nexus-tier { background:var(--panel); bord
 @keyframes ask-in { from { opacity:0; transform:translateY(6px); } }
 @media (prefers-reduced-motion:reduce) { .ask { animation:none; } }
 @media (max-width:480px) { .ask-row .gd-btn { flex:1; } }
+.ask-f { display:grid; gap:6px; margin-top:14px; font-size:.85rem; color:var(--mute); }
+.ask-f input, .ask-f textarea { width:100%; box-sizing:border-box; padding:10px 12px; font:inherit; font-size:1rem; color:var(--ink); background:var(--input); border:1px solid var(--line); border-radius:12px; resize:vertical; }
+.ask-f [aria-invalid="true"] { border-color:var(--bad,#ef6b6b); }
+.ask-f small { color:var(--bad,#ef6b6b); }
+.ask-f small:empty { display:none; }
