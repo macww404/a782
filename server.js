@@ -1731,7 +1731,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const guildApi = createGuildApi({ supabase, supabaseUrl: process.env.SUPABASE_URL, userFrom, isAdmin, clientIp, tooMany, count, readJson: readBody });
+// Owner ойыншы атын өзгерткенде сайттағы никті де жаңарту (Supabase аккаунты мен сайт профилі бірдей болсын)
+const renameSiteUser = (legacyId, name) => { const u = db.users.find(x => x.id === legacyId); if (u) { u.nick = String(name).slice(0, 24); saveDB(); } };
+const guildApi = createGuildApi({ supabase, supabaseUrl: process.env.SUPABASE_URL, userFrom, isAdmin, clientIp, tooMany, count, readJson: readBody, renameSiteUser });
 
 loadDB()
   .then(() => server.listen(PORT, () => console.log(`A782 DIGITAL: порт ${PORT}`)))
