@@ -24,7 +24,7 @@ if(saved==="lite"||saved==="auto-lite"||(saved!=="full"&&weak))r.dataset.perf="l
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet">
 <style>
 /* A782 DIGITAL — New Year. Shared colors, layout and motion (hues remapped from the former winter palette). */
 :root {
@@ -6473,12 +6473,12 @@ body.calm .gd-prim::before,body.calm .gd-pod.p1 .gd-pface::after,body.calm .gd-p
 const GD={games:null,game:"",tab:"guilds",byGame:{},rating:{},tours:{},tour:{},adminT:{},err:null,mine:null,prof:{},manage:{},admin:null,adminGames:null,q:""};
 const gdT={
   title:()=>tri("Гильдиялар","Гильдии","Guilds"),
-  sub:()=>tri("Әр ойынның жеке каталогы, рейтингі және турнирлері","У каждой игры свой каталог, рейтинг и турниры","Each game has its own catalog, rating and tournaments"),
+  sub:()=>tri("Ойын бойынша: гильдиялар · рейтинг · турнирлер","По играм: гильдии · рейтинг · турниры","By game: guilds · ranking · tournaments"),
   search:()=>tri("Атауы бойынша іздеу","Поиск по названию","Search by name"),
   members:()=>tri("мүше","участн.","members"), points:()=>tri("ұпай","очков","pts"),
-  empty:()=>tri("Бұл ойында әзірге гильдия жоқ","В этой игре пока нет гильдий","No guilds in this game yet"),
+  empty:()=>tri("Гильдия жоқ. Бірінші бол.","Гильдий нет. Будь первым.","No guilds yet. Be the first."),
   nores:()=>tri("Ештеңе табылмады","Ничего не найдено","Nothing found"),
-  err:()=>tri("Деректерді жүктеу мүмкін болмады. Кейінірек қайталаңыз.","Не удалось загрузить данные. Попробуйте позже.","Could not load data. Try again later."),
+  err:()=>tri("Жүктелмеді. Қайта көр.","Не загрузилось. Повтори.","Failed to load. Retry."),
   retry:()=>tri("Қайталау","Повторить","Retry"), mine:()=>tri("Менің гильдияларым","Мои гильдии","My guilds"),
   leader:()=>tri("Басшы","Лидер","Leader"), deputy:()=>tri("Орынбасар","Заместитель","Deputy"), member:()=>tri("Мүше","Участник","Member"),
   apply:()=>tri("Қосылуға өтініш","Подать заявку","Apply to join"), manage:()=>tri("Басқару","Управление","Manage"),
@@ -6498,7 +6498,7 @@ const gdTStatus=s=>({draft:tri("Жоба","Черновик","Draft"),registrati
 const gdErr=e=>({forbidden:tri("Рұқсат жоқ","Нет доступа","Access denied"),telegram_required:tri("Алдымен Telegram аккаунтын байланыстырыңыз (IBX кілті)","Сначала привяжите Telegram (ключ IBX)","Link your Telegram first (IBX key)"),
   conflict:tri("Бұл әрекет қазір мүмкін емес (қайталану немесе бір ойында басқа гильдия)","Действие невозможно (повтор или другая гильдия в этой игре)","Not possible (duplicate or another guild in this game)"),
   state:tri("Қазіргі күй бұл әрекетке рұқсат бермейді","Текущий статус не позволяет это действие","The current status does not allow this"),
-  rate_limited:tri("Тым жиі. Біраздан кейін қайталаңыз","Слишком часто, попробуйте позже","Too many requests, try later"),
+  rate_limited:tri("Тым жиі. Күте тұр.","Слишком часто. Подожди.","Rate limited. Hold on."),
   invalid:tri("Дерек қате толтырылған","Неверные данные","Invalid data"),not_found:tri("Табылмады","Не найдено","Not found"),game_not_found:tri("Ойын табылмады","Игра не найдена","Game not found"),
   storage_not_configured:tri("Сурет қоймасы әлі бапталмаған","Хранилище изображений не настроено","Image storage is not configured"),
   image_bad_format:tri("Тек PNG, JPEG немесе WebP","Только PNG, JPEG или WebP","PNG, JPEG or WebP only"),image_too_small:tri("Сурет тым кішкентай","Изображение слишком маленькое","Image too small"),
@@ -6659,9 +6659,9 @@ function gdRatingHtml(){
   const d=GD.rating[GD.game];
   if(!d)return `<div class="gd-skel" style="height:220px"></div>`;
   const note=d.formula_version?`<p class="gd-sub gd-fnote">${tri("Тек осы ойынның турнирлері есептеледі","Учитываются только турниры этой игры","Only this game's tournaments count")} · ${tri("формула","формула","formula")} v${Number(d.formula_version)}</p>`
-    :`<div class="gd-note">${tri("Бұл ойынның рейтинг формуласы әлі бекітілмеген. Ұпайлар формула бекітіліп, турнир нәтижелері енгізілгеннен кейін ғана пайда болады.","Формула рейтинга для этой игры ещё не утверждена. Очки появятся только после её утверждения и внесения результатов турниров.","The rating formula for this game is not approved yet. Points appear only after it is approved and tournament results are recorded.")}</div>`;
+    :`<div class="gd-note">${tri("Формула бекітілмеген — ұпай есептелмейді.","Формула не утверждена — очки не начисляются.","Formula not approved — no points yet.")}</div>`;
   const list=d.entries||[];
-  if(!list.length)return note+`<div class="gd-state"><b>${tri("Рейтинг әзірге бос","Рейтинг пока пуст","The rating is empty for now")}</b><br><small>${tri("Гильдиялар осы ойынның турнирлерінде ұпай жинағанда осында шығады.","Гильдии появятся здесь, когда наберут очки в турнирах этой игры.","Guilds appear here once they score in this game's tournaments.")}</small></div>`;
+  if(!list.length)return note+`<div class="gd-state"><b>${tri("Рейтинг бос","Рейтинг пуст","No rankings yet")}</b><br><small>${tri("Турнирде ұпай жина — осында шығасың.","Набери очки в турнирах — попадёшь сюда.","Score in tournaments to get ranked.")}</small></div>`;
   const wl=e=>`<span class="gd-wl">${tri("Жеңіс","Побед","W")} ${Number(e.wins)||0} · ${tri("Жеңіліс","Пораж.","L")} ${Number(e.losses)||0}</span>`;
   const top=list.slice(0,3),full=GD.ratingFull===GD.game,rest=list.slice(3,full?list.length:10);
   const pod=e=>{const bn=gdImg(e.banner_url),n=Math.min(Number(e.rank),3);
@@ -6677,7 +6677,7 @@ function gdRatingHtml(){
   const shown=full?list.length:10,gName=(GD.games||[]).find(x=>x.slug===GD.game)?.name;
   const mine=(GD.mine||[]).find(m=>m.game===gName);let meBox="";
   if(mine){const me=list.find(e=>e.slug===mine.slug);
-    if(!me)meBox=`<div class="gd-rme"><p class="gd-sub">${tri("Менің гильдиям","Моя гильдия","My guild")}</p><a class="gd-rrow me" href="#guilds/${esc(mine.slug)}"><span class="gd-rn">—</span>${gdRLogo(mine,"gd-rlogo")}<span class="gd-rname">${esc(mine.name)}<small>${tri("Әзірге ұпай жоқ — рейтингте жоқ","Пока нет очков — вне рейтинга","No points yet — not ranked")}</small></span></a></div>`;
+    if(!me)meBox=`<div class="gd-rme"><p class="gd-sub">${tri("Менің гильдиям","Моя гильдия","My guild")}</p><a class="gd-rrow me" href="#guilds/${esc(mine.slug)}"><span class="gd-rn">—</span>${gdRLogo(mine,"gd-rlogo")}<span class="gd-rname">${esc(mine.name)}<small>${tri("Ұпай жоқ — рейтингтен тыс","Нет очков — вне рейтинга","Unranked — no points")}</small></span></a></div>`;
     else if(Number(me.rank)>shown)meBox=`<div class="gd-rme"><p class="gd-sub">${tri("Менің гильдиям","Моя гильдия","My guild")}</p>${row(me,true)}</div>`;}
   return note+(document.documentElement.dataset.ui==="pro"?gdTop3Html(top):`<div class="gd-podium">${order.map(pod).join("")}</div>`)+(rest.length?`<div class="gd-rlist">${rest.map(e=>row(e,mine&&e.slug===mine.slug)).join("")}</div>`:"")+more+meBox;
 }
@@ -6700,7 +6700,7 @@ function gdToursHtml(){
   if(!list)return `<div class="gd-skel" style="height:180px"></div>`;
   const cards=list.length?`<div class="gd-grid">${list.map(t=>`<a class="gd-tcard" href="#guilds/t/${esc(t.slug)}"><span class="gd-tst st-${esc(t.status)}">${gdTStatus(t.status)}</span>
     <h3>${esc(t.title)}</h3><p class="gd-sub">${gdDate(t.starts_at)}</p><div class="gd-chips"><span class="gd-chip">${Number(t.approved)||0}${t.max_guilds?" / "+Number(t.max_guilds):""} ${tri("гильдия","гильдий","guilds")}</span><span class="gd-chip">${gdT.free()}</span></div></a>`).join("")}</div>`
-    :`<div class="gd-state">${tri("Бұл ойында әзірге турнир жоқ","В этой игре пока нет турниров","No tournaments in this game yet")}</div>`;
+    :`<div class="gd-state">${tri("Турнир жоқ. Анонсты күт.","Турниров нет. Следи за анонсами.","No tournaments. Watch for announcements.")}</div>`;
   const a=gdOwner()?GD.adminT[GD.game]:null;
   return cards+(a?gdTourAdminHtml(a):gdPinBox());
 }
@@ -6844,11 +6844,11 @@ function gdTourHtml(slug){
   const {tournament:t}=GD.tour[slug];const my=t.my,hasBk=(t.fixtures||[]).some(f=>f.br);
   const back=`<p><a class="gd-btn" href="${gdHubHref(t.game_slug,"tournaments")}">← ${esc(t.game)} · ${gdT.tours()}</a></p>`;
   const res=(t.results||[]).length?`<ul class="gd-list">${t.results.map(r=>`<li><a href="#guilds/${esc(r.slug)}" class="gd-link"><span class="gd-place p${Math.min(Number(r.place),4)}">${Number(r.place)}</span> ${esc(r.name)}</a></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Нәтиже әлі жоқ","Результатов пока нет","No results yet")}</p>`;
-  const guilds=(t.guilds||[]).length?`<ul class="gd-list">${t.guilds.map(g=>`<li><a href="#guilds/${esc(g.slug)}" class="gd-link">${esc(g.name)}</a></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Қабылданған гильдия әлі жоқ","Принятых гильдий пока нет","No accepted guilds yet")}</p>`;
+  const guilds=(t.guilds||[]).length?`<ul class="gd-list">${t.guilds.map(g=>`<li><a href="#guilds/${esc(g.slug)}" class="gd-link">${esc(g.name)}</a></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Расталған гильдия жоқ","Подтверждённых гильдий нет","No confirmed guilds")}</p>`;
   let mine="";
   if(my){
     const reg=my.registration,open=t.status==="registration";
-    const st={pending:tri("Өтінім жіберілді — иесінің шешімін күтуде","Заявка отправлена — ждёт решения","Application sent — awaiting decision"),approved:tri("Қабылданды","Принята","Accepted")}[reg&&reg.status];
+    const st={pending:tri("Өтінім жіберілді · қарауда","Заявка отправлена · на рассмотрении","Applied · under review"),approved:tri("Қабылданды","Принята","Accepted")}[reg&&reg.status];
     mine=`<div class="gd-box" style="margin-top:14px"><h2>${tri("Менің гильдиям","Моя гильдия","My guild")}: ${esc(my.guild.name)}</h2>`+
       (!reg?(open?`<button class="gd-btn pri" data-gd="t-register" data-t="${esc(t.id)}" data-g="${esc(my.guild.id)}">${tri("Қатысуға өтінім жіберу","Подать заявку на участие","Apply to participate")}</button>`:`<p class="gd-sub">${tri("Тіркеу жабық","Регистрация закрыта","Registration closed")}</p>`)
       :`<p class="gd-row"><span class="gd-chip">${st||esc(reg.status)}</span>${open?`<button type="button" class="gd-btn bad" data-gd="t-withdraw" data-reg="${esc(reg.id)}">${tri("Өтінімді қайтару","Отозвать заявку","Withdraw")}</button>`:""}</p>`)+
@@ -7026,7 +7026,7 @@ document.addEventListener("click",e=>{
   if(sw&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.button===0){e.preventDefault();
     if(sw.dataset.gdGame)return gdSwitch(sw.dataset.gdGame,GD.tab);return gdSwitch(GD.game,sw.dataset.gdTab)}
   const b=e.target.closest("[data-gd^='t-'],[data-gd^='m-'],[data-gd^='r-'],[data-gd^='fx-'],[data-gd^='tr-'],[data-gd='f-approve']");if(!b)return;const d=b.dataset;
-  if(d.gd==="t-register"&&confirm(tri("Гильдияңызды осы турнирге тіркейсіз бе? Қатысу тегін.","Зарегистрировать гильдию на турнир? Участие бесплатно.","Register your guild? Entry is free.")))
+  if(d.gd==="t-register"&&confirm(tri("Гильдияны тіркейміз бе? Кіру тегін.","Регистрируем гильдию? Вход бесплатный.","Register the guild? Free entry.")))
     return gdDo(()=>api("POST",`/api/tournaments/${d.t}/register`,{guildId:d.g}),tri("Тіркелді","Зарегистрировано","Registered"));
   if(d.gd==="t-withdraw"&&confirm(tri("Тіркеуді қайтарып алу керек пе? Құрам өшіріледі.","Отозвать регистрацию? Состав будет удалён.","Withdraw? The roster will be cleared.")))
     return gdDo(()=>api("POST",`/api/tournaments/registrations/${d.reg}/withdraw`,{}),"✓");
