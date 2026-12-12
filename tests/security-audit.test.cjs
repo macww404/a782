@@ -76,3 +76,14 @@ test("дизайн файлдары: тек /assets/ui.css беріледі, б�
     assert.equal((await fetch(s.base + "/assets/ui.css", { method: "POST" })).status, 405);
   } finally { await s.stop(); }
 });
+
+test("VIP жабық (VIP_PUBLIC жоқ): жаңа сынақ пен тапсырыс 404, басқа функция жұмыс істейді", async () => {
+  const s = await start(workspace(), { VIP_PUBLIC: "" });
+  try {
+    const a = s.auth((await s.call("POST", "/api/register", user(9))).body.token);
+    assert.equal((await s.call("POST", "/api/vip/trial", {}, a)).status, 404);
+    assert.equal((await s.call("POST", "/api/vip/orders", { planId: "x" }, a)).status, 404);
+    assert.equal((await s.call("GET", "/api/me", undefined, a)).status, 200);
+    assert.equal((await s.call("GET", "/api/orders", undefined, a)).status, 200);
+  } finally { await s.stop(); }
+});

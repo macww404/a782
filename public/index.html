@@ -2882,6 +2882,9 @@ function readCart(){
 let cart=readCart();
 let ROUTE="", STORE="all", MPC="all", MC={source:"modrinth",type:"mod",q:"",loader:"",version:"",sort:"downloads",page:0,hits:null,pagination:null,error:""};
 let AUTH="login", WHEEL=0, SPIN=false, cdT=null, toastT=null, sParts=[];
+// VIP толық дайын болғанша жасырын: мәзір, бет, профиль, дүкендегі жарнама. Деректер мен Owner админі сақталады.
+// Қайта ашу: true (және серверде VIP_PUBLIC=1).
+const VIP_PUBLIC=false;
 const PAGES={home:pHome,chats:pChats,gw:pGw,mc:pMc,streams:pStreams,store:pStore,vip:pVip,me:pMe,settings:pSettings,admin:pAdmin};
 const saveCart=()=>localStorage.setItem("a782-cart",JSON.stringify(cart));
 const cartCount=()=>cart.reduce((s,i)=>s+i.qty,0);
@@ -3092,7 +3095,7 @@ function chrome(){
   const nav=[
     ["home","home","home"],["chats","chats","users"],["guilds","guilds","shield"],["minecraft","mc","cube"],
     ["giveaways","gw","gift"],["streams","st","radio"],["vip","vip","shield"],["me","me","user"]
-  ];
+  ].filter(([route])=>VIP_PUBLIC||route!=="vip");
   $("#dnav").innerHTML=nav.map(([route,label,icon])=>
     `<a href="#${route}" data-r="${route}">${ic(icon)}<span>${route==="vip"?"VIP":route==="guilds"?tri("Гильдиялар","Гильдии","Guilds"):t(label)}</span></a>`
   ).join("");
@@ -3101,10 +3104,10 @@ function chrome(){
     `<a href="#${route}" data-r="${key}">${ic(icon)}<span>${route==="guilds"?tri("Гильдия","Гильдии","Guilds"):t(label)}</span></a>`
   ).join("");
   $("#lang").innerHTML=[["kk","KZ"],["ru","RU"],["en","EN"]].map(([k,l])=>`<button class="${LANG===k?"on":""}" data-lang="${k}">${l}</button>`).join("");
-  const membership=ME?.vip?premiumDesign(premiumTier(ME.vip)):null;
-  $("#gear").innerHTML=`${membership?`<a class="nav-vip-marker" href="#me" title="${esc(membership.title)}">${ic(membership.icon)}<span>${esc(membership.title)}</span></a>`:`<a class="icon-btn" href="#vip" title="VIP CLUB" aria-label="VIP CLUB" style="color:var(--acc)">${ic("crown")}</a>`}<button class="icon-btn" data-go="settings" aria-label="${esc(t('setl'))}">${ic("gear")}</button>`;
+  const membership=VIP_PUBLIC&&ME?.vip?premiumDesign(premiumTier(ME.vip)):null;
+  $("#gear").innerHTML=`${!VIP_PUBLIC?"":membership?`<a class="nav-vip-marker" href="#me" title="${esc(membership.title)}">${ic(membership.icon)}<span>${esc(membership.title)}</span></a>`:`<a class="icon-btn" href="#vip" title="VIP CLUB" aria-label="VIP CLUB" style="color:var(--acc)">${ic("crown")}</a>`}<button class="icon-btn" data-go="settings" aria-label="${esc(t('setl'))}">${ic("gear")}</button>`;
 }
-const footer=()=>`<footer class="rv"><div class="links"><a href="${esc(D.owner.tiktok)}" target="_blank" rel="noopener">TikTok ${esc(D.owner.handle)}</a><a href="${esc(D.owner.telegram)}" target="_blank" rel="noopener">${t("tg")}</a><a href="#giveaways">${t("gw")}</a><a href="#minecraft">${t("mc")}</a><a href="#streams">${t("st")}</a><a href="#vip">VIP</a></div><span>© 2026 ${esc(brandName())}</span></footer>`;
+const footer=()=>`<footer class="rv"><div class="links"><a href="${esc(D.owner.tiktok)}" target="_blank" rel="noopener">TikTok ${esc(D.owner.handle)}</a><a href="${esc(D.owner.telegram)}" target="_blank" rel="noopener">${t("tg")}</a><a href="#giveaways">${t("gw")}</a><a href="#minecraft">${t("mc")}</a><a href="#streams">${t("st")}</a>${VIP_PUBLIC?`<a href="#vip">VIP</a>`:""}</div><span>© 2026 ${esc(brandName())}</span></footer>`;
 
 function gameCard(game,index){
   const name=esc(game.name);
@@ -3347,7 +3350,7 @@ function pStore(){
   return `<header class="ph rv"><h1>${esc(siteCopy("storeTitle",t("stitle")))}</h1><p class="lead">${esc(siteCopy("storeLead",t("slead")))}</p></header>
   <div class="pills rv">${[["all","cat0"],["pack","cat1"],["over","cat2"],["design","cat3"],["guide","cat4"]].map(([k,l])=>`<button class="pill ${STORE===k?"on":""}" data-scat="${k}">${t(l)}</button>`).join("")}</div>
   <div class="grid">${list.map(prodCard).join("")||`<div class="empty">${t("nores")}</div>`}</div>
-  <div class="glass rv bl"><h3>Premium · ${esc(brandName())}</h3><p class="mute">${LANG==="ru"?"VIP Studio: избранное, темы и быстрые переходы":LANG==="en"?"VIP Studio: saved collections, themes and quick links":"VIP Studio: таңдаулылар, жеке түс пен жылдам бөлімдер"}</p><a class="btn" href="#vip" style="margin-top:12px">VIP ✦</a></div>
+  ${VIP_PUBLIC?`<div class="glass rv bl"><h3>Premium · ${esc(brandName())}</h3><p class="mute">${LANG==="ru"?"VIP Studio: избранное, темы и быстрые переходы":LANG==="en"?"VIP Studio: saved collections, themes and quick links":"VIP Studio: таңдаулылар, жеке түс пен жылдам бөлімдер"}</p><a class="btn" href="#vip" style="margin-top:12px">VIP ✦</a></div>`:""}
   ${n?`<div class="cart-bar"><span>${t("cart")}: ${n}</span><b>${money(cartTotal())}</b><button class="btn sm" id="openCart">${t("checkout")}</button></div>`:""}
   <h2 class="bl rv">${t("orders")}</h2><div id="ordersBox">${ME?"":`<p class="notice">${t("login")}</p>`}</div>
   ${footer()}`;
@@ -3493,15 +3496,15 @@ function maybeVipReveal(){
       </details>
     </section>
     ${footer()}`;
-  const u=ME, tier=u.vip?premiumTier(u.vip):null;
+  const u=ME, uv=VIP_PUBLIC&&u.vip, tier=uv?premiumTier(u.vip):null;
   const design=tier?premiumDesign(tier):null;
-  return `<header class="ph rv profile-heading"><h1>${esc(u.nick)}</h1>${u.vip&&u.vipPrefs?.status?`<span class="tag profile-custom-status">${esc(u.vipPrefs?.statusEmoji||"✦")} ${esc(u.vipPrefs.status)}</span>`:""}${u.vip?`<span class="profile-rank" style="--rank:${vipColor(u.vip)}">${ic('crown')} ${esc(premiumDesign(premiumTier(u.vip)).title)}</span>`:''}</header>
-  ${u.vip?membershipHero(u):`<div class="glass rv" style="margin-bottom:16px"><div class="row between"><span class="mute">${tri("VIP әлі қосылмаған","VIP пока не активирован","VIP not active yet")}</span><a class="btn sm" href="#vip">VIP CLUB ✨</a></div></div>`}
-  <section class="glass rv ${u.vip?'vip-identity':''}" ${u.vip?`data-vip="${tier}" data-design="${design.motif}" style="--vip-accent:${design.accent};--vip-highlight:${design.highlight};padding:0;overflow:hidden"`:'style="padding:0;overflow:hidden"'}>
-    <div class="prof-banner ${u.vip?'prof-banner-vip':''}" style="${u.banner?`--profile-art:url(${esc(JSON.stringify(u.banner))})`:""}">${u.vip?`<div class="prof-banner-vip-top"><span>${ic('sparkles')} PREMIUM PLAYER</span><span>${ic('crown')} ${esc(premiumTier(u.vip))}</span></div><div class="prof-banner-huge">${esc(premiumDesign(premiumTier(u.vip)).title)}</div>`:""}</div>
-    <div class="prof-top"><div class="avatar-shell ${u.vip?'avatar-shell-vip':''}"><div class="avatar">${u.avatar?`<img src="${esc(u.avatar)}" alt="">`:ic(u.icon||"user")}</div>${u.vip?`<span class="avatar-crown">${ic('crown')}</span>`:""}</div>
+  return `<header class="ph rv profile-heading"><h1>${esc(u.nick)}</h1>${uv&&u.vipPrefs?.status?`<span class="tag profile-custom-status">${esc(u.vipPrefs?.statusEmoji||"✦")} ${esc(u.vipPrefs.status)}</span>`:""}${uv?`<span class="profile-rank" style="--rank:${vipColor(u.vip)}">${ic('crown')} ${esc(premiumDesign(premiumTier(u.vip)).title)}</span>`:''}</header>
+  ${uv?membershipHero(u):!VIP_PUBLIC?"":`<div class="glass rv" style="margin-bottom:16px"><div class="row between"><span class="mute">${tri("VIP әлі қосылмаған","VIP пока не активирован","VIP not active yet")}</span><a class="btn sm" href="#vip">VIP CLUB ✨</a></div></div>`}
+  <section class="glass rv ${uv?'vip-identity':''}" ${uv?`data-vip="${tier}" data-design="${design.motif}" style="--vip-accent:${design.accent};--vip-highlight:${design.highlight};padding:0;overflow:hidden"`:'style="padding:0;overflow:hidden"'}>
+    <div class="prof-banner ${uv?'prof-banner-vip':''}" style="${u.banner?`--profile-art:url(${esc(JSON.stringify(u.banner))})`:""}">${uv?`<div class="prof-banner-vip-top"><span>${ic('sparkles')} PREMIUM PLAYER</span><span>${ic('crown')} ${esc(premiumTier(u.vip))}</span></div><div class="prof-banner-huge">${esc(premiumDesign(premiumTier(u.vip)).title)}</div>`:""}</div>
+    <div class="prof-top"><div class="avatar-shell ${uv?'avatar-shell-vip':''}"><div class="avatar">${u.avatar?`<img src="${esc(u.avatar)}" alt="">`:ic(u.icon||"user")}</div>${uv?`<span class="avatar-crown">${ic('crown')}</span>`:""}</div>
       <div class="row"><span class="tag">${t("tickets")} <b>${u.tickets}</b></span><span class="tag">${t("tokens")} <b>${u.tokens}</b></span><span class="tag">${t("diamonds")} <b>${u.diamonds}</b></span></div></div>
-    ${u.vip?`<div class="vip-identity-title"><span>${ic('shield')} ${esc(u.nick)} · ${esc(premiumDesign(premiumTier(u.vip)).title)}</span></div>`:""}
+    ${uv?`<div class="vip-identity-title"><span>${ic('shield')} ${esc(u.nick)} · ${esc(premiumDesign(premiumTier(u.vip)).title)}</span></div>`:""}
     <form id="telegramLinkForm" class="form"
       style="padding:22px">
 
@@ -3545,7 +3548,7 @@ function maybeVipReveal(){
       <div class="row"><button class="btn" type="submit">${t("save")}</button><button class="btn ghost" type="button" id="logout">${t("logout")}</button></div>
     </form></section>
   <section class="glass bl rv"><h3>${tri("Telegram статистикасы","Статистика Telegram","Telegram statistics")}</h3><div id="telegramStats" aria-live="polite"></div></section>
-  ${vipStudioUI()}
+  ${VIP_PUBLIC?vipStudioUI():""}
   ${myLibraryUI()}
   <section class="glass bl rv"><h3>${t("mywins")}</h3>${winsHTML()}</section>
   <section class="glass bl rv"><h3>${t("orders")}</h3><div id="ordersBox"></div></section>
@@ -3658,7 +3661,7 @@ function myLibraryUI(){
  if(!ME)return '';
  const entries=(ME.library||[]).map(libraryEntry).filter(Boolean);
  return `<section class="glass bl rv my-library"><div class="row between"><div><h3>${tri('Менің таңдаулыларым','Моё избранное','My saved collection')}</h3></div><span class="tag">${entries.length} / ${ME.libraryLimit||12}</span></div>
- <p class="mute sm" style="margin:4px 0 15px">${tri('Minecraft жинақтары мен тауарларың осы аккаунтта сақталады. VIP аяқталса да таңдаулылар өшпейді.','Сохранения привязаны к аккаунту и не исчезают после VIP.','Saved items stay in your account after VIP expires.')}</p>
+ <p class="mute sm" style="margin:4px 0 15px">${VIP_PUBLIC?tri('Minecraft жинақтары мен тауарларың осы аккаунтта сақталады. VIP аяқталса да таңдаулылар өшпейді.','Сохранения привязаны к аккаунту и не исчезают после VIP.','Saved items stay in your account after VIP expires.'):tri('Minecraft жинақтары мен тауарларың осы аккаунтта сақталады.','Сохранения привязаны к аккаунту.','Saved items stay in your account.')}</p>
  <div class="library-list">${entries.length?entries.join(''):`<p class="mute sm">${tri('Әзірше бос. Дүкенде немесе Minecraft-та «Сақтау» бас.','Пока пусто. Нажми «Сохранить» в магазине или Minecraft.','Nothing saved yet. Use Save in Store or Minecraft.')}</p>`}</div></section>`;
 }
 function memberRail(){
@@ -4333,7 +4336,7 @@ function revealTitleWords(heading){
 function render(keep){
   if(!D)return;
   const r=(location.hash.slice(1)||"home").split("/")[0];
-  const key=r==="giveaways"?"gw":r==="minecraft"?"mc":r==="streams"?"streams":PAGES[r]?r:"home";
+  const key=r==="giveaways"?"gw":r==="minecraft"?"mc":r==="streams"?"streams":(r==="vip"&&!VIP_PUBLIC)?"home":PAGES[r]?r:"home";
   const pageKey=key==="gw"?"gw":key==="mc"?"minecraft":key;
   const fn=key==="gw"?pGw:key==="mc"?pMc:key==="streams"?pStreams:PAGES[key]||pHome;
   const changed=key!==ROUTE;
@@ -5366,6 +5369,7 @@ async function prepareUpload(input,file){
 }
 let openStudioAfterRoute=false;
 function focusPremiumStudio(){
+ if(!VIP_PUBLIC)return;
  if(!ME?.vip){toast(tri('Алдымен VIP іске қосу керек','Сначала активируйте VIP','Activate VIP first'),true);location.hash='#vip';return}
  const open=()=>{
   const studio=document.getElementById('premiumStudio');if(!studio){toast(tri('Studio табылмады','Studio не найдена','Studio not found'),true);return}

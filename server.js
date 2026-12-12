@@ -28,6 +28,8 @@ const DATA_FILE = path.join(__dirname, "data.json");
 // Serve only the front end; the database stays private.
 const rootIndex = path.join(__dirname, "public", "index.html");
 const indexFile = fs.existsSync(rootIndex) ? rootIndex : path.join(__dirname, "public", "index.html");
+// VIP дайын болғанша жабық: жаңа сынақ/тапсырыс қабылданбайды. Бұрынғы VIP-тер мен деректер сақталады.
+const VIP_PUBLIC = process.env.VIP_PUBLIC === "1";
 const ADMIN_PIN = process.env.ADMIN_PIN || crypto.randomBytes(3).toString("hex");
 // PIN мәні ешқашан логқа шықпайды: тек әлсіз екені туралы ескерту (ұзындығы < 8 немесе бір ғана таңба түрі)
 if (process.env.ADMIN_PIN && (ADMIN_PIN.length < 8 || /^(\d+|[a-z]+|[A-Z]+)$/.test(ADMIN_PIN))) console.warn("ADMIN_PIN әлсіз: кемінде 8 таңба, әріп пен сан аралас болсын");
@@ -55,7 +57,7 @@ if (!FILE_STORE && !supabase) {
 }
 if (process.env.JSONBIN_ID || process.env.JSONBIN_KEY) console.warn("JSONBIN_* айнымалылары енді қолданылмайды (көшуден кейін Render-ден өшіріңіз)");
 const siteStore = FILE_STORE ? null : createSiteStore({ supabase });
-const UA = "A782DIGITAL/3.0 (+https://t.me/Asxm_A782)";
+const UA = "A782DIGITAL/3.0 (+https://t.me/ibutux)";
 // MyMemory accepts at most 500 UTF-8 bytes per query.
 function splitText(line) {
   const chunks = [];
@@ -175,8 +177,8 @@ function seed() {
     appearance: structuredClone(DEFAULT_APPEARANCE),
     vipDesigns: structuredClone(VIP_DESIGN_DEFAULTS),
     owner: {
-      name: "A782", handle: "@a782_asxm",
-      tiktok: "https://www.tiktok.com/@a782_asxm", telegram: "https://t.me/Asxm_A782",
+      name: "A782", handle: "@ibutux",
+      tiktok: "https://www.tiktok.com/@ibutux", telegram: "https://t.me/ibutux",
       kaspi: "", avatar: "", banner: "",
       bio: L3("Minecraft модпактары, шейдерлер, стримдер және дизайн.", "Модпаки Minecraft, шейдеры, стримы и дизайн.", "Minecraft modpacks, shaders, streams and design.")
     },
@@ -1261,6 +1263,7 @@ async function route(req, url, user, body) {
     return [200, { user: pubUser(u) }];
   }
 
+  if (m === "POST" && (p === "/api/vip/trial" || p === "/api/vip/orders") && !VIP_PUBLIC) fail(404, "not_found");
   if (m === "POST" && p === "/api/vip/trial") {
     const u = need();
     const free = db.vipPlans.find(x => tierOf(x) === "VIP-FREE" && x.active);
@@ -1288,7 +1291,7 @@ async function route(req, url, user, body) {
     };
     db.orders.unshift(order);
     saveDB();
-    return [201, { order, telegram: db.owner.telegram || "https://t.me/Asxm_A782" }];
+    return [201, { order, telegram: db.owner.telegram || "https://t.me/ibutux" }];
   }
 
   if (m === "GET" && p === "/api/orders") {
