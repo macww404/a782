@@ -119,8 +119,16 @@ test("мүше атағы: басшы өз гильдиясында қояды, 
   assert.equal(sql(`select count(*) from public.audit_log where action = 'guild.member_title'`).out, "3");
 });
 
+test("a782_guild_profile сайт кілтін шығармайды: бұрынғы код жауапты сүзбей береді (миграция мен deploy арасы)", opts, async () => {
+  const site = sql("select legacy_site_id from public.accounts where telegram_id = 222").out;
+  assert.ok(site, "тест деректерінде сайт кілті бар");
+  const raw = sql("select public.a782_guild_profile('prof-a', null)::text").out;
+  assert.ok(!raw.includes(site) && !/_site|legacy|telegram_id/.test(raw));
+  assert.equal(JSON.parse(sql("select public.a782_guild_member_sites('prof-a')::text").out)[bId], site);
+});
+
 test("SQL рұқсаты: anon/authenticated жаңа функцияларды шақыра алмайды", opts, async () => {
-  for (const f of ["a782_player_profile(uuid)", "a782_admin_set_player_name(uuid, uuid, text, text)", "a782_set_member_title(uuid, text, uuid, uuid, text)"])
+  for (const f of ["a782_guild_member_sites(text)", "a782_player_profile(uuid)", "a782_admin_set_player_name(uuid, uuid, text, text)", "a782_set_member_title(uuid, text, uuid, uuid, text)"])
     for (const role of ["anon", "authenticated"])
       assert.equal(sql(`select has_function_privilege('${role}', 'public.${f}', 'execute')`).out, "f", `${role}: ${f}`);
 });

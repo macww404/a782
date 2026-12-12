@@ -1,7 +1,8 @@
 -- R9: Guild & Player Profiles. ЖАҢА КЕСТЕ ЖОҚ.
 -- 0) guild_members.title — басшы қоятын көрінетін атақ (міндетті емес). Рөл/құқық (leader/deputy/member) өзгермейді.
--- 1) a782_guild_profile: мүшеге ашық идентификатор (accounts.id), атақ және «_site» (сайт аккаунты кілті —
---    сервер ашық профиль өрістерін қосу үшін қолданады да, жауаптан өшіреді). Telegram ID, email шықпайды.
+-- 1) a782_guild_profile: мүшеге ашық идентификатор (accounts.id) және атақ. Telegram ID, email, сайт кілті шықпайды:
+--    бұрынғы сервер коды бұл жауапты сол қалпында сыртқа береді (миграция мен deploy арасында да қауіпсіз болуы керек).
+--    Сайт аккаунты кілттері бөлек, тек жаңа код шақыратын a782_guild_member_sites арқылы оқылады.
 -- 2) a782_player_profile: ойыншының ашық профилі (тек оқу).
 -- 3) a782_admin_set_player_name: тек Owner (сервер PIN арқылы тексереді), audit_log-қа жазылады.
 -- 4) a782_set_member_title: Owner не осы гильдияның басшысы ('members' құқығы), audit_log-қа жазылады.
@@ -42,7 +43,7 @@ as $$
     'points', (select coalesce(sum(e.points), 0) from public.rating_events e where e.guild_id = g.id),
     'members', coalesce((
       select jsonb_agg(jsonb_build_object('id', acc.id, 'name', acc.display_name, 'role', m.role, 'title', m.title,
-                                          'joined_at', m.joined_at, '_site', acc.legacy_site_id)
+                                          'joined_at', m.joined_at)
                        order by case m.role when 'leader' then 0 when 'deputy' then 1 else 2 end, m.joined_at)
         from public.guild_members m join public.accounts acc on acc.id = m.account_id
        where m.guild_id = g.id and m.left_at is null), '[]'::jsonb),
@@ -64,6 +65,20 @@ as $$
   )
   from public.guilds g
   where g.slug = p_slug and g.status in ('active', 'suspended');
+$$;
+
+-- ---------- 1а. Гильдия мүшелерінің сайт кілттері: {accounts.id: сайт кілті} (тек сервер ішінде) ----------
+create function public.a782_guild_member_sites(p_slug text)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(jsonb_object_agg(acc.id, acc.legacy_site_id), '{}'::jsonb)
+    from public.guilds g
+    join public.guild_members m on m.guild_id = g.id and m.left_at is null
+    join public.accounts acc on acc.id = m.account_id
+   where g.slug = p_slug and g.status in ('active', 'suspended') and acc.legacy_site_id is not null;
 $$;
 
 -- ---------- 2. Ойыншы профилі ----------
@@ -165,7 +180,7 @@ $$;
 do $$
 declare fn text;
 begin
-  foreach fn in array array['public.a782_guild_profile(text, uuid)', 'public.a782_player_profile(uuid)',
+  foreach fn in array array['public.a782_guild_profile(text, uuid)', 'public.a782_guild_member_sites(text)', 'public.a782_player_profile(uuid)',
                             'public.a782_admin_set_player_name(uuid, uuid, text, text)',
                             'public.a782_set_member_title(uuid, text, uuid, uuid, text)'] loop
     execute format('revoke all on function %s from public, anon, authenticated', fn);

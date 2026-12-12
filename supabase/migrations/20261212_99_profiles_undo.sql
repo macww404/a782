@@ -3,6 +3,7 @@
 begin;
 drop function if exists public.a782_admin_set_player_name(uuid, uuid, text, text);
 drop function if exists public.a782_player_profile(uuid);
+drop function if exists public.a782_guild_member_sites(text);
 drop function if exists public.a782_set_member_title(uuid, text, uuid, uuid, text);
 create or replace function public.a782_guild_profile(p_slug text, p_viewer uuid default null)
 returns jsonb
