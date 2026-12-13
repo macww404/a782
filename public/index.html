@@ -1109,6 +1109,15 @@ td code { font: .78rem var(--mono); overflow-wrap: anywhere; }
     content: attr(data-label); color: var(--mute); font-size: .76rem;
   }
   .pg[data-page="admin"] .admin-table td > * { min-width: 0; }
+  /* Қолданушылар: телефонда бір карточка = ник/email + бір қатарда үш баланс */
+  .pg[data-page="admin"] #usersList .admin-table tbody tr { grid-template-columns: minmax(0,1.9fr) minmax(0,1fr) minmax(0,1fr); gap: 0 8px; }
+  .pg[data-page="admin"] #usersList .admin-user-id { display: inline; margin-left: 6px; }
+  .pg[data-page="admin"] #usersList .admin-table .btn.sm { padding-inline: 7px; }
+  .pg[data-page="admin"] #usersList .admin-table td:nth-child(-n+2) { grid-column: 1 / -1; display: block; padding: 0 0 2px; }
+  .pg[data-page="admin"] #usersList .admin-table td:nth-child(-n+2)::before { content: none; }
+  .pg[data-page="admin"] #usersList .admin-table td:nth-child(2) { color: var(--mute); font-size: .82rem; padding-bottom: 6px; }
+  .pg[data-page="admin"] #usersList .admin-table td:nth-child(n+3) { grid-template-columns: minmax(0,1fr); gap: 2px; padding: 0; }
+  .pg[data-page="admin"] #usersList .admin-table td:nth-child(n+3) .row { flex-wrap: wrap; gap: 4px; }
   .pg[data-page="admin"] .admin-table td:last-child .btn { justify-self: start; }
 }
 
@@ -5141,6 +5150,32 @@ function adminTable(headers,rows){
     </table>
   </div>`;
 }
+// Қолданушылар: әдепкіде алғашқы 10, іздеу (ник, email, ID) барлық сәйкесін көрсетеді. Тек экрандағы көрініс, деректер сол API-дан.
+let ADM_USERS=[],ADM_USERS_ALL=false;
+function paintAdminUsers(){
+  const box=$("#usersList");if(!box)return;
+  const q=($("#usersQ")?.value||"").trim().toLowerCase();
+  const list=q?ADM_USERS.filter(u=>[u.nick,u.email,u.id].some(v=>String(v||"").toLowerCase().includes(q))):ADM_USERS;
+  const shown=q||ADM_USERS_ALL?list:list.slice(0,10);
+  const headers=[t("nick")||"Nick",t("email"),t("tickets"),t("tokens"),t("diamonds")];
+  const rows=shown.map(u=>[
+        `<b>${esc(u.nick)}</b> ${u.vip?`<span class="tag a">${ic('crown')} ${esc(u.vip.tier||u.vip.name||'VIP')}</span>`:""}<small class="mute admin-user-id">${esc(u.id)}</small>`,
+        esc(u.email),
+        `<div class="row">
+          <b>${fmt(u.tickets)}</b>
+          <button type="button" class="btn ghost sm" data-bal="${esc(u.id)}|tickets|1" aria-label="${tri('1 билет қосу','Добавить 1 билет','Add 1 ticket')}">+1</button>
+          <button type="button" class="btn red sm" data-bal="${esc(u.id)}|tickets|-1" ${Number(u.tickets)<1?'disabled':''} aria-label="${tri('1 билет алу','Убрать 1 билет','Remove 1 ticket')}">−1</button>
+          <button type="button" class="btn red sm" data-bal="${esc(u.id)}|tickets|-5" ${Number(u.tickets)<5?'disabled':''} aria-label="${tri('5 билет алу','Убрать 5 билетов','Remove 5 tickets')}">−5</button>
+        </div>`,
+        `<div class="row"><b>${fmt(u.tokens)}</b><button class="btn ghost sm" data-bal="${esc(u.id)}|tokens|100">+100</button></div>`,
+        `<div class="row"><b>${fmt(u.diamonds)}</b><button class="btn ghost sm" data-bal="${esc(u.id)}|diamonds|100">+100</button></div>`,
+      ]);
+  box.innerHTML=(rows.length?adminTable(headers,rows):`<p class="mute">${t("nousers")}</p>`)
+    +`<div class="row" style="margin-top:10px;justify-content:space-between"><small class="mute">${shown.length} / ${ADM_USERS.length}</small>${list.length>shown.length
+      ?`<button type="button" class="btn ghost sm" data-usersall="1">${tri("Барлығын көрсету","Показать всех","Show all")} (${list.length})</button>`
+      :ADM_USERS_ALL&&!q&&ADM_USERS.length>10?`<button type="button" class="btn ghost sm" data-usersall="0">${tri("Жинау","Свернуть","Collapse")}</button>`:""}</div>`;
+}
+document.addEventListener("input",e=>{if(e.target.id==="usersQ")paintAdminUsers()});
 async function loadAdmin(){
   if(!ADMIN)return;
   const sessionAtStart=ADMIN;
@@ -5160,20 +5195,9 @@ async function loadAdmin(){
       </div>`).join("");
     const usersBox=$("#usersBox"),ordersBox=$("#ordersAdm");
     if(usersBox){
-      const headers=[t("nick")||"Nick",t("email"),t("tickets"),t("tokens"),t("diamonds")];
-      const rows=users.map(u=>[
-        `<b>${esc(u.nick)}</b> ${u.vip?`<span class="tag a">${ic('crown')} ${esc(u.vip.tier||u.vip.name||'VIP')}</span>`:""}<small class="mute admin-user-id">${esc(u.id)}</small>`,
-        esc(u.email),
-        `<div class="row">
-          <b>${fmt(u.tickets)}</b>
-          <button type="button" class="btn ghost sm" data-bal="${esc(u.id)}|tickets|1" aria-label="${tri('1 билет қосу','Добавить 1 билет','Add 1 ticket')}">+1</button>
-          <button type="button" class="btn red sm" data-bal="${esc(u.id)}|tickets|-1" ${Number(u.tickets)<1?'disabled':''} aria-label="${tri('1 билет алу','Убрать 1 билет','Remove 1 ticket')}">−1</button>
-          <button type="button" class="btn red sm" data-bal="${esc(u.id)}|tickets|-5" ${Number(u.tickets)<5?'disabled':''} aria-label="${tri('5 билет алу','Убрать 5 билетов','Remove 5 tickets')}">−5</button>
-        </div>`,
-        `<div class="row"><b>${fmt(u.tokens)}</b><button class="btn ghost sm" data-bal="${esc(u.id)}|tokens|100">+100</button></div>`,
-        `<div class="row"><b>${fmt(u.diamonds)}</b><button class="btn ghost sm" data-bal="${esc(u.id)}|diamonds|100">+100</button></div>`,
-      ]);
-      usersBox.innerHTML=rows.length?adminTable(headers,rows):`<p class="mute">${t("nousers")}</p>`;
+      ADM_USERS=users;
+      if(!$("#usersList"))usersBox.innerHTML=`<input id="usersQ" type="search" maxlength="60" autocomplete="off" placeholder="${tri("Ник, email немесе ID","Ник, email или ID","Nick, email or ID")}" aria-label="${tri("Қолданушыны іздеу","Поиск пользователя","Search users")}" style="margin-bottom:10px"><div id="usersList"></div>`;
+      paintAdminUsers();
     }
     if(ordersBox){
       const headers=["#",t("nick")||"Nick",t("total"),tri("Күйі","Статус","Status"),tri("Әрекет","Действие","Action")];
@@ -5374,6 +5398,7 @@ document.addEventListener("click",async e=>{
   if(d.del){adminDelete(d.del);return}
   if(d.edit){adminEdit(d.edit);return}
   if(d.reset){const f=document.getElementById(d.reset);if(f){f.reset();if(f.elements.id)f.elements.id.value=""}return}
+  if(d.usersall){ADM_USERS_ALL=d.usersall==="1";paintAdminUsers();return}
   if(d.bal){adminBal(d.bal);return}
   if(d.ost){adminOrder(d.ost);return}
   if(d.premiumpreview){showPremiumPreview(d.premiumpreview);return}
