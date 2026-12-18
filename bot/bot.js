@@ -2,10 +2,18 @@ require('dotenv').config();
 
 const { createClient } = require('@supabase/supabase-js');
 
+// Бот A782 сайтымен бір процесте жүреді (server.js оны осы файлдан қосады).
+// Сайттағы ADMIN_TELEGRAM_ID — боттағы ADMIN_ID-мен бірдей мән, сондықтан
+// ADMIN_ID бөлек қойылмаса, сол алынады.
+if (!process.env.ADMIN_ID && process.env.ADMIN_TELEGRAM_ID) {
+    process.env.ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID).trim();
+}
+
+// Айнымалы жетпесе, процесті өшірмейміз: қате лақтырамыз. Сайт оны ұстап,
+// ботсыз жұмысын жалғастырады; `node bot/bot.js` болса, бұрынғыдай тоқтайды.
 for (const name of ['BOT_TOKEN', 'ADMIN_ID', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY']) {
     if (!process.env[name]) {
-        console.error('Environment Variable орнатылмаған: ' + name);
-        process.exit(1);
+        throw new Error('Environment Variable орнатылмаған: ' + name);
     }
 }
 
@@ -2638,13 +2646,193 @@ async function runBot() {
     }
 }
 
-function main() {
-    const PORT = process.env.PORT || 3000;
+// --- WEBHOOK: Telegram хабарламаны сайттың өз адресіне жібереді ---
+//
+// Бот сайтпен бір Render сервисінде тұрғанда getUpdates-пен (long polling)
+// сұрап отырмайды. Оның орнына Telegram әр жаңа хабарламаны
+// https://<сайт>/telegram/webhook адресіне POST етіп өзі әкеледі.
+// Пайдасы: бөлек порт пен бөлек сервер керек емес, жаңа нұсқа жарияланғанда
+// 409 Conflict болмайды, ал сервис ұйықтап қалса, хабарлама оны оятады.
+
+const WEBHOOK_PATH = '/telegram/webhook';
+const WEBHOOK_MAX_BODY = 1024 * 1024;
+
+// Құпия белгі BOT_TOKEN-нан шығарылады, сондықтан бөлек айнымалы керек емес.
+// Telegram оны әр сұраныстың X-Telegram-Bot-Api-Secret-Token тақырыбында
+// қайтарады: белгісі жоқ не қате сұранысты басқа ешкім жібере алмайды.
+const WEBHOOK_SECRET = crypto
+    .createHash('sha256')
+    .update('a782-webhook:' + process.env.BOT_TOKEN)
+    .digest('hex');
+
+let mode = null;
+let running = Promise.resolve();
+let webhookReady = false;
+const timers = [];
+
+function sameSecret(value) {
+    const got = Buffer.from(String(value || ''));
+    const want = Buffer.from(WEBHOOK_SECRET);
+
+    return got.length === want.length && crypto.timingSafeEqual(got, want);
+}
+
+// server.js әр /telegram/webhook сұранысын осында береді
+function handleWebhook(req, res) {
+    const end = (status) => {
+        if (res.headersSent || res.destroyed) return;
+        res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end();
+    };
+
+    if (mode !== 'webhook') return end(404); // polling кезінде бұл адрес қолданылмайды
+    if (req.method !== 'POST') return end(405);
+    if (!sameSecret(req.headers['x-telegram-bot-api-secret-token'])) return end(401);
+    if (stopping) return end(503); // Telegram кейін қайта жібереді
+
+    const chunks = [];
+    let size = 0;
+
+    req.on('data', chunk => {
+        size += chunk.length;
+
+        if (size > WEBHOOK_MAX_BODY) {
+            end(413);
+            req.destroy();
+            return;
+        }
+
+        chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+        if (size > WEBHOOK_MAX_BODY) return;
+
+        let update;
+
+        try {
+            update = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        } catch {
+            return end(400);
+        }
+
+        // Telegram-ға бірден 200 қайтарамыз, ал хабарламаны артынан өңдейміз.
+        // Әйтпесе ұзақ әрекет кезінде Telegram күтіп, сол update-ті қайта жібереді.
+        // Қайталанған update болса да, updateDB оны processedUpdates арқылы
+        // екінші рет жазбайды.
+        end(200);
+
+        bot.handleUpdate(update).catch(error => logError('UPDATE ERROR', error));
+    });
+
+    req.on('error', () => end(400));
+}
+
+// Telegram-ға «хабарламаларды осы адреске жібер» деп тіркейміз.
+// Желі үзілсе, бірнеше рет қайталап көреміз.
+async function setupWebhook(domain) {
+    const url = domain.replace(/\/+$/, '') + WEBHOOK_PATH;
+    let delay = 3000;
+
+    while (!stopping) {
+        try {
+            bot.botInfo ??= await bot.telegram.getMe();
+            await bot.telegram.setWebhook(url, {
+                secret_token: WEBHOOK_SECRET,
+                drop_pending_updates: false // кезекте тұрған хабарламалар өшпейді
+            });
+            webhookReady = true;
+            console.log('Telegram webhook орнатылды: ' + url);
+            return;
+        } catch (error) {
+            if (stopping) return;
+
+            if (error?.response?.error_code === 401) {
+                console.error('401: BOT_TOKEN жарамсыз.');
+                delay = 60000;
+            } else {
+                logError('WEBHOOK ERROR', error);
+            }
+        }
+
+        await sleep(delay);
+        delay = Math.min(delay * 2, 60000);
+    }
+}
+
+// Бот жұмыс істеп тұр ма: webhook режимінде — Telegram адресті қабылдады ма,
+// polling режимінде — Telegram-нан соңғы 2 минутта жауап келді ме
+function isHealthy() {
+    if (stopping) return false;
+
+    return mode === 'webhook' ? webhookReady : isPollingHealthy();
+}
+
+// Ботты іске қосу. domain берілсе — webhook, берілмесе — бұрынғыдай polling.
+function start({ domain } = {}) {
+    if (mode) return;
+
+    mode = domain ? 'webhook' : 'polling';
+    console.log('ibutux BOT іске қосылуда (' + mode + ')...');
 
     // Турнир хабарландырулары: 4-кезең SQL қолданылғаннан кейін ғана GUILD_NOTIFICATIONS=1 қойылады
     if (process.env.GUILD_NOTIFICATIONS === '1') {
-        setInterval(() => guildAdmin.deliverNotifications(), 60000).unref();
+        timers.push(setInterval(() => guildAdmin.deliverNotifications(), 60000).unref());
     }
+
+    running = mode === 'webhook' ? setupWebhook(domain) : runBot();
+
+    // Әр 5 минут сайын және бот қосылғанда шақыруларды тексеру
+    checkReferrals();
+    timers.push(setInterval(checkReferrals, 5 * 60 * 1000).unref());
+}
+
+
+// Тоқтату: жаңа хабарлама қабылданбайды, басталған жазбалар аяқталады (15 с дейін).
+// Webhook әдейі өшірілмейді: жаңа нұсқа сол адресті қайта орнатады.
+async function stop(signal = 'SIGTERM') {
+    if (stopping) return;
+
+    stopping = true;
+    console.log(signal + ': бот тоқтатылуда...');
+
+    for (const timer of timers) clearInterval(timer);
+
+    if (mode === 'polling') {
+        try {
+            bot.stop(signal);
+        } catch {
+            // Бот әлі Telegram-ға қосылып үлгермеген
+        }
+    }
+
+    await Promise.race([
+        running.then(() => writeQueue),
+        sleep(15000)
+    ]);
+}
+
+// Қате болса, процесс тоқтамайды, тек логқа жазылады (токен жасырылады).
+// Бұл бұрын да ботта болған; енді сайт пен бот бір процесте болғандықтан,
+// server.js оны бот қосылғанда бір рет орнатады.
+function installErrorLogging() {
+    process.on('unhandledRejection', error => {
+        logError('UNHANDLED REJECTION', error);
+    });
+
+    // Мұндай қатеден кейін процестің күйі сенімсіз, Render қайта қосады
+    process.on('uncaughtException', error => {
+        logError('UNCAUGHT EXCEPTION', error);
+        process.exit(1);
+    });
+}
+
+// Ботты жеке өзі іске қосу (мысалы, Макта тексеру үшін: node bot/bot.js).
+// Мұнда бұрынғыдай polling және өзінің кішкентай HTTP сервері.
+// Ескерту: бұл режим Telegram-дағы webhook-ты өшіреді, сайттағы бот
+// сайт қайта іске қосылғанша хабарлама алмайды.
+function main() {
+    const PORT = process.env.PORT || 3000;
 
     // "/" — HTTP сервердің, "/health" — Telegram байланысының күйі
     const server = http.createServer((req, res) => {
@@ -2666,49 +2854,18 @@ function main() {
         console.log('HTTP server started on port ' + PORT);
     });
 
-    console.log('ibutux BOT іске қосылуда...');
-
-    const running = runBot();
-
-    // Әр 5 минут сайын және бот қосылғанда шақыруларды тексеру
-    checkReferrals();
-    setInterval(checkReferrals, 5 * 60 * 1000);
+    start();
 
     const shutdown = async (signal) => {
-        if (stopping) return;
-
-        stopping = true;
-        console.log(signal + ': бот тоқтатылуда...');
-
-        try {
-            bot.stop(signal);
-        } catch {
-            // Бот әлі Telegram-ға қосылып үлгермеген
-        }
-
         server.close();
-
-        // Басталған әрекеттер мен жазбалар аяқталсын
-        await Promise.race([
-            running.then(() => writeQueue),
-            sleep(15000)
-        ]);
-
+        await stop(signal);
         process.exit(0);
     };
 
     process.once('SIGINT', () => shutdown('SIGINT'));
     process.once('SIGTERM', () => shutdown('SIGTERM'));
 
-    process.on('unhandledRejection', error => {
-        logError('UNHANDLED REJECTION', error);
-    });
-
-    // Мұндай қатеден кейін процестің күйі сенімсіз, Render қайта қосады
-    process.on('uncaughtException', error => {
-        logError('UNCAUGHT EXCEPTION', error);
-        process.exit(1);
-    });
+    installErrorLogging();
 }
 
 const http = require('http');
@@ -2722,5 +2879,13 @@ module.exports = {
     checkReferrals,
     isPollingHealthy,
     runBot,
-    DUPLICATE
+    DUPLICATE,
+    // Сайт (server.js) осыларды қолданады
+    WEBHOOK_PATH,
+    WEBHOOK_SECRET,
+    handleWebhook,
+    isHealthy,
+    start,
+    stop,
+    installErrorLogging
 };
