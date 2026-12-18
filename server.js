@@ -1678,6 +1678,14 @@ function serveSite(req, pathname, res) {
   res.end(req.method === "HEAD" ? undefined : data);
 }
 
+// Telegram бот (ibutux-bot) сайтпен бір процесте: BOT_TOKEN қойылса ғана қосылады.
+// Бот жүктелмесе (айнымалы жетпесе т.б.), сайт ботсыз әдеттегідей жұмыс істей береді.
+let telegramBot = null;
+if (process.env.BOT_TOKEN) {
+  try { telegramBot = require("./bot/bot"); }
+  catch (e) { console.error("Telegram бот өшірулі:", String(e && e.message || e).split(process.env.BOT_TOKEN).join("[жасырын]")); }
+}
+
 const server = http.createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -1689,6 +1697,14 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   let url;
   try { url = new URL(req.url, "http://localhost"); } catch { return send(res, 400, { error: "invalid" }); }
+  // Telegram жаңа хабарламаларды осы адреске әкеледі (құпия белгіні бот өзі тексереді)
+  if (telegramBot && url.pathname === telegramBot.WEBHOOK_PATH) return telegramBot.handleWebhook(req, res);
+  // Ботның күйі: пингер не Render осы адрес арқылы тексере алады
+  if (telegramBot && url.pathname === "/bot/health") {
+    const ok = telegramBot.isHealthy();
+    res.writeHead(ok ? 200 : 503, {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"});
+    return res.end(ok ? "telegram: ok" : "telegram: not connected");
+  }
   if (!url.pathname.startsWith("/api/")) return serveSite(req, url.pathname, res);
   // Гильдия API: Supabase-те, JSONBin кезегінен тыс (актор тек сессиядан анықталады)
   // Гильдия API кезектен тыс: сессия күйі белгісіз болса, алдымен кезек арқылы нақты күй оқылады
@@ -1747,8 +1763,24 @@ const siteProfile = legacyId => {
 };
 const guildApi = createGuildApi({ supabase, supabaseUrl: process.env.SUPABASE_URL, userFrom, isAdmin, clientIp, tooMany, count, readJson: readBody, renameSiteUser, siteProfile });
 
+// Бот қай режимде: Render сайттың сыртқы адресін RENDER_EXTERNAL_URL-ге өзі қояды,
+// сондықтан онда webhook. Адрес жоқ болса (мысалы, Макта) не BOT_MODE=polling болса — polling.
+function startTelegramBot() {
+  if (!telegramBot) return;
+  telegramBot.installErrorLogging();
+  const domain = process.env.BOT_MODE === "polling" ? "" : String(process.env.BOT_WEBHOOK_URL || process.env.RENDER_EXTERNAL_URL || "").trim();
+  telegramBot.start({ domain: /^https:\/\//.test(domain) ? domain : "" });
+  // Render жаңа нұсқаны қосқанда ескісіне SIGTERM жібереді: бот басталған жазбаларын аяқтайды
+  const shutdown = signal => {
+    server.close();
+    telegramBot.stop(signal).finally(() => process.exit(0));
+  };
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  process.once("SIGINT", () => shutdown("SIGINT"));
+}
+
 loadDB()
-  .then(() => server.listen(PORT, () => console.log(`A782 DIGITAL: порт ${PORT}`)))
+  .then(() => server.listen(PORT, () => { console.log(`A782 DIGITAL: порт ${PORT}`); startTelegramBot(); }))
   .catch(e => {
     console.error("Жүктеу қатесі: іске қосу тоқтатылды", e.message);
     process.exitCode = 1;
