@@ -8,6 +8,7 @@ const { createGuildApi } = require("./lib/guilds");
 const backup = require("./lib/backup");
 const { createSiteStore } = require("./lib/sitestore");
 const siteImages = require("./lib/siteimages");
+const oidc = require("./lib/oidc");
 
 const supabase =
   process.env.SUPABASE_URL &&
@@ -46,6 +47,17 @@ const isOwnerAccount = u => {
   if (ADMIN_TELEGRAM_ID_RAW) return !!ADMIN_TELEGRAM_ID && String(u.telegramId || "") === ADMIN_TELEGRAM_ID;
   return !!(ADMIN_EMAIL && /^[^\s@]+@gmail\.com$/.test(ADMIN_EMAIL) && String(u.email || "").trim().toLowerCase() === ADMIN_EMAIL);
 };
+// GOOGLE / APPLE АРҚЫЛЫ КІРУ. Render Environment-те айнымалы қойылса ғана батырма шығады.
+// Бұл — ашық идентификатор (құпия емес): ол браузерге де беріледі. Құпия кілт (client secret) керек емес.
+// GOOGLE_CLIENT_ID — Google Cloud-тағы "OAuth client ID" (…apps.googleusercontent.com).
+// APPLE_CLIENT_ID — Apple-дағы "Services ID" (мысалы com.a782.web). Ақылы Apple Developer аккаунты керек,
+// сондықтан әзірге қойылмайды: қойылмаса Apple батырмасы сайтта мүлдем көрінбейді.
+const envId = (name, re) => { const v = String(process.env[name] || "").trim(); if (v && !re.test(v)) console.error(name + " қате: өшірулі"); return re.test(v) ? v : ""; };
+const GOOGLE_CLIENT_ID = envId("GOOGLE_CLIENT_ID", /^[\w.-]{10,200}\.apps\.googleusercontent\.com$/);
+const APPLE_CLIENT_ID = envId("APPLE_CLIENT_ID", /^[A-Za-z0-9.-]{3,150}$/);
+const oidcVerifier = oidc.createVerifier({ clientIds: { google: GOOGLE_CLIENT_ID, apple: APPLE_CLIENT_ID } });
+// Тексерілген Google/Apple деректері сұранысқа осы жерде байланады (клиент оны өз денесіне жазып жібере алмайды)
+const verifiedOidc = new WeakMap();
 // Demo төлем тек әдейі қосылса істейді (DEMO_PAY=1). Әдепкіде өшірулі.
 const DEMO_PAY = process.env.DEMO_PAY === "1";
 // Сайт деректері: Supabase PostgreSQL (әдепкі). data.json тек SITE_STORE=file болса (жергілікті әзірлеу/тест).
@@ -477,7 +489,9 @@ const pubUser = u => ({
   vipTrialUsed: !!u.vipTrialUsed || db.orders.some(o => o.type === "vip-trial" && o.userId === u.id),
   nick: u.nick, mc: u.mc, ff: u.ff, so2: u.so2, tg: u.tg, bio: u.bio,
   avatar: u.avatar, banner: u.banner, icon: u.icon,
-  tickets: u.tickets, tokens: u.tokens, diamonds: u.diamonds, wins: u.wins
+  tickets: u.tickets, tokens: u.tokens, diamonds: u.diamonds, wins: u.wins,
+  // Қай кіру жолдары байланған (тек иә/жоқ: ID-лердің өзі браузерге берілмейді)
+  linked: { telegram: !!u.telegramId, google: !!u.googleSub, apple: !!u.appleSub }
 });
 const pubGw = g => ({ ...g, participants: g.participants.map(p => p.nick), winner: g.winner ? { name: g.winner.name, at: g.winner.at } : null });
 // Қауіпсіздік (2026-12): ашық /api/data-да Kaspi нөмірі мен промокодтар тізімі болмайды.
@@ -489,7 +503,9 @@ const pubData = () => ({
   owner: pubOwner(), stream: db.stream, server: db.server, wheelCost: db.wheelCost,
   appearance: db.appearance, vipDesigns: db.vipDesigns, minecraftSources: minecraftCatalog.sources,
   prizes: db.prizes, wheelRevision: db.wheelRevision, demoPay: DEMO_PAY, games: db.games,
-  giveaways: db.giveaways.map(pubGw), products: db.products, modpacks: db.modpacks
+  giveaways: db.giveaways.map(pubGw), products: db.products, modpacks: db.modpacks,
+  // Қай кіру батырмалары қосулы (айнымалы қойылмаса — null, батырма көрінбейді)
+  auth: { google: GOOGLE_CLIENT_ID || null, apple: APPLE_CLIENT_ID || null }
 });
 function parseSchedule(value) {
   // Keep accepting older clients that send five pipe-delimited columns.
@@ -1110,6 +1126,51 @@ async function route(req, url, user, body) {
     }];
   }
 
+  // GOOGLE / APPLE АРҚЫЛЫ КІРУ (токен осы жерге келмей тұрып, кезектен тыс тексерілген)
+  if (m === "POST" && p === "/api/auth/oidc") {
+    const id = verifiedOidc.get(req);
+    if (!id) fail(400, "invalid");
+    const field = id.provider === "google" ? "googleSub" : "appleSub";
+    let u = db.users.find(x => x[field] === id.sub);
+
+    // Кірген ойыншы профилінен "Google байланыстыру" басса — сол аккаунтқа қосамыз
+    if (body.link === true) {
+      const current = need();
+      if (u && u.id !== current.id) fail(409, "oidc_already_linked");       // бұл Google басқа аккаунтта
+      if (current[field] && current[field] !== id.sub) fail(409, "account_already_linked"); // бұл аккаунтта басқа Google бар
+      current[field] = id.sub;
+      u = current;
+    }
+
+    if (!u) {
+      // Осы поштамен ескі (құпиясөзді) аккаунт бар: автоматты біріктірмейміз, өйткені ол поштаны
+      // кез келген адам тіркей алған. Ойыншы алдымен сол аккаунтқа кіріп, профильден байланыстырады.
+      if (id.email && db.users.some(x => x.email === id.email)) fail(409, "email_account_exists");
+      const regKey = "register-ip:" + clientIp(req);
+      if (tooMany(regKey, 10, 36e5) || tooMany("register-all", 200, 36e5)) fail(429, "too_many");
+      count(regKey, 36e5); count("register-all", 36e5);
+      const salt = crypto.randomBytes(16).toString("hex");
+      u = {
+        id: uid(),
+        // Email өрісі — ескі құпиясөз кіруінің кілті. Google/Apple аккаунтына құпиясөз жоқ,
+        // сондықтан Telegram-дағыдай ешкімге тиесілі емес адрес қоямыз (Owner құқығы да осылай берілмейді).
+        email: `${id.provider}-${crypto.createHash("sha256").update(id.sub).digest("hex").slice(0, 24)}@${id.provider}.invalid`,
+        [field]: id.sub,
+        salt, pass: hashPw(crypto.randomBytes(32).toString("hex"), salt),
+        nick: str(id.name, 24) || "Player",
+        mc: "", ff: "", so2: "", tg: "", bio: "", avatar: "", banner: "", icon: "user",
+        tickets: 0, tokens: 0, diamonds: 0, wins: [], codes: {}, lastDaily: 0
+      };
+      db.users.push(u);
+    }
+    // Расталған поштаны тек әкімші көмегі үшін сақтаймыз (құқық бермейді, браузерге шықпайды)
+    if (id.email) u[field.replace("Sub", "Email")] = id.email;
+
+    const token = createSession(u);
+    saveDB();
+    return [200, { token, user: pubUser(u) }];
+  }
+
   if (m === "POST" && p === "/api/register") {
     const regKey = "register-ip:" + clientIp(req);
     if (tooMany(regKey, 10, 36e5) || tooMany("register-all", 200, 36e5)) fail(429, "too_many");
@@ -1719,6 +1780,14 @@ const server = http.createServer(async (req, res) => {
     const body = req.method === "POST" || req.method === "PUT"
       ? await readBody(req, req.method === "PUT" && url.pathname === "/api/me" ? 150 * 1024 : 160 * 1024)
       : undefined;
+    // Google/Apple токенін тексеру (олардың кілттерін жүктеу) де кезекті ұстамайды
+    if (req.method === "POST" && url.pathname === "/api/auth/oidc") {
+      const ipKey = "oidc-ip:" + clientIp(req);
+      if (tooMany(ipKey, 30, LOGIN_WINDOW)) return send(res, 429, { error: "too_many" });
+      count(ipKey, LOGIN_WINDOW);
+      const provider = body.provider === "apple" ? "apple" : body.provider === "google" ? "google" : "";
+      verifiedOidc.set(req, await oidcVerifier.verify(provider, body.idToken, body.nonce));
+    }
     const job = requestQueue.then(() => {
       if (req.aborted || res.destroyed) return null;
       return transaction(req, url, body);
