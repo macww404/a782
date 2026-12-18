@@ -1646,17 +1646,25 @@ async function adminRoute(req, m, p, body) {
 const html = fs.readFileSync(indexFile);
 const gzip = require("node:zlib").gzipSync(html);
 // Дизайн жүйесінің файлдары: тек осы тізімдегі файлдар (жол сырттан алынбайды), іске қосылғанда жадқа оқылады
-const ASSETS = new Map([["/assets/ui.css", "text/css; charset=utf-8"]].map(([url, type]) => {
+// Басты бет фотолары: Unsplash (тегін лицензия), қызғылт сары дуотонмен өңделген WebP;
+// көздері index.html-дегі түсініктемеде және public/assets/img/CREDITS.md-де жазылған.
+const ASSET_PHOTOS = ["hero-gamepad", "chats-voice", "guilds-crowd", "arena-player", "stream-desk", "prize-pad", "store-keys"];
+const ASSET_PHOTO_SIZES = { "hero-gamepad": [900, 1800], "stream-desk": [900, 1800], "guilds-crowd": [800, 1600], "arena-player": [800, 1600] };
+const ASSETS = new Map([["/assets/ui.css", "text/css; charset=utf-8"],
+  ...ASSET_PHOTOS.flatMap(name => (ASSET_PHOTO_SIZES[name] || [800, 1400]).map(w => [`/assets/img/${name}-${w}.webp`, "image/webp"]))
+].map(([url, type]) => {
   const body = fs.readFileSync(path.join(path.dirname(indexFile), url.slice(1)));
-  return [url, { type, body, gz: require("node:zlib").gzipSync(body), etag: '"' + crypto.createHash("sha256").update(body).digest("hex").slice(0, 16) + '"' }];
+  const text = type.startsWith("text/");
+  return [url, { type, body, gz: text ? require("node:zlib").gzipSync(body) : null, cache: text ? "no-cache" : "public, max-age=604800",
+    etag: '"' + crypto.createHash("sha256").update(body).digest("hex").slice(0, 16) + '"' }];
 }));
 function serveAsset(req, asset, res) {
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405, {Allow: "GET, HEAD"}); return res.end(); }
   if (req.headers["if-none-match"] === asset.etag) { res.writeHead(304, {ETag: asset.etag}); return res.end(); }
-  const gz = /\bgzip\b/i.test(String(req.headers["accept-encoding"] || ""));
+  const gz = !!asset.gz && /\bgzip\b/i.test(String(req.headers["accept-encoding"] || ""));
   const data = gz ? asset.gz : asset.body;
-  res.writeHead(200, {"Content-Type": asset.type, "Content-Length": data.length, "Cache-Control": "no-cache", ETag: asset.etag,
-    Vary: "Accept-Encoding", ...(gz ? {"Content-Encoding": "gzip"} : {})});
+  res.writeHead(200, {"Content-Type": asset.type, "Content-Length": data.length, "Cache-Control": asset.cache, ETag: asset.etag,
+    ...(asset.gz ? {Vary: "Accept-Encoding"} : {}), ...(gz ? {"Content-Encoding": "gzip"} : {})});
   res.end(req.method === "HEAD" ? undefined : data);
 }
 function serveSite(req, pathname, res) {

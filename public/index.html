@@ -8,7 +8,9 @@
    a782-perf: "lite"/"full" — қолданушы таңдауы, "auto-lite" — FPS өлшеуі бойынша. ?perf=lite|full — тексеру үшін. */
 (()=>{try{const r=document.documentElement,q=new URLSearchParams(location.search),n=navigator,ls=localStorage;
 const u=q.get("ui");if(u==="classic"||u==="pro")ls.setItem("a782-ui",u);
-if(ls.getItem("a782-ui")==="classic")r.dataset.ui="classic";
+if(ls.getItem("a782-ui")==="classic"){r.dataset.ui="classic";
+/* Бұрынғы дизайнның шрифттері тек classic режимде жүктеледі */
+const f=document.createElement("link");f.rel="stylesheet";f.href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&display=swap";document.head.appendChild(f)}
 /* Басты бет preview: ?home=v2 — жаңа нұсқа, ?home=v1 — қазіргі. Мақұлданғанша әдепкі v1. */
 const hv=q.get("home");if(hv==="v1"||hv==="v2")ls.setItem("a782-home",hv);if(ls.getItem("a782-home")==="v2")r.dataset.home="v2";
 const p=q.get("perf");if(p==="lite"||p==="full")ls.setItem("a782-perf",p);
@@ -21,12 +23,15 @@ if(saved==="lite"||saved==="auto-lite"||(saved!=="full"&&weak))r.dataset.perf="l
 }catch(e){}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#070818">
+<meta name="theme-color" content="#0A0A0B">
 <title>A782 — ойыншылар қауымдастығы</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet">
+<!-- Жаңа дизайн шрифттері (қазақ әріптері бар): Roboto Flex — тақырып, Onest — мәтін, Geist Mono — сан/белгі;
+     Science Gothic — тек A782 сөзбелгісі мен нөмірлер (латын әріп + цифр ішкі жиыны, ~20 КБ). Classic дизайн өз шрифттерін басқа жерде жүктейді. -->
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500..700&family=Onest:wght@400..700&family=Roboto+Flex:wdth,wght@100..151,600..1000&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Science+Gothic:wdth,wght@100..200,700..900&text=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-%2F.%2C%3A%25%2B&display=swap" rel="stylesheet">
 <style>
 /* A782 DIGITAL — New Year. Shared colors, layout and motion (hues remapped from the former winter palette). */
 :root {
@@ -3081,7 +3086,7 @@ function resetCardTilt(){
 }
 const mainContent = document.getElementById("main");
 mainContent.addEventListener("pointermove", event => {
-  if (event.pointerType !== "mouse" || !cardTiltMedia.matches) return;
+  if (event.pointerType !== "mouse" || !cardTiltMedia.matches || document.documentElement.classList.contains("mo")) return;
   const card = event.target.closest(".chat-card");
   if (!card || !motionEnabled() || card.querySelector(":focus-visible")) return;
   if (card !== tiltedChatCard) {
@@ -3156,7 +3161,8 @@ function applySettings(){
   root.dataset.theme=currentTheme();
   root.dataset.finish=["summit","maple","grove","plum","slate"].includes(S.finish)?S.finish:"summit";
   root.dataset.font=S.font;
-  document.querySelector('meta[name="theme-color"]').content=currentTheme()==="light"?"#eef3ff":"#070818";
+  const pro=root.dataset.ui==="pro";
+  document.querySelector('meta[name="theme-color"]').content=currentTheme()==="light"?(pro?"#F4EFE6":"#eef3ff"):(pro?"#0A0A0B":"#070818");
   root.dataset.palette=style.palette;
   root.dataset.snow=["off","light","full"].includes(style.snow)?style.snow:"light";
   root.dataset.aurora=style.aurora?"on":"off";
@@ -3320,8 +3326,179 @@ async function hv2Arena(){
       :`<div class="gd-state">${tri("Турнир жоқ. Анонсты күт.","Турниров нет. Следи за анонсами.","No tournaments. Watch for announcements.")}</div>`);
   }catch{put("hv2-top3",`<div class="gd-state">${tri("Жүктелмеді. Қайта көр.","Не загрузилось. Повтори.","Failed to load. Retry.")}</div>`);put("hv2-tlist","")}
 }
+/* ===================== ЖАҢА БАСТЫ БЕТ (data-ui="pro") =====================
+   Бұрынғы басты беттің барлық бөлімі сақталған (hero, чаттар, бөлімдер каталогы, сандар,
+   VIP блоктары, эфир, ұтыс, модпак, байланыс, футер) + жаңа 01–05 нөмірлі бөлімдер.
+   Фотолар — Unsplash (тегін, Unsplash License), A782 палитрасына қызғылт сары дуотонмен
+   өңделіп /assets/img/ ішінде сақталған (екі өлшем: телефон/компьютер):
+     hero-gamepad  — Фото: Yolanda Obeng / Unsplash — https://unsplash.com/photos/eOxjhuWZv_k
+     chats-voice   — Фото: Higor Hanschen / Unsplash — https://unsplash.com/photos/3Bz1yBpI3GI
+     guilds-crowd  — Фото: Danny Howe / Unsplash — https://unsplash.com/photos/bn-D2bCvpik
+     arena-player  — Фото: Florian Olivo / Unsplash — https://unsplash.com/photos/Mf23RF8xArY
+     stream-desk   — Фото: Sean Do / Unsplash — https://unsplash.com/photos/EHLd2utEf68
+     prize-pad     — Фото: Alexey Savchenko / Unsplash — https://unsplash.com/photos/k4Akpt5-Sfk
+     store-keys    — Фото: Ella Don / Unsplash — https://unsplash.com/photos/gETE8IyZPrM
+   Free Fire/Garena немесе басқа ойынның ресми суреті қолданылмайды. */
+const H3_PHOTOS={
+  hero:["hero-gamepad",900,1800,1800/1200], chats:["chats-voice",800,1400,1400/935], guilds:["guilds-crowd",800,1600,1600/1068],
+  arena:["arena-player",800,1600,1600/1067], stream:["stream-desk",900,1800,1800/809], prize:["prize-pad",800,1400,1400/933],
+  store:["store-keys",800,1400,1400/931]
+};
+function h3Img(key,cls="",sizes="(max-width:900px) 100vw, 40vw",eager=false){
+  const [name,small,big,ratio]=H3_PHOTOS[key];
+  return `<img${cls?` class="${cls}"`:""} src="/assets/img/${name}-${big}.webp" srcset="/assets/img/${name}-${small}.webp ${small}w, /assets/img/${name}-${big}.webp ${big}w" sizes="${sizes}" width="${big}" height="${Math.round(big/ratio)}" alt="" ${eager?'fetchpriority="high"':'loading="lazy"'} decoding="async">`;
+}
+/* Клауд — A782 талисманы: қызғылт сары дөңгелек текше робот, сары кепкалы. Тек SVG.
+   pose: "wave" — қол бұлғайды, "point" — оң жаққа меңзейді. */
+function claud(pose="wave"){
+  const armL=pose==="wave"
+    ?`<g class="cl-wave"><path d="M60 136 C40 126 30 108 32 88" stroke="#E85A0C" stroke-width="16" stroke-linecap="round" fill="none"/><circle cx="32" cy="80" r="14" fill="#FF6A1A" stroke="#C24A0A" stroke-width="2.5"/><path d="M24 74 l-3 -7 M32 70 v-8 M40 74 l3 -7" stroke="#C24A0A" stroke-width="3" stroke-linecap="round"/></g>`
+    :`<path d="M58 150 C40 160 36 178 42 194" stroke="#E85A0C" stroke-width="16" stroke-linecap="round" fill="none"/><circle cx="43" cy="198" r="12" fill="#FF6A1A" stroke="#C24A0A" stroke-width="2.5"/>`;
+  const armR=pose==="point"
+    ?`<g class="cl-point"><path d="M190 146 C208 140 222 136 234 134" stroke="#E85A0C" stroke-width="16" stroke-linecap="round" fill="none"/><circle cx="236" cy="134" r="13" fill="#FF6A1A" stroke="#C24A0A" stroke-width="2.5"/><path d="M244 130 h12" stroke="#FF6A1A" stroke-width="8" stroke-linecap="round"/><path d="M244 130 h12" stroke="#C24A0A" stroke-width="2" stroke-linecap="round" opacity=".5"/></g>`
+    :`<path d="M190 150 C208 160 212 178 206 194" stroke="#E85A0C" stroke-width="16" stroke-linecap="round" fill="none"/><circle cx="205" cy="198" r="12" fill="#FF6A1A" stroke="#C24A0A" stroke-width="2.5"/>`;
+  return `<svg class="claud" viewBox="0 0 262 252" aria-hidden="true" focusable="false">
+  <ellipse cx="128" cy="240" rx="68" ry="8" fill="#000" opacity=".38"/>
+  <g class="cl-bob">
+    <rect x="88" y="204" width="28" height="30" rx="11" fill="#C24A0A"/><rect x="140" y="204" width="28" height="30" rx="11" fill="#C24A0A"/>
+    ${armL}${armR}
+    <rect x="62" y="86" width="144" height="136" rx="40" fill="#C24A0A"/>
+    <rect x="54" y="78" width="144" height="136" rx="40" fill="#FF6A1A"/>
+    <rect x="74" y="90" width="64" height="9" rx="4.5" fill="#fff" opacity=".24"/>
+    <rect x="76" y="108" width="100" height="74" rx="24" fill="#0A0A0B"/>
+    <rect x="80" y="112" width="92" height="66" rx="20" fill="none" stroke="#2A2622" stroke-width="2"/>
+    <g class="cl-eyes"><rect x="99" y="126" width="15" height="25" rx="7.5" fill="#FFD9BF"/><rect x="138" y="126" width="15" height="25" rx="7.5" fill="#FFD9BF"/>
+      <circle cx="109" cy="132" r="2.6" fill="#fff"/><circle cx="148" cy="132" r="2.6" fill="#fff"/></g>
+    <path d="M113 162 Q126 172 139 162" stroke="#FF6A1A" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <ellipse cx="92" cy="164" rx="6" ry="3.4" fill="#FF6A1A" opacity=".45"/><ellipse cx="160" cy="164" rx="6" ry="3.4" fill="#FF6A1A" opacity=".45"/>
+    <path d="M66 96 C62 40 190 40 186 96 C158 87 94 87 66 96 Z" fill="#FFD23F"/>
+    <path d="M150 90 C190 84 220 88 230 100 C212 107 180 107 148 101 Z" fill="#F2BE22"/>
+    <path d="M126 50 C116 62 112 76 112 90 M126 50 C138 62 142 76 144 90" stroke="#E2AC12" stroke-width="2" fill="none" opacity=".75"/>
+    <circle cx="126" cy="49" r="6.5" fill="#F2BE22"/>
+    <path d="M117 84 L126 64 L135 84 M120.5 77 H131.5" stroke="#FF6A1A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+</svg>`;
+}
+function h3Marquee(){
+  const names=D.games.map(g=>String(g.name||"").trim()).filter(Boolean);
+  if(!names.length)return "";
+  let seq=[...names];while(seq.length<8)seq=seq.concat(names);
+  const star=`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4Z"/></svg>`;
+  const run=list=>list.map(n=>`<span>${esc(n)}</span>${star}`).join("");
+  const dur=Math.max(26,seq.length*4.2);
+  return `<div class="h3-marquee h3-bleed" aria-hidden="true" style="--mq-dur:${dur}s">
+    <div class="h3-mq h3-mq-a"><div class="h3-mq-track">${run(seq)}${run(seq)}</div></div>
+    <div class="h3-mq h3-mq-b"><div class="h3-mq-track">${run([...seq].reverse())}${run([...seq].reverse())}</div></div>
+  </div>`;
+}
+function h3Head(no,id,title,lead,href,more,photo,linkId=""){
+  return `<header class="h3-sec-head">
+      <span class="h3-no" aria-hidden="true">${no}</span>
+      <div class="h3-sec-title"><h2 id="${id}">${title}</h2>${lead?`<p>${lead}</p>`:""}
+        <a class="h3-more"${linkId?` id="${linkId}"`:""} href="${href}">${more} ${ic('arrow')}</a></div>
+      ${photo?`<figure class="h3-photo" aria-hidden="true">${h3Img(photo)}</figure>`:""}
+    </header>`;
+}
+function pHomePro(){
+  const ultraHome=!!ME?.vip && (ME.vip.visualTier||ME.vip.tier)==="VIP-ULTRA";
+  const giveaways=D.giveaways.filter(g=>!g.winner);
+  const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);
+  const all=tri('Барлығын көру','Смотреть все','View all');
+  const sections=[
+    ['store','bag',t('store')], ['minecraft','cube',t('bmc')],
+    ['streams','radio',t('st')], ['giveaways','gift',t('gw')]
+  ];
+  const totals=[[D.games.length,tri('Ойын чаты','Игровых чатов','Game chats')],[giveaways.length,t('sgw')],[D.modpacks.length,t('smp')],[downloads,t('sdl')]];
+  const title=siteCopy("homeTitle",t("htitle"));
+  const prefix="A782 — ";
+  const lead=L(siteAppearance().copy?.homeLead);
+  const customHero=siteArt(siteAppearance().heroImage,"");
+  queueMicrotask(hv2Arena);
+  return `<section class="h3-hero h3-bleed" aria-labelledby="homeTitle">
+    <div class="h3-hero-bg${customHero?" custom":""}" aria-hidden="true">${customHero||h3Img("hero","","100vw",true)}</div>
+    <div class="h3-hero-glow" aria-hidden="true"></div>
+    <div class="h3-mega" aria-hidden="true">${[..."A782"].map(ch=>`<span class="h3-ml"><span class="h3-mi">${ch}</span></span>`).join("")}</div>
+    <div class="h3-hero-copy">
+      <div>
+        <p class="h3-kicker"><i></i>${tri('Қауымдастық · Турнирлер · Рейтинг','Сообщество · Турниры · Рейтинг','Community · Tournaments · Ranking')}</p>
+        <h1 id="homeTitle">${title.startsWith(prefix)?`<span class="h3-vh">A782 — </span><span class="hero-subtitle">${esc(title.slice(prefix.length))}</span>`:esc(title)}</h1>
+      </div>
+      <div class="h3-hero-side">
+        ${lead?`<p class="lead">${esc(lead)}</p>`:""}
+        <div class="row hero-actions">
+          <a class="btn" href="#chats">${t('chooseChat')} ${ic('arrow')}</a>
+          <a class="btn ghost" href="#minecraft">${ic('cube')} ${t('bmc')}</a>
+        </div>
+      </div>
+    </div>
+    <div class="h3-hero-claud">${claud("wave")}</div>
+    <div class="h3-cue" aria-hidden="true"><i></i>scroll</div>
+  </section>
+  ${h3Marquee()}
+  <div class="h3-stats rv">${totals.map(([count,label])=>`<div class="h3-stat"><b class="h3-num" data-to="${Number(count)||0}" style="--len:${Math.max(2,String(fmt(count)).length)}">${fmt(count)}</b><span>${label}</span></div>`).join('')}</div>
+  ${ultraHome?`<div class="ultra-workspace">${homeVipDesk()}${ultraShelf()}</div>`:""}
+  ${ME?.vip?`<a class="home-vip-beacon rv" href="#me">
+    <span class="home-vip-emblem">${ic('crown')}</span>
+    <span><b class="home-vip-title">${esc(premiumDesign(premiumTier(ME.vip)).title)}</b>
+      <small class="home-vip-sub">${tri('VIP профилін ашу','Открыть VIP-профиль','Open VIP profile')}</small></span>
+    <span class="home-vip-arr">${ic('arrow')}</span>
+  </a>`:''}
+  ${!ultraHome?homeVipDesk():""}
+  <section class="h3-sec home-section home-chat-preview" aria-labelledby="h3-s1">
+    ${h3Head("01","h3-s1",t('chats'),tri('Ойыныңды таңда — сол ойынның чатына Telegram арқылы қосыл.','Выбери свою игру и вступай в её чат в Telegram.','Pick your game and join its chat on Telegram.'),"#chats",all,"chats")}
+    <div class="h3-sec-body"><div class="chat-grid">${D.games.slice(0,3).map(gameCard).join('')||`<div class="empty">${t('nores')}</div>`}</div></div>
+  </section>
+  <div class="h3-claud-row rv">${claud("point")}<p>${tri('Сәлем! Мен — <b>Клауд</b>, A782 талисманы. Әрі қарай — гильдиялар мен турнирлер.','Привет! Я — <b>Клауд</b>, талисман A782. Дальше — гильдии и турниры.','Hi! I’m <b>Claud</b>, the A782 mascot. Guilds and tournaments are next.')}</p><span class="h3-line"></span></div>
+  <section class="h3-sec" aria-labelledby="h3-s2">
+    ${h3Head("02","h3-s2",tri('Гильдиялар','Гильдии','Guilds'),tri('Гильдия құр немесе қосыл, бірге ойнап, рейтингте көтеріл.','Создай гильдию или вступи в неё, играйте вместе и поднимайтесь в рейтинге.','Create or join a guild, play together and climb the ranking.'),"#guilds",all,"guilds","hv2-rlink")}
+    <div class="h3-sec-body h3-panel rv"><p class="h3-panel-h"><span>${tri('Рейтинг','Рейтинг','Ranking')} · <b id="hv2-game"></b></span><span>TOP 3</span></p>
+      <div id="hv2-top3"><div class="gd-skel" style="height:150px"></div></div></div>
+  </section>
+  <section class="h3-sec" aria-labelledby="h3-s3">
+    ${h3Head("03","h3-s3",tri('Турнирлер','Турниры','Tournaments'),tri('Гильдиялар арасындағы турнирлер: тіркел, торды бақыла, жеңіске жет.','Турниры между гильдиями: регистрируйся, следи за сеткой, побеждай.','Guild vs guild tournaments: register, follow the bracket, win.'),"#guilds",all,"arena","hv2-tlink")}
+    <div class="h3-sec-body h3-panel rv"><div id="hv2-tlist"><div class="gd-skel" style="height:150px"></div></div></div>
+  </section>
+  <a class="home-stream glass rv h3-stream" href="#streams">
+    ${h3Img("stream","h3-stream-img","100vw")}
+    <span class="dot ${D.stream.live?'on':''}"></span>
+    <span class="home-stream-title"><b>${esc(L(D.stream.title))}</b><small>${D.stream.live?t('live'):t('next')}</small></span>
+    <div class="cd" id="cd"></div>${ic('arrow')}
+  </a>
+  <section class="h3-sec home-section" aria-labelledby="h3-s4">
+    ${h3Head("04","h3-s4",t('gw'),`${t('secgw')}. ${tri('Қатыс та, жүлде ұтып ал.','Участвуй и выигрывай призы.','Join in and win prizes.')}`,"#giveaways",all,"prize")}
+    <div class="h3-sec-body"><div class="grid">${giveaways.slice(0,2).map(gwCard).join('')||`<div class="empty">${t('nores')}</div>`}</div></div>
+  </section>
+  <section class="h3-sec home-section" aria-labelledby="h3-s5">
+    ${h3Head("05","h3-s5",t('store'),[t('cat1'),t('cat2'),t('cat3'),t('cat4')].join(' · '),"#store",all,"store")}
+    <div class="h3-sec-body"><div class="grid">${D.products.slice(0,3).map(prodCard).join('')||`<div class="empty">${t('nores')}</div>`}</div></div>
+  </section>
+  <section class="home-section h3-mp">
+    <header class="section-heading"><h2>${t('secmp')}</h2><a class="section-link" href="#minecraft">${all} ${ic('arrow')}</a></header>
+    <div class="grid">${D.modpacks.slice(0,2).map(mpCard).join('')||`<div class="empty">${t('nores')}</div>`}</div>
+  </section>
+  <nav class="home-directory h3-dir rv" aria-label="${tri('A782 бөлімдері','Разделы A782','A782 sections')}">
+    ${sections.map(([route,icon,name])=>`<a href="#${route}">
+      <span class="directory-icon">${ic(icon)}</span>${ic('arrow','directory-arrow')}
+      <b>${name}</b>
+    </a>`).join('')}
+  </nav>
+  <section class="glass home-contact rv h3-contact">
+    ${siteArt(D.owner.banner,"owner-cover",true)}
+    <div class="h3-contact-main">
+      <div class="row owner-contact-heading">
+        ${siteArt(D.owner.avatar,"owner-photo",true)}
+        <div><h2>${t('ct')}</h2></div>
+      </div>
+      <p class="mute">${esc(L(D.owner.bio)||t('cp'))}</p>
+      <a class="btn" href="${esc(D.owner.telegram)}" target="_blank" rel="noopener" style="margin-top:14px">${ic('send')} ${t('ctg')}</a>
+    </div>
+    <div class="h3-contact-claud">${claud("wave")}</div>
+  </section>
+  ${footer()}`;
+}
 function pHome(){
   if(document.documentElement.dataset.home==="v2"&&document.documentElement.dataset.ui==="pro")return pHomeV2();
+  if(document.documentElement.dataset.ui==="pro")return pHomePro();
   const ultraHome=!!ME?.vip && (ME.vip.visualTier||ME.vip.tier)==="VIP-ULTRA";
   const giveaways=D.giveaways.filter(g=>!g.winner);
   const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);
@@ -3946,7 +4123,7 @@ function pSettings(){
     <fieldset><legend>${tri("Фон түсі","Цвет фона","Background")}</legend><div class="choice-list">${[
       ["summit",tri("Мұзарт","Ледник","Glacier"),"#9fc4b2"],["maple",tri("Үйеңкі","Клён","Maple"),"#af6536"],["grove",tri("Орман","Лес","Forest"),"#638056"],
       ["plum",tri("Алхоры","Слива","Plum"),"#996389"],["slate",tri("Графит","Графит","Graphite"),"#57606f"]
-    ].map(([key,label,chip])=>`<button type="button" data-finish="${key}" aria-pressed="${key===S.finish}"><i aria-hidden="true" style="--chip:${chip}"></i>${label}</button>`).join("")}</div></fieldset>
+    ].map(([key,label,chip])=>`<button type="button" data-finish="${key}" aria-pressed="${key===S.finish}"><i aria-hidden="true" style="--chip:${document.documentElement.dataset.ui==="pro"?({summit:"#FF6A1A",maple:"#F0563A",grove:"#3ED19A",plum:"#C58BEA",slate:"#6CB6FF"})[key]:chip}"></i>${label}</button>`).join("")}</div></fieldset>
     <fieldset><legend>${tri("Қаріп","Шрифт","Font")}</legend><div class="choice-list">${[
       ["system",tri("Жүйелік","Системный","System")],["humanist","Trebuchet"],["book","Georgia"],["terminal",tri("Моноқаріп","Моноширинный","Monospace")]
     ].map(([key,label])=>`<button type="button" data-font="${key}" aria-pressed="${key===S.font}">${label}</button>`).join("")}</div></fieldset>
@@ -4459,6 +4636,7 @@ function formObj(form){
 /* ===================== КОНТЕНТ ЖҮКТЕУ ЖӘНЕ АКЦИЯЛАР ===================== */
 function revealTitleWords(heading){
   if(!heading || !motionEnabled() || !heading.getAnimations) return;
+  if(document.documentElement.classList.contains("mo")) return; // A782 MOTION тақырыпты әріппен өзі ашады
   const walker=document.createTreeWalker(heading,NodeFilter.SHOW_TEXT);
   const runs=[];
   while(walker.nextNode()) runs.push(walker.currentNode);
@@ -6034,7 +6212,7 @@ addEventListener("hashchange",()=>render());
   topBtn.type = "button";
   topBtn.setAttribute("aria-label", "Жоғары");
   topBtn.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="22"/></svg><b aria-hidden="true">↑</b>`;
-  topBtn.addEventListener("click", () => scrollTo({ top: 0, behavior: LV ? "smooth" : "auto" }));
+  topBtn.addEventListener("click", () => window.__lenis ? window.__lenis.scrollTo(0) : scrollTo({ top: 0, behavior: LV ? "smooth" : "auto" }));
   document.body.appendChild(topBtn);
 
   function placeTopBtn() {
@@ -6341,7 +6519,7 @@ addEventListener("hashchange",()=>render());
   const sweep = document.createElement("div"); sweep.id = "fx-sweep";
   document.body.appendChild(sweep);
   function pageEnter(pg) {
-    if (LV < 2) return;
+    if (LV < 2 || root.classList.contains("mo")) return; // жаңа дизайнда кірісті A782 MOTION береді
     const kids = [...pg.children].filter(k => !k.classList.contains("rv")).slice(0, 6);
     const delays = [0, 40, 75, 105, 130, 150];
     kids.forEach((k, i) => k.animate([
@@ -7448,6 +7626,513 @@ document.addEventListener("submit",e=>{
   if(f.id==="gd-guild-new"){o.leaderTelegramId=Number(o.leaderTelegramId);return gdDo(()=>api("POST","/api/admin/guilds",o,true),tri("Гильдия құрылды","Гильдия создана","Guild created"))}
 });
 PAGES.guilds=pGuilds;
+</script>
+<script>
+/* =====================================================================
+   A782 MOTION — жаңа дизайнның (data-ui="pro") қозғалыс қабаты.
+   GSAP 3 + ScrollTrigger + Lenis jsDelivr CDN-нен SRI тексерісімен жүктеледі:
+     https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js
+     https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js
+     https://cdn.jsdelivr.net/npm/lenis@1.3.32/dist/lenis.min.js
+   Ештеңе жүктелмейді, егер: prefers-reduced-motion, «Анимация: өшірулі» (body.calm,
+   data-motion="off") немесе әлсіз құрылғы (data-perf="lite"). CDN ашылмаса да сайт
+   CSS-пен толық жұмыс істейді — бұл қабат тек әсемдік қосады.
+   Телефонда (сенсорлы экран / тар экран) Lenis, курсор жарығы, 3D еңкею, магнит және
+   фото параллакс қосылмайды: тек жеңіл ашылу анимациялары мен hero әріптері қалады.
+   ===================================================================== */
+(() => {
+  "use strict";
+  const root = document.documentElement;
+  if (window.__A782MO || root.dataset.ui !== "pro") return;
+  window.__A782MO = true;
+
+  const LIB = {
+    gsap: ["https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js", "sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f"],
+    st: ["https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js", "sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j"],
+    lenis: ["https://cdn.jsdelivr.net/npm/lenis@1.3.32/dist/lenis.min.js", "sha384-RQrdVij4tV17GVCNldm7ZbzebBRU7iihAQXwoA4F85FcNnzI8ONL7CQz4U/GWj1D"]
+  };
+  const mqReduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const mqFine = matchMedia("(hover: hover) and (pointer: fine)");
+  const mqWide = matchMedia("(min-width: 900px)");
+  const main = document.getElementById("main");
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const userMotion = () => { try { return typeof motionEnabled !== "function" || motionEnabled(); } catch (e) { return true; } };
+  const allowed = () => !!main && root.dataset.ui === "pro" && !mqReduce.matches && root.dataset.perf !== "lite" &&
+    root.dataset.motion !== "off" && !document.body.classList.contains("calm") && userMotion();
+  /* «Көбірек қимыл» + тінтуір + кең экран: Lenis, курсор жарығы, 3D еңкею, магнит, параллакс */
+  const rich = () => mqFine.matches && mqWide.matches && root.dataset.motion !== "soft";
+  const fmtNum = n => (typeof fmt === "function" ? fmt(n) : Number(n || 0).toLocaleString("en-US"));
+
+  /* ---------------------------- ЖҮКТЕУ ---------------------------- */
+  const loading = {};
+  const load = key => loading[key] || (loading[key] = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = LIB[key][0];
+    s.integrity = LIB[key][1];
+    s.crossOrigin = "anonymous";
+    s.async = false; // gsap → ScrollTrigger ретімен орындалады
+    s.onload = resolve;
+    s.onerror = () => { delete loading[key]; s.remove(); reject(new Error(key)); };
+    document.head.appendChild(s);
+  }));
+
+  let gsap = null, ST = null, lenis = null, on = false, booting = false, ctx = null, firstPage = true, richOn = false;
+  let glow = null, dot = null, gx, gy, dx, dy, pointerReady = false, lenisTick = null, modalMO = null, resizeT = 0;
+
+  function start() {
+    if (on || booting || !allowed()) return;
+    booting = true;
+    const wantLenis = rich();
+    Promise.all([load("gsap"), load("st"), wantLenis ? load("lenis").catch(() => null) : null])
+      .then(() => { booting = false; if (allowed() && !on) init(); })
+      .catch(() => { booting = false; /* CDN ашылмады — CSS анимациялары жұмыс істей береді */ });
+  }
+
+  function init() {
+    gsap = window.gsap; ST = window.ScrollTrigger;
+    if (!gsap || !ST) return;
+    gsap.registerPlugin(ST);
+    ST.config({ ignoreMobileResize: true });
+    on = true;
+    richOn = rich();
+    root.classList.add("mo");
+    if (richOn && window.Lenis) setupLenis();
+    if (richOn) setupCursor();
+    setupPointer();
+    mainMO.observe(main, { childList: true });
+    resizeObs.observe(main);
+    page(true);
+    document.fonts?.ready?.then(() => on && ST.refresh());
+  }
+
+  function stop() {
+    if (!on) return;
+    on = false;
+    mainMO.disconnect();
+    resizeObs.disconnect();
+    releaseTilt(true); releaseMag(true);
+    ctx?.revert(); ctx = null;
+    if (lenis) {
+      gsap.ticker.remove(lenisTick);
+      modalMO?.disconnect(); modalMO = null;
+      lenis.destroy(); lenis = null;
+      try { delete window.__lenis; } catch (e) { window.__lenis = undefined; }
+    }
+    glow?.remove(); dot?.remove(); glow = dot = null;
+    ST.getAll().forEach(t => t.kill());
+    root.classList.remove("mo");
+  }
+
+  const sync = () => {
+    if (on && rich() !== richOn) stop(); // режим ауысты (мысалы, экран тарылды) — қайта құрамыз
+    allowed() ? start() : stop();
+  };
+  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-motion", "data-perf", "data-ui"] });
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  [mqReduce, mqFine, mqWide].forEach(mq => mq.addEventListener?.("change", sync));
+
+  /* ------------------------ ТЕГІС СКРОЛЛ (LENIS) ------------------------ */
+  function setupLenis() {
+    lenis = new window.Lenis({
+      lerp: .1,
+      smoothWheel: true,
+      allowNestedScroll: true,
+      prevent: node => !!node.matches?.(".sheet-wrap, .sheet, .ask, dialog, .table, textarea, select, .gd-bk, .reel-viewport, [data-lenis-prevent]")
+    });
+    window.__lenis = lenis;
+    lenis.on("scroll", ST.update);
+    lenisTick = time => lenis && lenis.raf(time * 1000);
+    gsap.ticker.add(lenisTick);
+    gsap.ticker.lagSmoothing(0);
+    /* терезе (sheet) не растау сұрағы ашық тұрғанда бет артында жылжымайды */
+    const wrap = document.getElementById("sheetWrap");
+    const modal = () => {
+      if (!lenis) return;
+      wrap?.classList.contains("on") || document.getElementById("askBox") ? lenis.stop() : lenis.start();
+    };
+    modalMO = new MutationObserver(modal);
+    if (wrap) modalMO.observe(wrap, { attributes: true, attributeFilter: ["class"] });
+    modalMO.observe(document.body, { childList: true });
+  }
+
+  /* ------------------------- КУРСОР ЖАРЫҒЫ ------------------------- */
+  function setupCursor() {
+    glow = document.createElement("div"); glow.id = "mo-glow"; glow.setAttribute("aria-hidden", "true");
+    dot = document.createElement("div"); dot.id = "mo-dot"; dot.setAttribute("aria-hidden", "true");
+    document.body.append(glow, dot);
+    gx = gsap.quickTo(glow, "x", { duration: .9, ease: "power3.out" });
+    gy = gsap.quickTo(glow, "y", { duration: .9, ease: "power3.out" });
+    dx = gsap.quickTo(dot, "x", { duration: .16, ease: "power3.out" });
+    dy = gsap.quickTo(dot, "y", { duration: .16, ease: "power3.out" });
+  }
+
+  /* -------------------- 3D ЕҢКЕЮ + МАГНИТ БАТЫРМАЛАР -------------------- */
+  const TILT = ".chat-card, .grid > .glass, .grid > article, .gd-t3, .h3-dir > a, .stats > .glass, .mc-project-card";
+  const MAG = ".h3-more, .section-link, .hero-actions .btn, .h3-contact .btn";
+  let tiltEl = null, qrx = null, qry = null, magEl = null, mqx = null, mqy = null;
+  function grabTilt(el) {
+    tiltEl = el;
+    el.setAttribute("data-mo-tilt", "");
+    gsap.set(el, { transformPerspective: 900 });
+    qrx = gsap.quickTo(el, "rotationX", { duration: .55, ease: "power3.out" });
+    qry = gsap.quickTo(el, "rotationY", { duration: .55, ease: "power3.out" });
+    gsap.to(el, { scale: 1.014, duration: .45, ease: "power3.out", overwrite: "auto" });
+  }
+  function releaseTilt(now) {
+    const el = tiltEl;
+    if (!el) return;
+    tiltEl = qrx = qry = null;
+    el.removeAttribute("data-mo-tilt");
+    el.style.removeProperty("--mx"); el.style.removeProperty("--my");
+    if (now || !gsap) { gsap?.set(el, { clearProps: "transform" }); return; }
+    gsap.to(el, { rotationX: 0, rotationY: 0, scale: 1, duration: .9, ease: "elastic.out(1, .5)", overwrite: "auto",
+      onComplete: () => { if (el !== tiltEl) gsap.set(el, { clearProps: "transform" }); } });
+  }
+  function grabMag(el) {
+    magEl = el;
+    mqx = gsap.quickTo(el, "x", { duration: .45, ease: "power3.out" });
+    mqy = gsap.quickTo(el, "y", { duration: .45, ease: "power3.out" });
+  }
+  function releaseMag(now) {
+    const el = magEl;
+    if (!el) return;
+    magEl = mqx = mqy = null;
+    if (now || !gsap) { gsap?.set(el, { x: 0, y: 0 }); return; }
+    gsap.to(el, { x: 0, y: 0, duration: .85, ease: "elastic.out(1, .35)", overwrite: "auto" });
+  }
+  function setupPointer() {
+    if (pointerReady) return;
+    pointerReady = true;
+    document.addEventListener("pointermove", e => {
+      if (!on || !richOn || e.pointerType !== "mouse") return;
+      if (glow) {
+        gx(e.clientX); gy(e.clientY); dx(e.clientX); dy(e.clientY);
+        glow.classList.add("on"); dot.classList.add("on");
+      }
+      const t = e.target instanceof Element ? e.target : null;
+      const inPage = t && t.closest("#main .pg") && !t.closest(".sheet");
+      const card = inPage ? t.closest(TILT) : null;
+      if (card !== tiltEl) { releaseTilt(); if (card) grabTilt(card); }
+      if (tiltEl && qrx) {
+        const r = tiltEl.getBoundingClientRect();
+        const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+        const py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+        const max = Math.max(2.5, Math.min(7, 2100 / r.width));
+        qry((px - .5) * 2 * max);
+        qrx(-(py - .5) * 2 * max);
+        tiltEl.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
+        tiltEl.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+      }
+      const m = inPage ? t.closest(MAG) : null;
+      if (m !== magEl) { releaseMag(); if (m && !m.matches(":disabled")) grabMag(m); }
+      if (magEl && mqx) {
+        const r = magEl.getBoundingClientRect();
+        mqx((e.clientX - (r.left + r.width / 2)) * .32);
+        mqy((e.clientY - (r.top + r.height / 2)) * .42);
+      }
+      dot?.classList.toggle("big", !!t?.closest("a, button, [role='button'], label, summary, select"));
+    }, { passive: true });
+    document.documentElement.addEventListener("pointerleave", () => {
+      glow?.classList.remove("on"); dot?.classList.remove("on");
+      releaseTilt(); releaseMag();
+    });
+    /* пернетақтамен жүргенде жасырын (әлі ашылмаған) блок бірден көрінеді */
+    document.addEventListener("focusin", e => {
+      if (!on || !(e.target instanceof Element)) return;
+      const hidden = e.target.closest("[data-mo-hidden]");
+      if (hidden) gsap.to(hidden, { y: 0, opacity: 1, duration: .3, overwrite: true, clearProps: "transform,opacity" }), hidden.removeAttribute("data-mo-hidden");
+    });
+  }
+
+  /* ---------------------- ӘРІППЕН АШЫЛАТЫН ТАҚЫРЫП ---------------------- */
+  const segmenter = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+  const graphemes = text => (segmenter ? Array.from(segmenter.segment(text), part => part.segment) : Array.from(text));
+  function splitChars(heading) {
+    const label = heading.textContent.replace(/\s+/g, " ").trim();
+    const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    const runs = [];
+    while (walker.nextNode()) runs.push(walker.currentNode);
+    const chars = [];
+    for (const run of runs) {
+      if (!run.textContent.trim() || run.parentElement.closest("svg, .h3-vh, [aria-hidden='true']")) continue;
+      const frag = document.createDocumentFragment();
+      for (const part of run.textContent.split(/(\s+)/u)) {
+        if (!part) continue;
+        if (!part.trim()) { frag.append(part); continue; }
+        const word = document.createElement("span");
+        word.className = "mo-w";
+        for (const g of graphemes(part)) {
+          const c = document.createElement("span");
+          c.className = "mo-c";
+          c.textContent = g;
+          word.append(c);
+          chars.push(c);
+        }
+        frag.append(word);
+      }
+      run.replaceWith(frag);
+    }
+    if (chars.length && !heading.hasAttribute("aria-label")) { heading.setAttribute("aria-label", label); heading.dataset.moLabel = "1"; }
+    return chars;
+  }
+  function unsplit(heading) {
+    heading.querySelectorAll(".mo-w").forEach(word => word.replaceWith(word.textContent));
+    heading.normalize();
+    if (heading.dataset.moLabel) { heading.removeAttribute("aria-label"); delete heading.dataset.moLabel; }
+  }
+
+  /* ---------------------------- БЕТ ---------------------------- */
+  function page(isFirst) {
+    lenis?.reset(); // render() бетті scrollTo(0) етті — Lenis ескі мақсатқа қарай жылжымасын
+    ctx?.revert(); ctx = null;
+    releaseTilt(true); releaseMag(true);
+    const pg = main.querySelector(".pg");
+    if (!on || !pg) return;
+    if (root.classList.contains("fx-intro-on")) { // алғашқы кіріспе экраны жабылғанша күтеміз
+      afterIntro(() => { if (on && main.querySelector(".pg") === pg) build(pg, true, false); });
+      return;
+    }
+    const late = isFirst && firstPage; // бет GSAP жүктелмей тұрып көрсетілді
+    firstPage = false;
+    build(pg, !late && pg.classList.contains("page-enter"), late);
+  }
+  function afterIntro(cb) {
+    firstPage = false;
+    const watch = new MutationObserver(() => {
+      if (root.classList.contains("fx-intro-on")) return;
+      watch.disconnect(); setTimeout(cb, 120);
+    });
+    watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+  }
+  function build(pg, enter, late) {
+    ctx?.revert();
+    ctx = gsap.context(() => setup(pg, enter, late), pg);
+    refreshSoon();
+  }
+  const mainMO = new MutationObserver(() => page(false));
+  const resizeObs = new ResizeObserver(() => refreshSoon());
+  function refreshSoon() {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => on && ST.refresh(), 160);
+  }
+
+  function setup(pg, enter, late) {
+    const cleanup = [];
+    const vh = innerHeight;
+    const below = el => el.getBoundingClientRect().top > vh * .9;
+    const fresh = enter || late; // keep-render (тек жаңарту) кезінде көрінген нәрсе қайта жыпылықтамайды
+    const big = richOn;
+    const admin = pg.dataset.page === "admin";
+    /* «көрінгенде іске қос» — IntersectionObserver (бет соңындағы блоктар үшін де сенімді) */
+    const seenFns = new Map();
+    const seenIO = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      seenIO.unobserve(entry.target);
+      const fn = seenFns.get(entry.target);
+      seenFns.delete(entry.target);
+      fn && fn();
+    }), { rootMargin: "0px 0px -8% 0px" });
+    const whenSeen = (el, fn) => { seenFns.set(el, fn); seenIO.observe(el); };
+    cleanup.push(() => seenIO.disconnect());
+
+    /* 1) Тақырыптар әріппен ашылады */
+    if (fresh) {
+      $$("h1, .h3-sec-title h2, .h3-contact h2, .section-heading h2", pg).forEach(h => {
+        if (h.closest(".sheet") || h.querySelector(".title-rise-word, .mo-w") || h.textContent.trim().length > 90) return;
+        const seen = !below(h);
+        if (late && seen) return;
+        const chars = splitChars(h);
+        if (!chars.length) return;
+        cleanup.push(() => unsplit(h));
+        gsap.set(chars, { yPercent: 118, rotate: 8, opacity: 0 });
+        const play = (delay = 0) => gsap.to(chars, {
+          yPercent: 0, rotate: 0, opacity: 1, duration: 1.05, ease: "expo.out",
+          stagger: Math.min(.034, .75 / chars.length), delay, onComplete: () => unsplit(h)
+        });
+        seen ? play(h.closest(".h3-hero") ? .42 : .12) : whenSeen(h, () => play());
+      });
+    }
+
+    /* 2) Блоктар скроллда біртіндеп шығады */
+    if (fresh && !admin) {
+      const items = new Set();
+      $$(".rv", pg).forEach(el => {
+        if (el.closest(".h3-hero") || el.parentElement.closest(".rv")) return;
+        if (el.matches(".h3-stats, .h3-dir, .grid, .chat-grid, .stats") && el.children.length <= 16) [...el.children].forEach(c => items.add(c));
+        else items.add(el);
+      });
+      $$(".grid > *, .chat-grid > *", pg).forEach(el => { if (!el.closest(".rv, .sheet")) items.add(el); });
+      const now = [], later = [];
+      [...items].slice(0, 90).forEach(el => {
+        if (!el.getClientRects().length) return;
+        if (below(el)) later.push(el); else if (enter) now.push(el);
+      });
+      const done = els => els.forEach(el => {
+        el.removeAttribute("data-mo-hidden");
+        if (!el.hasAttribute("data-mo-tilt")) gsap.set(el, { clearProps: "transform,opacity" });
+      });
+      if (now.length) gsap.from(now, { y: 32, opacity: 0, duration: .9, ease: "power3.out", stagger: .07, delay: .18, onComplete: () => done(now) });
+      if (later.length) {
+        later.forEach(el => el.setAttribute("data-mo-hidden", ""));
+        gsap.set(later, { y: 56, opacity: 0 });
+        /* бір кадрда көрінгендер бірге, кезекпен (stagger) шығады */
+        const revealIO = new IntersectionObserver(entries => {
+          const batch = entries.filter(entry => entry.isIntersecting).map(entry => entry.target);
+          if (!batch.length) return;
+          batch.forEach(el => revealIO.unobserve(el));
+          const pos = el => el.getBoundingClientRect();
+          batch.sort((a, b) => pos(a).top - pos(b).top || pos(a).left - pos(b).left);
+          gsap.to(batch, { y: 0, opacity: 1, duration: 1, ease: "power3.out", stagger: .09, overwrite: true, onComplete: () => done(batch) });
+        }, { rootMargin: "0px 0px -6% 0px" });
+        later.forEach(el => revealIO.observe(el));
+        cleanup.push(() => { revealIO.disconnect(); later.forEach(el => el.removeAttribute("data-mo-hidden")); });
+      }
+    }
+
+    /* 3) Hero: үлкен A782 әріптері — кіріс, скроллда шашырау, тінтуірге ілесу */
+    const hero = pg.querySelector(".h3-hero");
+    if (hero) {
+      const ml = $$(".h3-ml", hero), mi = $$(".h3-mi", hero);
+      const bg = hero.querySelector(".h3-hero-bg img");
+      const copy = hero.querySelector(".h3-hero-copy");
+      const mascotBox = hero.querySelector(".h3-hero-claud");
+      const mascot = mascotBox?.querySelector(".claud");
+      const cue = hero.querySelector(".h3-cue");
+      if (enter) {
+        const tl = gsap.timeline({ defaults: { ease: "expo.out" } });
+        tl.from(mi, { yPercent: 105, rotate: i => [-14, 10, -8, 16][i] || 0, opacity: 0, duration: 1.3, stagger: .09 }, 0);
+        if (bg) tl.from(bg, { scale: 1.22, opacity: 0, duration: 2, ease: "power2.out" }, 0);
+        const side = copy ? copy.querySelectorAll(".h3-kicker, .h3-hero-side > *") : [];
+        if (side.length) tl.from(side, { y: 24, opacity: 0, duration: 1, stagger: .08 }, .5);
+        if (mascot) tl.from(mascot, { y: -260, rotate: -28, opacity: 0, duration: 1.2, ease: "bounce.out" }, .85);
+        if (cue) tl.from(cue, { opacity: 0, duration: .8, ease: "power2.out" }, 1.2);
+      }
+      const scrub = { trigger: hero, start: "top top", end: "bottom top", scrub: .7 };
+      const ys = [-38, 24, -18, 46], xs = [-9, -3, 4, 11], rs = [-9, 6, -5, 12];
+      ml.forEach((el, i) => gsap.to(el, { yPercent: ys[i] || 0, xPercent: xs[i] || 0, rotation: rs[i] || 0, ease: "none", scrollTrigger: { ...scrub } }));
+      if (bg) gsap.to(bg, { yPercent: 9, ease: "none", scrollTrigger: { ...scrub } });
+      if (copy) gsap.to(copy, { y: -60, opacity: .3, ease: "none", scrollTrigger: { trigger: hero, start: "30% top", end: "bottom top", scrub: .7 } });
+      if (mascotBox) gsap.to(mascotBox, { y: 170, rotation: 32, ease: "none", scrollTrigger: { ...scrub } });
+      if (big && ml.length) {
+        const depth = [-22, 16, -12, 26];
+        const qx = ml.map(el => gsap.quickTo(el, "x", { duration: 1.2, ease: "power3.out" }));
+        const qy = ml.map(el => gsap.quickTo(el, "y", { duration: 1.2, ease: "power3.out" }));
+        const move = e => {
+          const r = hero.getBoundingClientRect();
+          const fx = (e.clientX - r.left) / r.width - .5, fy = (e.clientY - r.top) / r.height - .5;
+          ml.forEach((_, i) => { qx[i](fx * depth[i] * 2); qy[i](fy * depth[i]); });
+        };
+        const leave = () => ml.forEach((_, i) => { qx[i](0); qy[i](0); });
+        hero.addEventListener("pointermove", move, { passive: true });
+        hero.addEventListener("pointerleave", leave);
+        cleanup.push(() => { hero.removeEventListener("pointermove", move); hero.removeEventListener("pointerleave", leave); });
+      }
+    }
+
+    /* 4) Ойын атаулары жолағы: скролл жылдамдығына қарай үдейді, бағытын ауыстырады (тек компьютерде) */
+    const marquee = pg.querySelector(".h3-marquee");
+    if (marquee && big) {
+      const tracks = $$(".h3-mq-track", marquee);
+      const dur = parseFloat(marquee.style.getPropertyValue("--mq-dur")) || 40;
+      marquee.classList.add("mo-mq");
+      const tweens = tracks.map((track, i) => {
+        const tw = gsap.fromTo(track, { xPercent: i ? -50 : 0 }, { xPercent: i ? 0 : -50, duration: dur, ease: "none", repeat: -1 });
+        tw.totalTime(dur * 500); // артқа жүргенде басына тірелмеу үшін
+        return tw;
+      });
+      let boost = 0, dir = 1, slow = 1, slowTo = 1;
+      ST.create({
+        trigger: marquee, start: "top bottom", end: "bottom top",
+        onUpdate: self => { boost = Math.min(Math.abs(self.getVelocity()) / 260, 7); if (self.direction) dir = self.direction; },
+        onToggle: self => tweens.forEach(tw => tw.paused(!self.isActive))
+      });
+      const tick = () => {
+        boost *= .9;
+        slow += (slowTo - slow) * .08;
+        const ts = dir * (1 + boost) * slow;
+        tweens.forEach(tw => tw.timeScale(ts));
+      };
+      const hoverOn = () => { slowTo = .22; }, hoverOff = () => { slowTo = 1; };
+      gsap.ticker.add(tick);
+      marquee.addEventListener("pointerenter", hoverOn);
+      marquee.addEventListener("pointerleave", hoverOff);
+      cleanup.push(() => {
+        gsap.ticker.remove(tick);
+        marquee.removeEventListener("pointerenter", hoverOn);
+        marquee.removeEventListener("pointerleave", hoverOff);
+        marquee.classList.remove("mo-mq");
+      });
+    }
+
+    /* 5) Статистика сандары санап өседі */
+    if (fresh) {
+      $$(".h3-num[data-to]", pg).forEach(el => {
+        const to = Number(el.dataset.to) || 0;
+        if (to < 2 || (late && !below(el))) return;
+        const final = el.textContent;
+        const sr = document.createElement("span"); sr.className = "h3-vh"; sr.textContent = final;
+        const shown = document.createElement("span"); shown.setAttribute("aria-hidden", "true"); shown.textContent = fmtNum(0);
+        el.replaceChildren(sr, shown);
+        const state = { v: 0 };
+        const run = (delay = 0) => gsap.to(state, {
+          v: to, duration: Math.min(2.4, 1.1 + String(to).length * .22), ease: "power2.out", delay,
+          onUpdate: () => { shown.textContent = fmtNum(Math.round(state.v)); },
+          onComplete: () => { el.textContent = final; }
+        });
+        below(el) ? whenSeen(el, () => run()) : run(.5);
+        cleanup.push(() => { if (el.textContent !== final) el.textContent = final; });
+      });
+    }
+
+    /* 6) 01–05 бөлім бастары: үлкен нөмір, фото перде сияқты ашылады, параллакс */
+    $$(".h3-sec-head", pg).forEach(head => {
+      const no = head.querySelector(".h3-no");
+      const photo = head.querySelector(".h3-photo");
+      const img = photo?.querySelector("img");
+      const bits = head.querySelectorAll(".h3-sec-title > p, .h3-more");
+      if (fresh && (enter || below(head))) {
+        const tl = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } });
+        if (no) tl.from(no, { yPercent: 65, skewY: 9, opacity: 0, duration: 1.2 }, 0);
+        if (bits.length) tl.from(bits, { yPercent: 70, opacity: 0, duration: .9, stagger: .08, ease: "power3.out" }, .3);
+        if (photo) tl.fromTo(photo, { clipPath: "inset(100% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 1.35, ease: "expo.inOut", clearProps: "clipPath" }, .05);
+        if (img) tl.from(img, { scale: 1.3, duration: 1.7 }, .2);
+        below(head) ? whenSeen(head, () => tl.play()) : tl.play();
+      }
+      if (big) {
+        if (no) gsap.fromTo(no, { y: 36 }, { y: -36, ease: "none", scrollTrigger: { trigger: head, start: "top bottom", end: "bottom top", scrub: true } });
+        if (img) gsap.fromTo(img, { yPercent: -6 }, { yPercent: 6, ease: "none", scrollTrigger: { trigger: photo, start: "top bottom", end: "bottom top", scrub: true } });
+      }
+    });
+
+    /* 7) Клауд талисманы бөлімдер арасында шығып, қол бұлғайды / меңзейді */
+    if (fresh) {
+      const row = pg.querySelector(".h3-claud-row");
+      if (row && (enter || below(row))) {
+        const bot = row.querySelector(".claud"), bubble = row.querySelector("p");
+        const tl = gsap.timeline({ paused: true });
+        if (bot) tl.from(bot, { xPercent: -90, rotate: -24, opacity: 0, duration: 1.1, ease: "back.out(1.7)" }, .1);
+        if (bubble) tl.from(bubble, { scale: .55, opacity: 0, transformOrigin: "0% 100%", duration: .8, ease: "back.out(2.2)" }, .45);
+        below(row) ? whenSeen(row, () => tl.play()) : tl.play();
+      }
+      const contactBot = pg.querySelector(".h3-contact-claud .claud");
+      if (contactBot && (enter || below(contactBot))) {
+        const pop = gsap.from(contactBot, { yPercent: 75, rotate: 14, opacity: 0, duration: 1.2, ease: "back.out(1.5)", paused: true });
+        const box = contactBot.closest(".h3-contact") || contactBot;
+        below(box) ? whenSeen(box, () => pop.play()) : pop.play();
+      }
+    }
+    if (big) {
+      const streamImg = pg.querySelector(".h3-stream .h3-stream-img");
+      if (streamImg) gsap.fromTo(streamImg, { yPercent: -5 }, { yPercent: 5, ease: "none", scrollTrigger: { trigger: streamImg.closest(".h3-stream"), start: "top bottom", end: "bottom top", scrub: true } });
+    }
+
+    return () => cleanup.forEach(fn => fn());
+  }
+
+  /* ---------------------------- ІСКЕ ҚОСУ ---------------------------- */
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
+})();
 </script>
 
 </body>
