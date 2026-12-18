@@ -61,6 +61,16 @@ const guildAdmin = require('./guild-admin')({
     }
 });
 
+// Кез келген пайдаланушы гильдия аша алады (сайттағы гильдиялармен бір дерекқор).
+// Мәзір батырмасы мен /guild командасы төменде, MENU анықталғаннан кейін тіркеледі.
+const guildCreate = require('./guild-create')({
+    bot,
+    supabase,
+    Markup,
+    ownerTelegramId: () => process.env.ADMIN_ID,
+    isMenuText: text => MENU_LABELS.has(text)
+});
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Қатені логқа жазу (токен мен кілт ешқашан шықпайды)
@@ -168,6 +178,7 @@ const MENU = {
     login: { text: 'Сайтқа кіру', emoji: '🔑', id: '5307843983102204243', style: 'primary' },
     daily: { text: 'Күнделікті сыйлық', emoji: '🎁', id: '5449800250032143374', style: 'success' },
     contests: { text: 'Тегін конкурстар', emoji: '🎉', id: '5208541126583136130' },
+    guild: { text: 'Гильдия ашу', emoji: '🛡' }, // премиум эмодзи ID-і әзірге жоқ: кәдімгі батырма
     games: { text: 'Ойын чаттары', emoji: '🎮', id: '5258508428212445001' },
     activity: { text: 'Белсенділігім', emoji: '📊', id: '5231200819986047254' },
     invite: { text: 'Достарды шақыру', emoji: '👥', id: '5258513401784573443' },
@@ -182,6 +193,7 @@ const MAIN_MENU = [
     ['login'],
     ['daily'],
     ['contests'],
+    ['guild'],
     ['games', 'activity'],
     ['invite', 'tokens'],
     ['profile', 'winners'],
@@ -192,10 +204,9 @@ const MAIN_MENU = [
 const menuKeyboard = () => Markup.keyboard(MAIN_MENU.map(
     line => line.map(key => {
         const { text, id, style } = MENU[key];
+        const button = id ? { text, icon_custom_emoji_id: id } : { text };
 
-        return style
-            ? { text, icon_custom_emoji_id: id, style }
-            : { text, icon_custom_emoji_id: id };
+        return style ? { ...button, style } : button;
     })
 )).resize();
 
@@ -407,6 +418,10 @@ async function showContests(ctx) {
 
 bot.hears([...labels('contests'), OLD_CONTESTS_LABEL], showContests);
 bot.command('contests', showContests);
+
+// Гильдия ашу (кез келген адам, тек жеке чатта) — bot/guild-create.js
+bot.hears(labels('guild'), guildCreate.start);
+bot.command('guild', guildCreate.start);
 
 // ҚАТЫСУ ШАРТЫН АВТОМАТТЫ ТЕКСЕРУ
 //

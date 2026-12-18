@@ -6,7 +6,7 @@
     "start": "node server.js",
     "dev": "node server.js",
     "test": "node --test --test-concurrency=1 tests/*.test.cjs",
-    "test:bot": "node --test --test-force-exit bot/test/bot.test.js bot/test/guild-admin.test.js"
+    "test:bot": "node --test --test-force-exit bot/test/bot.test.js bot/test/guild-admin.test.js bot/test/guild-create.test.js"
   },
   "engines": {
     "node": "22.x"
