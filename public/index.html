@@ -620,6 +620,23 @@ td code { font: .78rem var(--mono); overflow-wrap: anywhere; }
 #chancesTotal { margin: 12px 0 8px; font: 600 .85rem var(--mono); }
 #chanceError { color: var(--bad); }
 .auth { width: min(100%,465px); }
+/* Google / Apple / Telegram кіру батырмалары: ресми логотиппен, бірден танылсын */
+.brand-logo { width: 20px; height: 20px; flex: none; display: inline-block; vertical-align: -4px; }
+.oidc-list { display: grid; gap: 10px; }
+.oidc-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 12px 18px;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,.16); font: inherit; font-weight: 600; cursor: pointer;
+  transition: transform .15s ease, filter .15s ease; }
+.oidc-btn:active { transform: scale(.98); }
+.oidc-btn:hover { filter: brightness(1.06); }
+.oidc-btn.google { background: #fff; color: #1f1f1f; border-color: #dadce0; }
+.oidc-btn.apple { background: #000; color: #fff; }
+.oidc-btn.sm { width: auto; min-height: 40px; padding: 8px 14px; }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 20px 0 6px; color: var(--mute, #8a8f98); font-size: 13px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.12); }
+.tg-title { display: flex; align-items: center; gap: 10px; }
+.tg-title .brand-logo { width: 26px; height: 26px; }
+.login-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 22px 22px 0; }
+.login-ways .tag { display: inline-flex; align-items: center; gap: 8px; }
 .icons { display: flex; gap: 6px; flex-wrap: wrap; }
 .prof-banner {
   min-height: 160px;
@@ -2866,9 +2883,9 @@ export:"Export (JSON)",imp:"Import (JSON)",rall:"Reset everything",confirm:"Dele
 ordsmall:"Order",nousers:"No users",pidh:"The file link should be from GitHub Releases or Google Drive."}
 };
 const E={
-kk:{generic:"Қате орын алды",login_required:"Алдымен кіріңіз",admin_required:"Админ кіруі керек",bad_login:"Email немесе құпиясөз қате",exists:"Бұл email тіркелген",invalid:"Деректер дұрыс емес",no_tickets:"Билет жеткіліксіз",daily_done:"Бүгін алынған",ended:"Розыгрыш аяқталған",already:"Сіз қатысып қойғансыз",not_enough:"Токен жеткіліксіз",empty_cart:"Себет бос",receipt_required:"Чек коды керек",not_found:"Табылмады",title_required:"Атауы керек",no_participants:"Қатысушылар жоқ",too_large:"Деректер тым үлкен",upstream:"Modrinth жауап бермеуде",bad_pin:"PIN қате",too_many:"Тым көп әрекет, 15 минуттан кейін көріңіз"},
-ru:{generic:"Произошла ошибка",login_required:"Сначала войдите",admin_required:"Нужен вход админа",bad_login:"Неверный email или пароль",exists:"Этот email уже зарегистрирован",invalid:"Неверные данные",no_tickets:"Недостаточно билетов",daily_done:"Уже получено сегодня",ended:"Розыгрыш завершён",already:"Вы уже участвуете",not_enough:"Недостаточно токенов",empty_cart:"Корзина пуста",receipt_required:"Нужен код чека",not_found:"Не найдено",title_required:"Нужно название",no_participants:"Участников нет",too_large:"Данные слишком большие",upstream:"Modrinth не отвечает",bad_pin:"Неверный PIN",too_many:"Слишком много попыток, попробуйте через 15 минут"},
-en:{generic:"Something went wrong",login_required:"Please log in first",admin_required:"Admin login required",bad_login:"Wrong email or password",exists:"This email is already registered",invalid:"Invalid data",no_tickets:"Not enough tickets",daily_done:"Already claimed today",ended:"Giveaway ended",already:"You already joined",not_enough:"Not enough tokens",empty_cart:"Cart is empty",receipt_required:"Receipt code is required",not_found:"Not found",title_required:"Title is required",no_participants:"No participants",too_large:"Data is too large",upstream:"Modrinth is not responding",bad_pin:"Wrong PIN",too_many:"Too many attempts, try again in 15 minutes"}
+kk:{oidc_already_linked:"Бұл Google/Apple аккаунты басқа профильге байланған",account_already_linked:"Бұл профильге басқа аккаунт байланған",email_account_exists:"Бұл поштамен аккаунт бар. Алдымен сонымен кіріп, профильден байланыстыр",invalid_oidc_token:"Кіру расталмады, қайта көр",oidc_unavailable:"Кіру қызметі жауап бермеді, сәлден соң көр",oidc_disabled:"Бұл кіру жолы әзірге өшірулі",generic:"Қате орын алды",login_required:"Алдымен кіріңіз",admin_required:"Админ кіруі керек",bad_login:"Email немесе құпиясөз қате",exists:"Бұл email тіркелген",invalid:"Деректер дұрыс емес",no_tickets:"Билет жеткіліксіз",daily_done:"Бүгін алынған",ended:"Розыгрыш аяқталған",already:"Сіз қатысып қойғансыз",not_enough:"Токен жеткіліксіз",empty_cart:"Себет бос",receipt_required:"Чек коды керек",not_found:"Табылмады",title_required:"Атауы керек",no_participants:"Қатысушылар жоқ",too_large:"Деректер тым үлкен",upstream:"Modrinth жауап бермеуде",bad_pin:"PIN қате",too_many:"Тым көп әрекет, 15 минуттан кейін көріңіз"},
+ru:{oidc_already_linked:"Этот аккаунт Google/Apple привязан к другому профилю",account_already_linked:"К этому профилю уже привязан другой аккаунт",email_account_exists:"Аккаунт с этой почтой уже есть. Войдите в него и привяжите в профиле",invalid_oidc_token:"Вход не подтверждён, попробуйте снова",oidc_unavailable:"Сервис входа не ответил, попробуйте позже",oidc_disabled:"Этот способ входа пока выключен",generic:"Произошла ошибка",login_required:"Сначала войдите",admin_required:"Нужен вход админа",bad_login:"Неверный email или пароль",exists:"Этот email уже зарегистрирован",invalid:"Неверные данные",no_tickets:"Недостаточно билетов",daily_done:"Уже получено сегодня",ended:"Розыгрыш завершён",already:"Вы уже участвуете",not_enough:"Недостаточно токенов",empty_cart:"Корзина пуста",receipt_required:"Нужен код чека",not_found:"Не найдено",title_required:"Нужно название",no_participants:"Участников нет",too_large:"Данные слишком большие",upstream:"Modrinth не отвечает",bad_pin:"Неверный PIN",too_many:"Слишком много попыток, попробуйте через 15 минут"},
+en:{oidc_already_linked:"This Google/Apple account is linked to another profile",account_already_linked:"Another account is already linked to this profile",email_account_exists:"An account with this email exists. Sign in to it and link from your profile",invalid_oidc_token:"Sign-in was not confirmed, try again",oidc_unavailable:"Sign-in service did not respond, try later",oidc_disabled:"This sign-in option is off for now",generic:"Something went wrong",login_required:"Please log in first",admin_required:"Admin login required",bad_login:"Wrong email or password",exists:"This email is already registered",invalid:"Invalid data",no_tickets:"Not enough tickets",daily_done:"Already claimed today",ended:"Giveaway ended",already:"You already joined",not_enough:"Not enough tokens",empty_cart:"Cart is empty",receipt_required:"Receipt code is required",not_found:"Not found",title_required:"Title is required",no_participants:"No participants",too_large:"Data is too large",upstream:"Modrinth is not responding",bad_pin:"Wrong PIN",too_many:"Too many attempts, try again in 15 minutes"}
 };
 // Carry over presentation preferences from the public design preview.
 for (const key of ["lang", "font", "finish", "theme", "motion", "reel-sound", "cart"]) {
@@ -2945,6 +2962,52 @@ const prodOf=id=>D.products.find(p=>p.id===id);
 const cartTotal=()=>cart.reduce((s,i)=>{const p=prodOf(i.id);return s+(p?p.price*i.qty:0)},0);
 const catName=c=>({pack:t("cat1"),over:t("cat2"),design:t("cat3"),guide:t("cat4")})[c]||"";
 
+
+// БРЕНД ЛОГОТИПТЕРІ (ресми түстерімен)
+const LOGO={
+google:`<svg class="brand-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`,
+telegram:`<svg class="brand-logo" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="120" fill="#2AABEE"/><path fill="#fff" d="M54.3 118.8c35-15.2 58.3-25.3 70-30.2 33.3-13.9 40.3-16.3 44.8-16.4 1 0 3.2.2 4.7 1.4 1.2 1 1.5 2.3 1.7 3.3s.4 3.1.2 4.7c-1.8 19-9.6 65.1-13.6 86.3-1.7 9-5 12-8.2 12.3-7 .6-12.3-4.6-19-9-10.6-6.9-16.5-11.2-26.8-18-11.9-7.8-4.2-12.1 2.6-19.1 1.8-1.8 32.5-29.8 33.1-32.3.1-.3.1-1.5-.6-2.1-.7-.6-1.7-.4-2.5-.2-1.1.2-17.9 11.4-50.6 33.5-4.8 3.3-9.1 4.9-13 4.8-4.3-.1-12.5-2.4-18.7-4.4-7.5-2.4-13.5-3.7-13-7.9.3-2.2 3.3-4.4 8.9-6.7z"/></svg>`,
+apple:`<svg class="brand-logo" viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>`
+};
+
+// GOOGLE / APPLE АРҚЫЛЫ КІРУ
+// 1) Батырма басылғанда кездейсоқ state мен nonce жасап, сақтап қоямыз да, Google/Apple бетіне жібереміз.
+// 2) Олар ойыншыны сайтқа "#id_token=..." деген сілтемемен қайтарады.
+// 3) state сәйкес келсе, токенді серверге береміз; сервер оның қолтаңбасын тексеріп, сессия ашады.
+const OIDC_URL={google:"https://accounts.google.com/o/oauth2/v2/auth",apple:"https://appleid.apple.com/auth/authorize"};
+const oidcOn=p=>!!D?.auth?.[p];
+const randHex=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");
+function oidcButton(provider,link){
+  if(!oidcOn(provider))return "";
+  const label=provider==="google"
+    ?(link?tri("Google байланыстыру","Привязать Google","Link Google"):tri("Google арқылы кіру","Войти через Google","Sign in with Google"))
+    :(link?tri("Apple байланыстыру","Привязать Apple","Link Apple"):tri("Apple арқылы кіру","Войти через Apple","Sign in with Apple"));
+  return `<button type="button" class="oidc-btn ${provider}${link?" sm":""}" data-oidc="${provider}"${link?' data-link="1"':""}>${LOGO[provider]}<span>${label}</span></button>`;
+}
+// Telegram/Instagram/TikTok ішіндегі браузерде Google кіруге рұқсат бермейді
+const inAppBrowser=()=>/Telegram|Instagram|FBAN|FBAV|musical_ly|TikTok|BytedanceWebview/i.test(navigator.userAgent);
+function startOidc(provider,link){
+  if(!oidcOn(provider))return;
+  const state=randHex(), nonce=randHex();
+  sessionStorage.setItem("a782-oidc",JSON.stringify({provider,state,nonce,link:!!link,at:Date.now()}));
+  const q=new URLSearchParams({client_id:D.auth[provider],redirect_uri:location.origin+"/",state,nonce});
+  if(provider==="google"){q.set("response_type","id_token");q.set("scope","openid email profile");q.set("prompt","select_account")}
+  else{q.set("response_type","code id_token");q.set("response_mode","fragment")}
+  location.assign(OIDC_URL[provider]+"?"+q);
+}
+// Google/Apple-дан қайтқанда сілтемедегі токенді алып, адрес жолынан бірден өшіреміз
+function takeOidcReturn(){
+  const h=location.hash.slice(1);
+  if(!/(^|&)state=/.test(h)||!/(^|&)(id_token|error)=/.test(h))return null;
+  const q=new URLSearchParams(h);
+  let saved=null;try{saved=JSON.parse(sessionStorage.getItem("a782-oidc")||"null")}catch{}
+  sessionStorage.removeItem("a782-oidc");
+  history.replaceState(null,"",location.pathname+location.search+"#me");
+  if(!saved||saved.state!==q.get("state")||Date.now()-saved.at>15*60e3)return {error:"invalid_oidc_token"};
+  const err=q.get("error");
+  if(err)return {error:/access_denied|user_cancelled/.test(err)?"cancelled":"invalid_oidc_token"};
+  return {provider:saved.provider,idToken:q.get("id_token")||"",nonce:saved.nonce,link:saved.link};
+}
 
 async function api(method, path, body, admin) {
   const headers = {"Content-Type":"application/json"};
@@ -3817,7 +3880,14 @@ function maybeVipReveal(){
     </header>
 
     <section class="glass auth rv">
-      <h2>Telegram</h2>
+      ${oidcOn("google")||oidcOn("apple")?`
+      <div class="oidc-list">${oidcButton("google")}${oidcButton("apple")}</div>
+      ${oidcOn("google")&&inAppBrowser()?`<p class="mute sm" style="margin-top:10px">${tri(
+        "Google ішкі браузерде ашылмауы мүмкін: сайтты Safari не Chrome-да аш.",
+        "Google может не открыться во встроенном браузере: откройте сайт в Safari или Chrome.",
+        "Google may not work in this in-app browser: open the site in Safari or Chrome.")}</p>`:""}
+      <div class="auth-or">${tri("немесе","или","or")}</div>`:""}
+      <h2 class="tg-title">${LOGO.telegram} Telegram</h2>
 
       <p class="mute sm">
         ${tri(
@@ -3860,7 +3930,7 @@ function maybeVipReveal(){
            href="https://t.me/ibutux_bot"
            target="_blank"
            rel="noopener noreferrer">
-          ${tri(
+          ${LOGO.telegram} ${tri(
             "Боттан кілт алу",
             "Получить ключ в боте",
             "Get key from bot"
@@ -3911,10 +3981,16 @@ function maybeVipReveal(){
     <div class="prof-top"><div class="avatar-shell ${uv?'avatar-shell-vip':''}"><div class="avatar">${u.avatar?`<img src="${esc(u.avatar)}" alt="" width="96" height="96" decoding="async">`:ic(u.icon||"user")}</div>${uv?`<span class="avatar-crown">${ic('crown')}</span>`:""}</div>
       <div class="row"><span class="tag">${t("tickets")} <b>${u.tickets}</b></span><span class="tag">${t("tokens")} <b>${u.tokens}</b></span><span class="tag">${t("diamonds")} <b>${u.diamonds}</b></span></div></div>
     ${uv?`<div class="vip-identity-title"><span>${ic('shield')} ${esc(u.nick)} · ${esc(premiumDesign(premiumTier(u.vip)).title)}</span></div>`:""}
+    ${oidcOn("google")||oidcOn("apple")?`<div class="login-ways">
+      <span class="mute sm">${tri("Кіру жолдары:","Способы входа:","Sign-in options:")}</span>
+      ${u.linked?.telegram?`<span class="tag">${LOGO.telegram} Telegram ✓</span>`:""}
+      ${oidcOn("google")?(u.linked?.google?`<span class="tag">${LOGO.google} Google ✓</span>`:oidcButton("google",true)):""}
+      ${oidcOn("apple")?(u.linked?.apple?`<span class="tag">${LOGO.apple} Apple ✓</span>`:oidcButton("apple",true)):""}
+    </div>`:""}
     <form id="telegramLinkForm" class="form"
       style="padding:22px">
 
-  <h3>Telegram ID</h3>
+  <h3 class="tg-title">${LOGO.telegram} Telegram ID</h3>
 
   <input name="identifier"
          placeholder="@username / ID"
@@ -3926,7 +4002,7 @@ function maybeVipReveal(){
          required>
 
   <button class="btn" type="submit">
-    Telegram байланыстыру
+    ${LOGO.telegram} Telegram байланыстыру
   </button>
 
   <a href="https://t.me/ibutux_bot"
@@ -6098,8 +6174,11 @@ document.addEventListener("keydown",event=>{
   else closeSheet();
 });
 addEventListener("hashchange",()=>render());
+addEventListener("click",e=>{const b=e.target.closest("[data-oidc]");if(b)startOidc(b.dataset.oidc,b.dataset.link==="1")});
 
 (async function init(){
+  // Google/Apple-дан қайтқан болсақ, токенді бірінші алып қоямыз (адрес жолында қалмасын)
+  const oidcBack=takeOidcReturn();
   initSnow();
   applySettings();
   try{
@@ -6115,6 +6194,17 @@ addEventListener("hashchange",()=>render());
       if(error.status===401){TOKEN="";localStorage.removeItem("a782-token")}
       else toast(errMsg(error),true);
     }
+  }
+  if(oidcBack?.error){
+    if(oidcBack.error!=="cancelled")toast(errMsg({code:oidcBack.error}),true);
+  }else if(oidcBack){
+    try{
+      const r=await api("POST","/api/auth/oidc",{provider:oidcBack.provider,idToken:oidcBack.idToken,nonce:oidcBack.nonce,link:oidcBack.link});
+      clearAdminSession();
+      TOKEN=r.token;localStorage.setItem("a782-token",TOKEN);ME=r.user;
+      await loadData();
+      toast(oidcBack.link?tri("Байланыстырылды ✓","Привязано ✓","Linked ✓"):tri("Кірдің ✓","Вход выполнен ✓","Signed in ✓"));
+    }catch(error){toast(errMsg(error),true)}
   }
   render();
   $("#splash").classList.add("off");
