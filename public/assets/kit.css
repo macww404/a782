@@ -133,6 +133,26 @@ html:root[data-ui="pro"] .k-flip-word { display:inline-flex; }
 html:root[data-ui="pro"] .k-flip-char { display:block; position:relative; transform-style:preserve-3d; transform:translateZ(-.5em); }
 html:root[data-ui="pro"] .k-flip-face { display:block; height:1em; line-height:1; backface-visibility:hidden; -webkit-backface-visibility:hidden; transform:translateZ(.5em); }
 html:root[data-ui="pro"] .k-flip-back { position:absolute; top:0; left:0; transform:rotateX(-90deg) translateZ(.5em); color:var(--k-acc); }
+/* Басты беттегі үлкен A782: Science Gothic (SIL OFL). Әр әріп өз стилінде —
+   A толы қызғылт сары, 7 ақ контур, 8 толы ақ, 2 қызғылт сары контур.
+   3D Flip кезінде артқы бетте толы мен контур орын ауыстырады. Сөз hero еніне сыйып, оны толтырады. */
+html:root[data-ui="pro"][data-theme] .k-hero .k-hero-copy { width:100%; container-type:inline-size; }
+html:root[data-ui="pro"] .k-hero .k-hero-copy > :not(.k-title) { max-width:980px; }
+html:root[data-ui="pro"][data-theme] .pg .k-hero .k-word {
+  --k-cream:#F4EFE6; --k-stroke:max(2px,.012em);
+  font:900 min(calc(100cqi / 3.8), 21rem)/1 "Science Gothic",var(--display); font-stretch:100%; letter-spacing:-.02em;
+  padding-inline:0; gap:0 .035em;
+}
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-word { gap:.035em; }
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-face { -webkit-text-stroke:0 transparent; }
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-char:nth-child(1) .k-flip-face:not(.k-flip-back),
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-char:nth-child(4) .k-flip-back { color:var(--k-acc); }
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-char:nth-child(3) .k-flip-face:not(.k-flip-back),
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-char:nth-child(2) .k-flip-back { color:var(--k-cream); }
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-char:nth-child(2) .k-flip-face:not(.k-flip-back),
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-char:nth-child(3) .k-flip-back { color:transparent; -webkit-text-stroke:var(--k-stroke) var(--k-cream); }
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-char:nth-child(4) .k-flip-face:not(.k-flip-back),
+html:root[data-ui="pro"] .k-hero .k-word .k-flip-char:nth-child(1) .k-flip-back { color:transparent; -webkit-text-stroke:var(--k-stroke) var(--k-acc); }
 html:root[data-ui="pro"][data-theme] .pg .k-tagline {
   display:block; max-width:24ch; font:600 clamp(1.15rem,2.6vw,1.75rem)/1.25 var(--display); letter-spacing:-.025em; color:#e4e4e7; text-wrap:balance;
 }

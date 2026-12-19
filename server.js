@@ -491,7 +491,9 @@ const pubUser = u => ({
   avatar: u.avatar, banner: u.banner, icon: u.icon,
   tickets: u.tickets, tokens: u.tokens, diamonds: u.diamonds, wins: u.wins,
   // Қай кіру жолдары байланған (тек иә/жоқ: ID-лердің өзі браузерге берілмейді)
-  linked: { telegram: !!u.telegramId, google: !!u.googleSub, apple: !!u.appleSub }
+  linked: { telegram: !!u.telegramId, google: !!u.googleSub, apple: !!u.appleSub },
+  // Қонақ аккаунт: Telegram не Google байланыстырғанша билет/ұтыс/сатып алу жабық
+  guest: !!u.guest
 });
 const pubGw = g => ({ ...g, participants: g.participants.map(p => p.nick), winner: g.winner ? { name: g.winner.name, at: g.winner.at } : null });
 // Қауіпсіздік (2026-12): ашық /api/data-да Kaspi нөмірі мен промокодтар тізімі болмайды.
@@ -992,6 +994,8 @@ async function telegramStats(telegramId) {
 async function route(req, url, user, body) {
   const p = url.pathname, m = req.method;
   const need = () => user || fail(401, "login_required");
+  // Билет, ұтыс, рулетка, VIP және сатып алу — тек нақты аккаунтқа (қонақ көп ашылып, сыйлық жинамауы үшін)
+  const needFull = () => { const u = need(); if (u.guest) fail(403, "guest_limited"); return u; };
 
   if (m === "GET" && p === "/api/data") return [200, pubData()];
   if (m === "GET" && p.startsWith("/api/mc/")) rateLimit("mc:" + clientIp(req), 180, 10 * 60e3);
@@ -1076,6 +1080,7 @@ async function route(req, url, user, body) {
       }
 
       current.telegramId = telegramId;
+      delete current.guest;
       u = current;
     }
 
@@ -1139,6 +1144,7 @@ async function route(req, url, user, body) {
       if (u && u.id !== current.id) fail(409, "oidc_already_linked");       // бұл Google басқа аккаунтта
       if (current[field] && current[field] !== id.sub) fail(409, "account_already_linked"); // бұл аккаунтта басқа Google бар
       current[field] = id.sub;
+      delete current.guest;
       u = current;
     }
 
@@ -1166,6 +1172,28 @@ async function route(req, url, user, body) {
     // Расталған поштаны тек әкімші көмегі үшін сақтаймыз (құқық бермейді, браузерге шықпайды)
     if (id.email) u[field.replace("Sub", "Email")] = id.email;
 
+    const token = createSession(u);
+    saveDB();
+    return [200, { token, user: pubUser(u) }];
+  }
+
+  // ҚОНАҚ АККАУНТ: поштасыз, құпиясөзсіз. Кейін профильден Telegram не Google байланыстырса — толық аккаунт.
+  if (m === "POST" && p === "/api/auth/guest") {
+    const ipKey = "guest-ip:" + clientIp(req);
+    if (tooMany(ipKey, 5, 36e5) || tooMany("guest-all", 300, 36e5)) fail(429, "too_many");
+    count(ipKey, 36e5); count("guest-all", 36e5);
+    const salt = crypto.randomBytes(16).toString("hex");
+    const tag = crypto.randomBytes(12).toString("hex");
+    const u = {
+      id: uid(), guest: true,
+      // Ешкімге тиесілі емес адрес: ескі құпиясөз кіруі мен Owner құқығы бұл аккаунтқа ешқашан жетпейді
+      email: `guest-${tag}@guest.invalid`,
+      salt, pass: hashPw(crypto.randomBytes(32).toString("hex"), salt),
+      nick: "Қонақ-" + String(crypto.randomInt(1000, 10000)),
+      mc: "", ff: "", so2: "", tg: "", bio: "", avatar: "", banner: "", icon: "user",
+      tickets: 0, tokens: 0, diamonds: 0, wins: [], codes: {}, lastDaily: 0
+    };
+    db.users.push(u);
     const token = createSession(u);
     saveDB();
     return [200, { token, user: pubUser(u) }];
@@ -1228,7 +1256,7 @@ async function route(req, url, user, body) {
     return [200, { user: pubUser(u) }];
   }
   if (m === "POST" && p === "/api/me/daily") {
-    const u = need();
+    const u = needFull();
     if (Date.now() - u.lastDaily < 864e5) fail(429, "daily_done");
     u.lastDaily = Date.now(); u.tickets++;
     saveDB();
@@ -1251,7 +1279,7 @@ async function route(req, url, user, body) {
     return [200, { user: pubUser(u) }];
   }
   if (m === "POST" && p === "/api/wheel/spin") {
-    const u = need(), b = body;
+    const u = needFull(), b = body;
     const requestId = b.requestId;
     if (typeof requestId !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(requestId)) fail(400, "request_id_required");
     const key = u.id + ":" + requestId;
@@ -1278,7 +1306,7 @@ async function route(req, url, user, body) {
 
   const en = p.match(/^\/api\/giveaways\/([\w-]+)\/enter$/);
   if (m === "POST" && en) {
-    const u = need();
+    const u = needFull();
     const g = db.giveaways.find(x => x.id === en[1]) || fail(404, "not_found");
     if (g.winner) fail(400, "ended");
     if (g.participants.some(x => x.uid === u.id)) fail(409, "already");
@@ -1330,7 +1358,7 @@ async function route(req, url, user, body) {
 
   if (m === "POST" && (p === "/api/vip/trial" || p === "/api/vip/orders") && !VIP_PUBLIC) fail(404, "not_found");
   if (m === "POST" && p === "/api/vip/trial") {
-    const u = need();
+    const u = needFull();
     const free = db.vipPlans.find(x => tierOf(x) === "VIP-FREE" && x.active);
     if (!free) fail(400, "not_found");
     if (u.vipTrialUsed || db.orders.some(o => o.type === "vip-trial" && o.userId === u.id)) fail(409, "trial_used");
@@ -1343,7 +1371,7 @@ async function route(req, url, user, body) {
     return [200, { user: pubUser(u) }];
   }
   if (m === "POST" && p === "/api/vip/orders") {
-    const u = need();
+    const u = needFull();
     rateLimit("order:" + u.id, 10, 36e5);
     const b = body;
     const plan = db.vipPlans.find(x => x.id === b.planId && x.active);
@@ -1364,7 +1392,7 @@ async function route(req, url, user, body) {
     return [200, { orders: db.orders.filter(o => o.userId === u.id) }];
   }
   if (m === "POST" && p === "/api/orders") {
-    const u = need();
+    const u = needFull();
     rateLimit("order:" + u.id, 10, 36e5);
     const b = body;
     const lines = []; let sub = 0;
