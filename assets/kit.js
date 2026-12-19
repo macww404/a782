@@ -11,8 +11,9 @@
    - BlurText — React Bits, src/content/TextAnimations/BlurText (сол лицензия).
    - Text 3D Flip, Number Ticker, Highlighter, Marquee, Shimmer Button — Magic UI
      (github.com/magicuidesign/magicui, MIT, Copyright (c) Magic UI).
-   - Animated List, Animated Badge, Animated Shiny Button — Eldora UI
+   - Animated List (карточка), Animated Badge, Animated Shiny Button — Eldora UI
      (github.com/karthikmudunuri/eldoraui, MIT, Copyright (c) Mudunuri Bhaskara Karthikeya Varma).
+     Animated List-тің үздіксіз ағыны Magic UI Animated List сияқты (MIT).
    - Counter — Animata (github.com/codse/animata, MIT, Copyright (c) Animata).
    - Highlighter сызуы — rough-notation 0.5.1 (MIT, Copyright (c) 2020 Preet Shihn),
      /assets/vendor/rough-notation.js, тек керек кезде жүктеледі.
@@ -548,8 +549,11 @@ void main() {
     track(el, off);
   }
 
-  /* ========================= Eldora UI · Animated List ========================= */
-  // Фазалар: idle → forming_column → scrolling_down → resetting → idle (бастапқы кодтағыдай)
+  /* ========================= Animated List: үздіксіз ағын ========================= */
+  // Карточкасы — Eldora UI Animated List; қозғалысы — Magic UI Animated List сияқты:
+  // хабарламалар жоғарыдан біртіндеп шығып, қалғандарын төмен ығыстырады, ең ескісі төменде
+  // жоғалып, кезек келгенде қайта жоғарыдан шығады. Тізім ешқашан босамайды және тоқтамайды.
+  // Тек тышқан үстінде тұрғанда кідіреді (телефонда түрту/айналдыру тоқтатпайды).
   function animatedList(box) {
     if (box.__kit) return;
     box.__kit = true;
@@ -557,61 +561,63 @@ void main() {
     const items = [...box.querySelectorAll(".k-alist-item")];
     const n = items.length;
     if (!list || !n) return;
-    if (still()) { box.classList.add("is-static"); return; }
+    if (still() || n < 2) { box.classList.add("is-static"); return; }
     box.classList.add("is-live");
-    const stackGap = +(box.dataset.stackGap || 20), columnGap = +(box.dataset.columnGap || 85);
-    const scaleFactor = +(box.dataset.scale || 0.05), scrollDown = +(box.dataset.scroll || 5) * 1000, formation = 1000;
-    const visibleCount = 4, lastOffset = (n - 1) * columnGap, total = n * columnGap;
-    const stagger = +(box.dataset.stagger || 0) * 1000;
-    const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
-    const itemReset = spring(120, 20), listReset = spring(100, 25);
-    const stackPose = i => ({ transform: `translateY(${(n - 1 - i) * stackGap}px) scale(${1 + i * scaleFactor})`, opacity: n - 1 - i < visibleCount ? 1 : 0 });
-    const columnPose = i => ({ transform: `translateY(${i * columnGap - lastOffset}px) scale(1)`, opacity: 1 });
-    items.forEach((it, i) => Object.assign(it.style, stackPose(i)));
-    let dead = false, paused = false, visible = false, running = false;
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    const go = (el, from, to, opts) => el.animate([from, to], { fill: "forwards", ...opts }).finished.catch(() => {});
-    const until = async () => { while (!dead && (paused || !visible || document.hidden)) await wait(250); };
-    async function cycle() {
-      if (running) return;
-      running = true;
-      while (!dead) {
-        await until(); if (dead) break;
-        await wait(100); // loopPauseDuration
-        await until(); if (dead) break;
-        box.dataset.phase = "column";
-        // data-stagger: бағанға жайылу әр карточка үшін сәл кешігеді — хабарламалар біртіндеп шығады
-        await Promise.all(items.map((it, i) => go(it, stackPose(i), columnPose(i), { duration: formation, easing: EASE, delay: (n - 1 - i) * stagger })));
-        if (dead) break;
-        await until(); if (dead) break;
-        box.dataset.phase = "scroll";
-        await go(list, { transform: "translateY(0)" }, { transform: `translateY(${total}px)` }, { duration: scrollDown, easing: EASE });
-        if (dead) break;
-        box.dataset.phase = "reset";
-        await Promise.all([
-          go(list, { transform: `translateY(${total}px)` }, { transform: "translateY(0)" }, { duration: listReset.duration, easing: listReset.easing }),
-          ...items.map((it, i) => go(it, columnPose(i), stackPose(i), { duration: itemReset.duration, easing: itemReset.easing }))
-        ]);
-        box.dataset.phase = "idle";
-      }
+    const interval = +(box.dataset.interval || 2.2) * 1000, fillInterval = 650, gap = 12, pad = 16;
+    const move = spring(170, 22);
+    let slotH = 0, visibleSlots = 4;
+    const measure = () => {
+      slotH = Math.max(...items.map(it => it.offsetHeight)) + gap;
+      visibleSlots = Math.max(1, Math.ceil((box.clientHeight - pad) / slotH));
+    };
+    const pose = slot => slot < 0
+      ? { transform: `translate3d(0,${pad - slotH * .35}px,0) scale(.94)`, opacity: 0 }
+      : { transform: `translate3d(0,${pad + slot * slotH}px,0) scale(1)`, opacity: slot < visibleSlots ? 1 : 0 };
+    // pending: әлі шықпаған хабарламалар; order[0] — ең жоғарғы (ең жаңа) хабарлама
+    const pending = items.map((_, i) => i), order = [];
+    const place = () => items.forEach((it, i) => Object.assign(it.style, pose(order.indexOf(i))));
+    measure(); place();
+    let dead = false, paused = false, visible = false, timer = 0;
+    function step() {
+      const before = items.map((_, i) => order.indexOf(i));
+      order.unshift(pending.length ? pending.shift() : order.pop());
+      items.forEach((it, i) => {
+        const from = pose(before[i]), to = pose(order.indexOf(i));
+        if (from.transform === to.transform && from.opacity === to.opacity) return;
+        it.getAnimations().forEach(a => a.cancel());
+        Object.assign(it.style, to);
+        it.animate([from, to], { duration: move.duration, easing: move.easing });
+      });
     }
-    // Тышқан тізімде болса — қозғалыс тоқтайды (сілтемені басу оңай болу үшін)
-    const hold = () => { paused = true; box.getAnimations({ subtree: true }).forEach(a => a.pause()); };
-    const resume = () => { if (box.matches(":hover")) return; paused = false; box.getAnimations({ subtree: true }).forEach(a => a.play()); };
-    const stop = () => { dead = true; io.disconnect(); box.getAnimations({ subtree: true }).forEach(a => a.cancel()); };
-    // Пернетақтамен кірсе — тізім қозғалмайтын қарапайым тізімге айналады, фокус көрінбей қалмайды
-    const settle = () => {
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!dead) timer = setTimeout(tick, pending.length && order.length < visibleSlots ? fillInterval : interval);
+    };
+    function tick() {
       if (dead) return;
+      if (!paused && visible && !document.hidden) step();
+      if (visible) schedule(); else timer = 0;
+    }
+    const isMouse = e => e.pointerType === "mouse";
+    box.addEventListener("pointerenter", e => { if (isMouse(e)) paused = true; });
+    box.addEventListener("pointerleave", e => { if (isMouse(e)) paused = false; });
+    const stop = () => { dead = true; clearTimeout(timer); io.disconnect(); ro.disconnect(); items.forEach(it => it.getAnimations().forEach(a => a.cancel())); };
+    // Пернетақтамен (Tab) кірсе — тізім қозғалмайтын қарапайым тізімге айналады, фокус көрінбей қалмайды
+    box.addEventListener("focusin", e => {
+      if (dead || !e.target.matches(":focus-visible")) return;
       stop();
       items.forEach(it => { it.style.transform = ""; it.style.opacity = ""; });
       box.classList.remove("is-live");
       box.classList.add("is-static");
-    };
-    box.addEventListener("pointerenter", hold);
-    box.addEventListener("pointerleave", resume);
-    box.addEventListener("focusin", settle);
-    const io = new IntersectionObserver(entries => { visible = entries.some(e => e.isIntersecting); if (visible) cycle(); });
+    });
+    const io = new IntersectionObserver(entries => {
+      visible = entries.some(e => e.isIntersecting);
+      if (visible && !timer && !dead) schedule();
+    });
     io.observe(box);
+    // Өлшем өзгерсе (бұрылыс, қаріп жүктелуі) — орындар анимациясыз қайта есептеледі
+    const ro = new ResizeObserver(() => { if (dead) return; measure(); items.forEach(it => it.getAnimations().forEach(a => a.finish())); place(); });
+    ro.observe(box);
     track(box, stop);
   }
 

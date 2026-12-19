@@ -1698,6 +1698,9 @@ main { padding: clamp(20px, 2.8vw, 44px) var(--gutter) 32px; }
 .chat-open .ic { width: 16px; height: 16px; }
 .chat-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent); }
 .chat-icon .ic { width: 22px; height: 22px; }
+.chat-icon.has-logo, .gd-gi:has(.gd-gi-img) { overflow: hidden; padding: 0; background: #0c0c0c; }
+.game-logo { display: block; object-fit: cover; }
+.chat-logo, .gd-gi-img { width: 100%; height: 100%; border-radius: inherit; }
 .chat-open:hover, .chat-open:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
 .home-directory { margin: clamp(26px, 3vw, 44px) 0 28px; gap: 12px; }
 .home-directory > a, :root[data-theme="light"] .home-directory > a {
@@ -2746,6 +2749,7 @@ body.calm .pass-turn { transition:none; }
 <link rel="stylesheet" href="assets/kit.css">
 <!-- Басты беттегі үлкен A782 үшін ғана: Science Gothic (SIL OFL), тек «A782» таңбалары жүктеледі -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Science+Gothic:wdth,wght@100,900&text=A782&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@900&display=swap">
 <script src="assets/kit.js" defer></script>
 </head>
 <body>
@@ -3317,7 +3321,9 @@ function applySettings(){
 function chrome(){
   const brand=brandName(), appearance=siteAppearance();
   $("#brand").textContent=brand;
-  $("#brandMark").innerHTML=siteArt(appearance.logoImage,"brand-image") || (appearance.logoText && appearance.logoText!=="A" ? esc(appearance.logoText) : "");
+  // Логотип: админде жүктелген сурет → админде жазылған белгі → әдепкі A782 аватары
+  $("#brandMark").innerHTML=siteArt(appearance.logoImage,"brand-image") || (appearance.logoText && appearance.logoText!=="A" ? esc(appearance.logoText) : "")
+    || `<img class="brand-image brand-avatar" src="assets/brand/a782-avatar-96.webp" srcset="assets/brand/a782-avatar-96.webp 1x, assets/brand/a782-avatar-192.webp 2x" width="40" height="40" alt="" decoding="async">`;
   $("#splash b").textContent=brand;
   $("#sheet").setAttribute("aria-label",brand);
   $("#dnav").setAttribute("aria-label",brand);
@@ -3346,12 +3352,26 @@ function gameIconFor(name,slug){
   const g=(D?.games||[]).find(x=>keys.includes(gameKey(x.name))||keys.includes(gameKey(x.id)));
   return g&&ICON[g.icon]?g.icon:"";
 }
+// Ойындардың ресми иконкалары (Google Play беттерінен, assets/games/). Құқығы ойын иелерінде, тек ойынды тану үшін.
+// id немесе атауы бойынша табылады: админ ойынның id-ін өзгертсе де атауы арқылы табылады.
+const GAME_LOGOS={mc:"mc",minecraft:"mc",so2:"so2",standoff2:"so2",standoff:"so2",coc:"coc",clashofclans:"coc",ff:"ff",freefire:"ff",
+  roblox:"roblox",brawl:"brawl",brawlstars:"brawl",blackrussia:"blackrussia"};
+function gameLogoId(...vals){
+  for(const v of vals){ const k=gameKey(v); if(k&&Object.hasOwn(GAME_LOGOS,k)) return GAME_LOGOS[k]; }
+  const keys=vals.map(gameKey).filter(Boolean);
+  const g=(D?.games||[]).find(x=>keys.includes(gameKey(x.name))||keys.includes(gameKey(x.id)));
+  return g?(GAME_LOGOS[gameKey(g.id)]||GAME_LOGOS[gameKey(g.name)]||""):"";
+}
+function gameLogo(id,cls,size=48){
+  return id?`<img class="${cls} game-logo" src="assets/games/${id}-96.webp" srcset="assets/games/${id}-96.webp 1x, assets/games/${id}-192.webp 2x" width="${size}" height="${size}" alt="" loading="lazy" decoding="async" onerror="this.hidden=true">`:"";
+}
 function gameCard(game,index){
   const name=esc(game.name);
   const cover=siteArt(game.banner,"chat-cover-img",true);
   const avatar=siteArt(game.avatar,"channel-avatar",true);
-  // Ойын иконкасы: админ жүктеген аватар болса — сол, болмаса админде таңдалған иконка
-  const mark=avatar||`<span class="chat-icon" aria-hidden="true">${ic(ICON[game.icon]?game.icon:"gamepad")}</span>`;
+  // Ойын иконкасы: админ жүктеген аватар → ойынның ресми иконкасы → админде таңдалған белгіше
+  const logo=gameLogoId(game.id,game.name);
+  const mark=avatar||`<span class="chat-icon${logo?" has-logo":""}" aria-hidden="true">${logo?gameLogo(logo,"chat-logo"):ic(ICON[game.icon]?game.icon:"gamepad")}</span>`;
   const open=game.link
     ? `<a class="chat-open" href="${esc(game.link)}" target="_blank" rel="noopener noreferrer" aria-label="${name} — ${t("openChat")}">${t("openChat")} ${ic("ext")}</a>`
     : `<span class="mute">${t("soon")}</span>`;
@@ -3641,7 +3661,7 @@ function pHomeKit(){
   const head=(eyebrow,h,id,more)=>`<header class="k-sec-head"><div>${eyebrow?`<p class="k-eyebrow">${eyebrow}</p>`:""}<h2 class="k-h2" id="${id}" data-k-blur>${h}</h2></div>${more||""}</header>`;
   const more=(href,label=all)=>`<a class="k-more" href="${href}">${label} ${ic("arrow")}</a>`;
   const chats=[...D.games].reverse(); // Animated List: соңғы карточка стектің үстінде, сондықтан тізім керісінше
-  const avatar=(g,cls)=>siteArt(g.avatar,cls,true)||`<span class="${cls}" aria-hidden="true">${esc(String(g.name||"?").slice(0,2).toUpperCase())}</span>`;
+  const avatar=(g,cls)=>siteArt(g.avatar,cls,true)||gameLogo(gameLogoId(g.id,g.name),cls,40)||`<span class="${cls}" aria-hidden="true">${esc(String(g.name||"?").slice(0,2).toUpperCase())}</span>`;
   const stat=(key,icon,label,value,lead=false)=>`<div class="k-stat${lead?" is-lead":""}${value==null?" is-wait":""}"${key?` data-kstat="${key}"`:""}>
       <span class="k-stat-label">${ic(icon)}${label}</span><span class="k-num">${value==null?"":kNum(value,key?"counter":"")}</span></div>`;
   const features=[
@@ -3696,7 +3716,7 @@ function pHomeKit(){
         ${more("#chats")}
       </div>
     </div>
-    <div class="k-alist" data-stack-gap="18" data-column-gap="84" data-scale=".03" data-scroll="5" data-stagger=".08">
+    <div class="k-alist" data-interval="2.2">
       <div class="k-alist-track">${chats.map(g=>`<div class="k-alist-item">${g.link
         ?`<a class="k-msg" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(g.name)} — ${t("openChat")}">`
         :`<div class="k-msg">`}
@@ -3960,7 +3980,7 @@ function maybeVipReveal(){
   function pMe(){
   if (!ME) return `
     <header class="ph rv auth-head">
-      <h1>ibutux ID</h1>
+      <h1>A782 ID</h1>
       <p class="lead">
         ${tri(
           "Бір аккаунт. Бір қауымдастық.",
@@ -7230,7 +7250,7 @@ function gdHubHtml(){
   if(GD.err&&!games.length)return head+`<div class="gd-state">${gdT.err()}<p><button class="gd-btn" data-gd="reload">${gdT.retry()}</button></p></div>`;
   if(!GD.games)return head+`<div class="gd-skel" style="height:48px;margin-bottom:14px"></div><div class="gd-grid">${"<div class='gd-skel'></div>".repeat(3)}</div>`;
   if(!games.length)return head+`<div class="gd-state">${tri("Ойындар тізімі бос","Список игр пуст","No games yet")}</div>`;
-  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,GD.tab)}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${(gi=>gi?ic(gi):gdInit(g.name))(gameIconFor(g.name,g.slug))}</b><span>${esc(g.name)}</span></a>`).join("")}</nav>`;
+  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,GD.tab)}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${gameLogo(gameLogoId(g.slug,g.name),"gd-gi-img",28)||(gi=>gi?ic(gi):gdInit(g.name))(gameIconFor(g.name,g.slug))}</b><span>${esc(g.name)}</span></a>`).join("")}</nav>`;
   const tabs=`<div class="gd-tabs" role="tablist">${[["guilds",gdT.title()],["rating",gdT.rating()],["tournaments",gdT.tours()]].map(([k,l])=>`<a role="tab" aria-selected="${GD.tab===k}" class="${GD.tab===k?"on":""}" href="${gdHubHref(game,k)}" data-gd-tab="${k}">${l}</a>`).join("")}</div>`;
   const body=GD.tab==="rating"?gdRatingHtml():GD.tab==="tournaments"?gdToursHtml():gdGuildsHtml(gm);
   return head+sw+`<div class="gd-hubbar"><h2>${esc(gm?.name||"")}</h2>${tabs}</div>`+body;

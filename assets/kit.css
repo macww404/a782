@@ -482,6 +482,9 @@ html:root[data-ui="pro"] .k-msg {
 }
 html:root[data-ui="pro"] a.k-msg:hover { border-color:color-mix(in srgb,var(--k-acc) 55%,var(--line)); }
 html:root[data-ui="pro"] .k-msg :is(img.k-ava,.k-ava) { width:40px; height:40px; border-radius:50%; object-fit:cover; flex:none; }
+/* Ойынның ресми иконкасы — дөңгелек емес, App Store/Google Play сияқты жұмсақ шаршы (мәтіні кесілмейді) */
+html:root[data-ui="pro"] .k-msg img.k-ava.game-logo { border-radius:12px; box-shadow:0 0 0 1px rgb(255 255 255 / .10); }
+html:root[data-ui="pro"] .k-mq-card img.k-ava.game-logo { border-radius:9px; }
 html:root[data-ui="pro"] .k-msg-body { display:flex; flex:1; flex-direction:column; min-width:0; }
 html:root[data-ui="pro"] .k-msg-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 html:root[data-ui="pro"] .k-msg-line b { font:600 .875rem/1.3 var(--fh); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -489,6 +492,10 @@ html:root[data-ui="pro"] .k-msg-line small { flex:none; font-size:.75rem; color:
 html:root[data-ui="pro"] .k-msg-body > span:not(.k-msg-line) { display:inline-flex; align-items:center; gap:6px; font-size:.875rem; color:var(--mute); }
 html:root[data-ui="pro"] a.k-msg:hover .k-msg-body > span:not(.k-msg-line) { color:var(--k-acc); }
 html:root[data-ui="pro"] .k-msg-body > span:not(.k-msg-line) .ic { width:13px; height:13px; }
+/* Үздіксіз ағын: карточкалар жоғарыдан бастап өз орнына transform арқылы қойылады */
+html:root[data-ui="pro"] .k-alist.is-live .k-alist-track { top:0; display:block; }
+html:root[data-ui="pro"] .k-alist.is-live .k-alist-item { top:0; }
+html:root[data-ui="pro"] .k-alist.is-live::before { height:6%; }
 /* Қозғалыссыз режим: қарапайым тізім */
 html:root[data-ui="pro"] .k-alist.is-static { height:auto; max-height:none; overflow:visible; }
 html:root[data-ui="pro"] .k-alist.is-static::before,
@@ -564,6 +571,19 @@ html:root[data-ui="pro"][data-theme] body .btn.ghost:hover:not(:disabled) {
 }
 html:root[data-ui="pro"][data-theme] body .btn.ghost:active:not(:disabled) { transform:scale(.9); }
 html:root[data-ui="pro"][data-theme] body .btn.ghost:disabled { border-color:var(--line); }
+
+/* ---------- Жоғарғы жолақ: A782 логотипі (аватар) + Orbitron қарпі ---------- */
+html:root[data-ui="pro"][data-theme] .top .brand { display:inline-flex; align-items:center; gap:11px; }
+html:root[data-ui="pro"][data-theme] #brandMark:has(img) {
+  position:relative; display:block; flex:none; width:40px; height:40px; border-radius:50%; overflow:hidden; background:#000;
+  box-shadow:0 0 0 1px rgb(255 255 255 / .14),0 6px 18px -8px rgb(255 106 26 / .6);
+}
+html:root[data-ui="pro"][data-theme] #brandMark img { position:static; width:100%; height:100%; object-fit:cover; border-radius:50%; background:#000; }
+html:root[data-ui="pro"][data-theme] #brand { font:900 clamp(1.05rem,1.45vw,1.28rem)/1 "Orbitron",var(--display); letter-spacing:.06em; }
+@media (max-width:640px) {
+  html:root[data-ui="pro"][data-theme] #brandMark:has(img) { width:34px; height:34px; }
+  html:root[data-ui="pro"][data-theme] .top .brand { gap:9px; }
+}
 
 /* =====================================================================
    GLASS — ішкі беттер (Ойын чаттары, Гильдиялар, Minecraft, Ұтыс ойындары, Профиль, Стрим…)
@@ -688,6 +708,7 @@ html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-
   box-shadow:inset 0 1px 0 rgb(255 255 255 / .14),0 10px 24px -12px rgb(255 106 26 / .8);
 }
 html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .chat-icon .ic { width:24px; height:24px; stroke-width:1.7; }
+html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .chat-icon.has-logo { background:#0c0c0c; border:1px solid var(--g-line-2); box-shadow:inset 0 1px 0 rgb(255 255 255 / .10),0 12px 26px -14px rgb(0 0 0 / .9); }
 html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .chat-details .channel-avatar { width:48px; height:48px; border-radius:15px; object-fit:cover; box-shadow:0 0 0 1px var(--g-line-2); }
 html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .chat-open {
   position:static; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
@@ -732,6 +753,7 @@ html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-
 html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .gd-games a.on { background:var(--g-acc-fill); border-color:var(--g-acc-line); box-shadow:var(--g-hi); color:var(--ink); }
 html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .gd-gi { width:32px; height:32px; color:var(--g-acc-ink); background:linear-gradient(150deg,rgb(255 106 26 / .26),rgb(255 106 26 / .06)); border:1px solid rgb(255 106 26 / .35); }
 html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .gd-gi .ic { width:17px; height:17px; }
+html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .gd-gi:has(.gd-gi-img) { background:#0c0c0c; border-color:var(--g-line-2); }
 html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .gd-tabs { background:var(--g-soft); border:1px solid var(--g-line); border-radius:999px; padding:4px; box-shadow:var(--g-hi); -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur); }
 html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .gd-tabs a { border-radius:999px; }
 html:root[data-ui="pro"][data-theme] body .pg:not([data-page="home"]):not([data-page="admin"]) .gd-tabs a.on { background:var(--g-acc-fill); color:var(--ink); box-shadow:inset 0 0 0 1px var(--g-acc-line); }
