@@ -620,43 +620,59 @@ td code { font: .78rem var(--mono); overflow-wrap: anywhere; }
 #chancesTotal { margin: 12px 0 8px; font: 600 .85rem var(--mono); }
 #chanceError { color: var(--bad); }
 .auth { width: min(100%,465px); }
-/* Кіру беті ортада: үш тәсіл, әрқайсысының сол жағында өз белгісі */
+/* Кіру беті ортада */
 .auth-head { justify-items: center; text-align: center; }
 .auth-head .lead { margin-inline: auto; }
 .auth.auth-center { width: min(100%,480px); margin-inline: auto; }
 .auth-title { margin: 0 0 18px; text-align: center; font-size: clamp(1.15rem,2vw,1.35rem); }
-.auth-ways { display: grid; gap: 10px; }
-.auth-way { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 14px; border-radius: 14px;
-  border: 1px solid var(--line); background: color-mix(in srgb,var(--raised) 55%,transparent); color: inherit; font: inherit; text-align: start;
-  cursor: pointer; transition: border-color .2s, background-color .2s, transform .15s; }
-.auth-way:hover { border-color: var(--acc); }
-.auth-way:active { transform: scale(.985); }
-.auth-way:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-.auth-way[aria-disabled="true"] { cursor: default; }
-.auth-way[aria-disabled="true"] .way-text, .auth-way[aria-disabled="true"] .way-logo { opacity: .6; }
-.auth-way:disabled { opacity: .6; cursor: progress; }
 .way-logo { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; overflow: hidden; }
-.way-logo .brand-logo { width: 40px; height: 40px; vertical-align: 0; }
-.way-logo-light { background: #fff; }
-.way-logo-light .brand-logo { width: 22px; height: 22px; }
-.way-logo-dark { background: #000; color: #fff; }
-.way-logo-dark .brand-logo { width: 20px; height: 20px; }
 .way-logo-acc { border-radius: 50%; background: var(--acc); color: var(--action-ink,#0a0a0a); }
 .way-logo-acc .ic { width: 20px; height: 20px; }
-.way-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.way-text b { font-weight: 700; }
-.way-text small { color: var(--mute); font-size: .82rem; line-height: 1.35; }
-.way-go { flex: none; display: grid; color: var(--mute); transition: transform .2s; }
-.way-go .ic { width: 18px; height: 18px; }
-.auth-way[aria-expanded="true"] .way-go { transform: rotate(90deg); }
 .auth-form { padding: 6px 4px 10px; }
+/* Email + құпиясөз ортада; астында Telegram | Google бір жолда; ең астында «Кіру» */
+.auth-mail { display: grid; gap: 12px; }
+.auth-mail input { min-height: 50px; }
+.auth-social { display: grid; grid-template-columns: repeat(auto-fit,minmax(0,1fr)); gap: 10px; }
+.auth-soc { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 10px 14px;
+  border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb,var(--raised) 55%,transparent);
+  color: var(--ink); font: 600 .95rem/1.1 var(--fh,inherit); cursor: pointer; transition: border-color .2s, background-color .2s, transform .15s; }
+.auth-soc:hover { border-color: var(--acc); }
+.auth-soc:active { transform: scale(.98); }
+.auth-soc:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.auth-soc[aria-disabled="true"] { cursor: default; }
+.auth-soc[aria-disabled="true"] :is(.soc-logo,.soc-name) { opacity: .6; }
+.auth-soc:disabled { opacity: .6; cursor: progress; }
+/* Екі белгі бірдей: 28px дөңгелек */
+.soc-logo { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; }
+.soc-logo .brand-logo { width: 28px; height: 28px; vertical-align: 0; }
+.soc-google, .soc-apple { background: #fff; }
+.soc-google .brand-logo { width: 17px; height: 17px; }
+.soc-apple { background: #000; color: #fff; box-shadow: inset 0 0 0 1px #ffffff30; }
+.soc-apple .brand-logo { width: 15px; height: 15px; }
+.soc-soon { position: absolute; top: -8px; right: 10px; padding: 2px 7px; border-radius: 999px; font: 600 .62rem/1.3 var(--fh,inherit);
+  letter-spacing: .02em; color: var(--mute); background: var(--panel); border: 1px solid var(--line); }
+.auth-submit { min-height: 50px; margin-top: 2px; font-size: 1rem; }
+.auth-center[data-auth-view="tg"] .auth-mail { display: none; }
+.auth-back { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 4px 2px; border: 0; background: none;
+  color: var(--mute); font: 600 .85rem/1.2 inherit; cursor: pointer; }
+.auth-back .ic { width: 16px; height: 16px; transform: rotate(180deg); }
+.auth-back:hover { color: var(--ink); }
+.auth-form-title { display: flex; align-items: center; gap: 10px; margin: 2px 0 4px; font-weight: 700; }
+.auth-form-title .brand-logo { width: 28px; height: 28px; }
+.auth-guest-wrap { display: grid; justify-items: center; gap: 4px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; }
+.auth-guest { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 0; background: none;
+  color: var(--acc); font: 600 .92rem/1.2 inherit; cursor: pointer; }
+.auth-guest .ic { width: 18px; height: 18px; }
+.auth-guest:hover { text-decoration: underline; text-underline-offset: 4px; }
+.auth-guest:disabled { opacity: .6; cursor: progress; }
+.auth-guest-wrap small { font-size: .78rem; }
 .auth-form[hidden] { display: none; }
 .auth-hint { margin: -2px 4px 0; }
 .guest-note { display: flex; align-items: center; gap: 12px; margin: 18px 22px 0; padding: 12px 14px; border-radius: 14px;
   border: 1px solid color-mix(in srgb,var(--acc) 45%,var(--line)); background: color-mix(in srgb,var(--acc) 8%,transparent); }
 .guest-note p { margin: 0; font-size: .9rem; line-height: 1.45; }
 .guest-note .way-logo { width: 34px; height: 34px; }
-@media (prefers-reduced-motion: reduce) { .auth-way, .way-go { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .auth-soc { transition: none; } }
 /* Google / Apple / Telegram кіру батырмалары: ресми логотиппен, бірден танылсын */
 .brand-logo { width: 20px; height: 20px; flex: none; display: inline-block; vertical-align: -4px; }
 .oidc-list { display: grid; gap: 10px; }
@@ -1655,6 +1671,8 @@ main { padding: clamp(20px, 2.8vw, 44px) var(--gutter) 32px; }
   margin-top: auto; color: var(--accent-text); font-size: .86rem; font-weight: 650;
 }
 .chat-open .ic { width: 16px; height: 16px; }
+.chat-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent); }
+.chat-icon .ic { width: 22px; height: 22px; }
 .chat-open:hover, .chat-open:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
 .home-directory { margin: clamp(26px, 3vw, 44px) 0 28px; gap: 12px; }
 .home-directory > a, :root[data-theme="light"] .home-directory > a {
@@ -2767,7 +2785,7 @@ shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
 coins:'<circle cx="12" cy="12" r="8"/><path d="M9 12h6M12 9v6"/>',
 percent:'<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/>',
 flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/>',
-swords:'<path d="M14 4l6 6-8 8-6-6zM4 20l4-4M6 14l-2 6 6-2"/>',
+swords:'<path d="M4 4l11 11M13 17l4-4M15 15l5 5M20 4L9 15M7 13l4 4M9 15l-5 5"/>',
 gamepad:'<rect x="2" y="7" width="20" height="10" rx="4"/><path d="M7 12h4M9 10v4M15 11h.01M17 13h.01"/>',
 disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/>',
 ext:'<path d="M14 4h6v6M20 4l-9 9M10 6H5v13h13v-5"/>'
@@ -3296,16 +3314,25 @@ function chrome(){
 }
 const footer=()=>`<footer class="rv"><div class="links"><a href="${esc(D.owner.tiktok)}" target="_blank" rel="noopener">TikTok ${esc(D.owner.handle)}</a><a href="${esc(D.owner.telegram)}" target="_blank" rel="noopener">${t("tg")}</a><a href="#giveaways">${t("gw")}</a><a href="#minecraft">${t("mc")}</a><a href="#streams">${t("st")}</a>${VIP_PUBLIC?`<a href="#vip">VIP</a>`:""}</div><span>© 2026 ${esc(brandName())}</span></footer>`;
 
+// Гильдия бетіндегі ойын (slug) → «Ойын чаттары» тізіміндегі сол ойынның иконкасы
+const gameKey=v=>String(v||"").toLowerCase().replace(/[^a-z0-9\u0400-\u04ff]+/g,"");
+function gameIconFor(name,slug){
+  const keys=[gameKey(name),gameKey(slug)].filter(Boolean);
+  const g=(D?.games||[]).find(x=>keys.includes(gameKey(x.name))||keys.includes(gameKey(x.id)));
+  return g&&ICON[g.icon]?g.icon:"";
+}
 function gameCard(game,index){
   const name=esc(game.name);
   const cover=siteArt(game.banner,"chat-cover-img",true);
   const avatar=siteArt(game.avatar,"channel-avatar",true);
+  // Ойын иконкасы: админ жүктеген аватар болса — сол, болмаса админде таңдалған иконка
+  const mark=avatar||`<span class="chat-icon" aria-hidden="true">${ic(ICON[game.icon]?game.icon:"gamepad")}</span>`;
   const open=game.link
     ? `<a class="chat-open" href="${esc(game.link)}" target="_blank" rel="noopener noreferrer" aria-label="${name} — ${t("openChat")}">${t("openChat")} ${ic("ext")}</a>`
     : `<span class="mute">${t("soon")}</span>`;
   return `<article class="chat-card rv" style="--d:${index*45}ms">
     ${cover?`<div class="chat-cover" aria-hidden="true">${cover}</div>`:""}
-    <div class="chat-details">${avatar}<h2>${name}</h2>${open}</div>
+    <div class="chat-details">${mark}<h2>${name}</h2>${open}</div>
   </article>`;
 }
 
@@ -3746,7 +3773,7 @@ function pHomeKit(){
 }
 
 function prizeIcon(kind){
-  return ({tokens:'star',tickets:'ticket',diamonds:'gem',coupon:'tag'})[kind]||'gift';
+  return ({tokens:'star',tickets:'ticket',diamonds:'gem',coupon:'percent'})[kind]||'gift';
 }
 function prizeCard(pr,n){
  return `<div class="reel-prize" data-reel-n="${n}" data-prize-id="${esc(pr.id)}" data-rarity="${esc(pr.rarity||'Common')}"><div class="reel-prize-icon">${ic(prizeIcon(pr.kind))}</div><b>${esc(L(pr.label))}</b><small>${esc(pr.rarity||'Common')}</small></div>`;
@@ -3797,7 +3824,7 @@ function pGw(){
     </div>
     <div class="reel-controls">
       <div class="reel-price-note">${ic('ticket')} <span>${price} ${t('tickets').toLowerCase()} / ${tri('айналдыру','вращение','spin')}</span></div>
-      <button class="btn reel-spin-btn" type="button" id="spinBtn" aria-busy="${SPIN}" ${SPIN||!D.prizes?.length?'disabled':''}>${ic('play')} <span class="reel-spin-label">${t('spin')}</span></button>
+      <button class="btn reel-spin-btn k-shimmer" type="button" id="spinBtn" aria-busy="${SPIN}" ${SPIN||!D.prizes?.length?'disabled':''}><span class="k-shimmer-spark-wrap" aria-hidden="true"><span class="k-shimmer-spark"></span></span>${ic('play')} <span class="reel-spin-label">${t('spin')}</span><span class="k-shimmer-hl" aria-hidden="true"></span><span class="k-shimmer-bd" aria-hidden="true"></span></button>
       ${ME?`<button class="btn ghost reel-daily-btn" type="button" id="daily">${ic('plus')} ${t('daily')}</button>`:`<a href="#me" class="btn ghost reel-daily-btn">${ic('user')} ${t('login_b')}</a>`}
     </div>
     <div class="reel-rules">
@@ -3918,17 +3945,40 @@ function maybeVipReveal(){
       </p>
     </header>
 
-    <section class="glass auth auth-center rv">
-      <h2 class="auth-title">${tri("Кіру тәсілін таңда","Выберите способ входа","Choose how to sign in")}</h2>
-      <div class="auth-ways">
-        <button type="button" class="auth-way" data-auth-way="tg" aria-expanded="false" aria-controls="telegramAuthForm">
-          <span class="way-logo">${LOGO.telegram}</span>
-          <span class="way-text"><b>${tri("Telegram бот","Telegram-бот","Telegram bot")}</b><small>${tri("Боттан алынған жеке кілтпен","По личному ключу из бота","With a personal key from the bot")}</small></span>
-          <span class="way-go">${ic("arrow")}</span>
+    <section class="glass auth auth-center rv" data-auth-view="mail">
+      <h2 class="auth-title">${tri("Аккаунтқа кіру","Вход в аккаунт","Sign in")}</h2>
+      <!-- Ортада email мен құпиясөз, астында бір жолда Telegram (бір шетте) және Google (екінші шетте), ең астында «Кіру» -->
+      <form id="authForm" class="form auth-mail">
+        <input name="email" type="email" autocomplete="username" inputmode="email"
+               spellcheck="false" autocapitalize="off" aria-label="Email"
+               placeholder="Email" required>
+        <input name="password" type="password" autocomplete="current-password"
+               aria-label="${esc(tri("Құпиясөз","Пароль","Password"))}"
+               placeholder="${esc(tri("Құпиясөз","Пароль","Password"))}" required>
+        <div class="auth-social" role="group" aria-label="${esc(tri("Басқа кіру тәсілдері","Другие способы входа","Other ways to sign in"))}">
+          <button type="button" class="auth-soc" data-auth-way="tg" aria-expanded="false" aria-controls="telegramAuthForm">
+            <span class="soc-logo soc-tg">${LOGO.telegram}</span><span class="soc-name">Telegram</span>
+          </button>
+          ${oidcOn("apple")?`<button type="button" class="auth-soc" data-oidc="apple">
+            <span class="soc-logo soc-apple">${LOGO.apple}</span><span class="soc-name">Apple</span>
+          </button>`:""}
+          <button type="button" class="auth-soc" ${oidcOn("google")?'data-oidc="google"':'data-oidc-off="google" aria-disabled="true"'}>
+            <span class="soc-logo soc-google">${LOGO.google}</span><span class="soc-name">Google</span>${oidcOn("google")?"":`<small class="soc-soon">${tri("жақында","скоро","soon")}</small>`}
+          </button>
+        </div>
+        ${oidcOn("google")&&inAppBrowser()?`<p class="mute sm auth-hint">${tri(
+          "Google ішкі браузерде ашылмауы мүмкін: сайтты Safari не Chrome-да аш.",
+          "Google может не открыться во встроенном браузере: откройте сайт в Safari или Chrome.",
+          "Google may not work in this in-app browser: open the site in Safari or Chrome.")}</p>`:""}
+        <button class="btn wide auth-submit" type="submit">
+          ${tri("Кіру","Войти","Sign in")}
         </button>
+      </form>
       <form id="telegramAuthForm"
             class="form auth-form"
             hidden>
+        <button type="button" class="auth-back" data-auth-back>${ic("arrow")} ${tri("Email арқылы кіру","Вход по email","Sign in with email")}</button>
+        <p class="auth-form-title">${LOGO.telegram} ${tri("Telegram бот арқылы кіру","Вход через Telegram-бот","Sign in with the Telegram bot")}</p>
 
         <label class="field">
           Telegram username / ID
@@ -3975,50 +4025,10 @@ function maybeVipReveal(){
         </p>
 
       </form>
-        <button type="button" class="auth-way" ${oidcOn("google")?'data-oidc="google"':'data-oidc-off="google" aria-disabled="true"'}>
-          <span class="way-logo way-logo-light">${LOGO.google}</span>
-          <span class="way-text"><b>Google</b><small>${oidcOn("google")?tri("Google аккаунтымен","Через аккаунт Google","With your Google account"):tri("Жақында қосылады","Скоро появится","Coming soon")}</small></span>
-          <span class="way-go">${ic("arrow")}</span>
-        </button>
-        ${oidcOn("google")&&inAppBrowser()?`<p class="mute sm auth-hint">${tri(
-          "Google ішкі браузерде ашылмауы мүмкін: сайтты Safari не Chrome-да аш.",
-          "Google может не открыться во встроенном браузере: откройте сайт в Safari или Chrome.",
-          "Google may not work in this in-app browser: open the site in Safari or Chrome.")}</p>`:""}
-        ${oidcOn("apple")?`<button type="button" class="auth-way" data-oidc="apple">
-          <span class="way-logo way-logo-dark">${LOGO.apple}</span>
-          <span class="way-text"><b>Apple</b><small>${tri("Apple ID арқылы","Через Apple ID","With Apple ID")}</small></span>
-          <span class="way-go">${ic("arrow")}</span>
-        </button>`:""}
-        <button type="button" class="auth-way" data-guest-login>
-          <span class="way-logo way-logo-acc">${ic("user")}</span>
-          <span class="way-text"><b>${tri("Қонақ ретінде","Как гость","As a guest")}</b><small>${tri("Тіркелусіз. Кейін Telegram не Google байланыстыруға болады","Без регистрации. Позже можно привязать Telegram или Google","No sign-up. Link Telegram or Google later")}</small></span>
-          <span class="way-go">${ic("arrow")}</span>
-        </button>
+      <div class="auth-guest-wrap">
+        <button type="button" class="auth-guest" data-guest-login>${ic("user")} ${tri("Қонақ ретінде кіру","Войти как гость","Continue as a guest")}</button>
+        <small class="mute">${tri("Тіркелусіз. Кейін Telegram не Google байланыстыруға болады","Без регистрации. Позже можно привязать Telegram или Google","No sign-up. Link Telegram or Google later")}</small>
       </div>
-
-      <details style="margin-top:24px">
-        <summary>
-          ${tri(
-            "Бұрынғы аккаунтқа кіру",
-            "Войти в старый аккаунт",
-            "Legacy account login"
-          )}
-        </summary>
-
-        <form id="authForm" class="form">
-          <input name="email" type="email" autocomplete="username" inputmode="email"
-                 spellcheck="false" autocapitalize="off" aria-label="Email"
-                 placeholder="Email" required>
-
-          <input name="password" type="password" autocomplete="current-password"
-                 aria-label="${esc(tri("Құпиясөз","Пароль","Password"))}"
-                 placeholder="Password" required>
-
-          <button class="btn wide" type="submit">
-            ${tri("Кіру","Войти","Sign in")}
-          </button>
-        </form>
-      </details>
     </section>
     ${footer()}`;
   const u=ME, uv=VIP_PUBLIC&&u.vip, tier=uv?premiumTier(u.vip):null;
@@ -6225,14 +6235,22 @@ document.addEventListener("keydown",event=>{
 });
 addEventListener("hashchange",()=>render());
 addEventListener("click",e=>{const b=e.target.closest("[data-oidc]");if(b)startOidc(b.dataset.oidc,b.dataset.link==="1")});
-// Кіру беті: Telegram формасын ашу, өшік Google, қонақ ретінде кіру
+// Кіру беті: Telegram кілт формасы (email формасының орнына), өшік Google, қонақ ретінде кіру
 addEventListener("click",async e=>{
   const way=e.target.closest("[data-auth-way]");
   if(way){
-    const form=document.getElementById(way.getAttribute("aria-controls"));if(!form)return;
-    const open=way.getAttribute("aria-expanded")!=="true";
-    way.setAttribute("aria-expanded",String(open));form.hidden=!open;
-    if(open)form.querySelector("input")?.focus();
+    const box=way.closest(".auth-center"),form=document.getElementById(way.getAttribute("aria-controls"));if(!form||!box)return;
+    box.dataset.authView="tg";way.setAttribute("aria-expanded","true");form.hidden=false;
+    form.querySelector("input")?.focus();
+    return;
+  }
+  const back=e.target.closest("[data-auth-back]");
+  if(back){
+    const box=back.closest(".auth-center");if(!box)return;
+    box.dataset.authView="mail";
+    const form=document.getElementById("telegramAuthForm"),tg=box.querySelector('[data-auth-way="tg"]');
+    if(form)form.hidden=true;
+    tg?.setAttribute("aria-expanded","false");tg?.focus();
     return;
   }
   if(e.target.closest("[data-oidc-off]")){toast(errMsg({code:"oidc_disabled"}),true);return}
@@ -7187,7 +7205,7 @@ function gdHubHtml(){
   if(GD.err&&!games.length)return head+`<div class="gd-state">${gdT.err()}<p><button class="gd-btn" data-gd="reload">${gdT.retry()}</button></p></div>`;
   if(!GD.games)return head+`<div class="gd-skel" style="height:48px;margin-bottom:14px"></div><div class="gd-grid">${"<div class='gd-skel'></div>".repeat(3)}</div>`;
   if(!games.length)return head+`<div class="gd-state">${tri("Ойындар тізімі бос","Список игр пуст","No games yet")}</div>`;
-  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,GD.tab)}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${gdInit(g.name)}</b><span>${esc(g.name)}</span></a>`).join("")}</nav>`;
+  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,GD.tab)}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${(gi=>gi?ic(gi):gdInit(g.name))(gameIconFor(g.name,g.slug))}</b><span>${esc(g.name)}</span></a>`).join("")}</nav>`;
   const tabs=`<div class="gd-tabs" role="tablist">${[["guilds",gdT.title()],["rating",gdT.rating()],["tournaments",gdT.tours()]].map(([k,l])=>`<a role="tab" aria-selected="${GD.tab===k}" class="${GD.tab===k?"on":""}" href="${gdHubHref(game,k)}" data-gd-tab="${k}">${l}</a>`).join("")}</div>`;
   const body=GD.tab==="rating"?gdRatingHtml():GD.tab==="tournaments"?gdToursHtml():gdGuildsHtml(gm);
   return head+sw+`<div class="gd-hubbar"><h2>${esc(gm?.name||"")}</h2>${tabs}</div>`+body;
