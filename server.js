@@ -1646,7 +1646,13 @@ async function adminRoute(req, m, p, body) {
 const html = fs.readFileSync(indexFile);
 const gzip = require("node:zlib").gzipSync(html);
 // Дизайн жүйесінің файлдары: тек осы тізімдегі файлдар (жол сырттан алынбайды), іске қосылғанда жадқа оқылады
-const ASSETS = new Map([["/assets/ui.css", "text/css; charset=utf-8"]].map(([url, type]) => {
+// Тек осы тізімдегі файлдар беріледі (іске қосылғанда жадқа оқылады). kit.* — UI кітапханаларының компоненттері.
+const ASSETS = new Map([
+  ["/assets/ui.css", "text/css; charset=utf-8"],
+  ["/assets/kit.css", "text/css; charset=utf-8"],
+  ["/assets/kit.js", "text/javascript; charset=utf-8"],
+  ["/assets/vendor/rough-notation.js", "text/javascript; charset=utf-8"]
+].map(([url, type]) => {
   const body = fs.readFileSync(path.join(path.dirname(indexFile), url.slice(1)));
   return [url, { type, body, gz: require("node:zlib").gzipSync(body), etag: '"' + crypto.createHash("sha256").update(body).digest("hex").slice(0, 16) + '"' }];
 }));

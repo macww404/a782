@@ -77,6 +77,27 @@ test("дизайн файлдары: тек /assets/ui.css беріледі, б�
   } finally { await s.stop(); }
 });
 
+test("UI kit файлдары: тек тізімдегі kit.css, kit.js, vendor/rough-notation.js беріледі", async () => {
+  const s = await start(workspace());
+  try {
+    for (const [url, type] of [["/assets/kit.css", /^text\/css/], ["/assets/kit.js", /^text\/javascript/], ["/assets/vendor/rough-notation.js", /^text\/javascript/]]) {
+      const r = await fetch(s.base + url);
+      assert.equal(r.status, 200, url);
+      assert.match(r.headers.get("content-type"), type, url);
+      const body = await r.text();
+      assert.ok(body.length > 1000, url);
+      assert.equal((await fetch(s.base + url, { headers: { "If-None-Match": r.headers.get("etag") } })).status, 304, url);
+      assert.equal((await fetch(s.base + url, { method: "POST" })).status, 405, url);
+    }
+    // Лицензия ескертпелері файлдың ішінде қалады
+    assert.match(await (await fetch(s.base + "/assets/kit.js")).text(), /Commons Clause/);
+    assert.match(await (await fetch(s.base + "/assets/vendor/rough-notation.js")).text(), /MIT License/);
+    for (const bad of ["/assets/vendor/", "/assets/vendor/x.js", "/assets/kit.min.js", "/assets/vendor/..%2f..%2fserver.js"]) assert.equal((await fetch(s.base + bad)).status, 404, bad);
+    const html = await (await fetch(s.base + "/")).text();
+    assert.ok(html.includes('href="/assets/kit.css"') && html.includes('src="/assets/kit.js"'));
+  } finally { await s.stop(); }
+});
+
 test("VIP жабық (VIP_PUBLIC жоқ): жаңа сынақ пен тапсырыс 404, басқа функция жұмыс істейді", async () => {
   const s = await start(workspace(), { VIP_PUBLIC: "" });
   try {

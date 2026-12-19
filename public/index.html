@@ -21,7 +21,7 @@ if(saved==="lite"||saved==="auto-lite"||(saved!=="full"&&weak))r.dataset.perf="l
 }catch(e){}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#070818">
+<meta name="theme-color" content="#050505">
 <title>A782 — ойыншылар қауымдастығы</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2646,6 +2646,8 @@ body.calm .pass-turn { transition:none; }
 @media (prefers-reduced-motion:reduce) { .pass-turn { transition:none; } .skip-link { transition:none; } }
 </style>
 <link rel="stylesheet" href="/assets/ui.css">
+<link rel="stylesheet" href="/assets/kit.css">
+<script src="/assets/kit.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Негізгі мазмұнға өту</a>
@@ -3156,7 +3158,7 @@ function applySettings(){
   root.dataset.theme=currentTheme();
   root.dataset.finish=["summit","maple","grove","plum","slate"].includes(S.finish)?S.finish:"summit";
   root.dataset.font=S.font;
-  document.querySelector('meta[name="theme-color"]').content=currentTheme()==="light"?"#eef3ff":"#070818";
+  document.querySelector('meta[name="theme-color"]').content=currentTheme()==="light"?"#eef3ff":document.documentElement.dataset.ui==="pro"?"#050505":"#070818";
   root.dataset.palette=style.palette;
   root.dataset.snow=["off","light","full"].includes(style.snow)?style.snow:"light";
   root.dataset.aurora=style.aurora?"on":"off";
@@ -3322,6 +3324,7 @@ async function hv2Arena(){
 }
 function pHome(){
   if(document.documentElement.dataset.home==="v2"&&document.documentElement.dataset.ui==="pro")return pHomeV2();
+  if(document.documentElement.dataset.ui==="pro")return pHomeKit();
   const ultraHome=!!ME?.vip && (ME.vip.visualTier||ME.vip.tier)==="VIP-ULTRA";
   const giveaways=D.giveaways.filter(g=>!g.winner);
   const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);
@@ -3390,6 +3393,253 @@ function pHome(){
     <p class="mute">${esc(L(D.owner.bio)||t('cp'))}</p>
     <a class="btn" href="${esc(D.owner.telegram)}" target="_blank" rel="noopener" style="margin-top:14px">${ic('send')} ${t('ctg')}</a>
   </section>
+  ${footer()}`;
+}
+
+/* ===================== БАСТЫ БЕТ: UI KIT (data-ui="pro") =====================
+   Компоненттер /assets/kit.js және /assets/kit.css ішінде (React Bits, Magic UI, Eldora UI,
+   Animata, Aceternity, Uiverse — тегін бөліктері). Мұнда тек белгілеу және нақты деректер.
+   Сандар тек сайттағы деректерден: D.* және ашық /api/games* (ойдан сан жоқ). */
+let KIT_DATA=null,KIT_AT=0,KIT_JOB=null;
+const kNum=(n,kind="")=>`<span class="k-sr">${fmt(n)}</span><span data-k-ticker data-value="${Number(n)||0}"${kind?` data-kind="${kind}"`:""} aria-hidden="true">${fmt(n)}</span>`;
+// Magic UI Highlighter: мәтіндегі бірінші сәйкестікті белгілейді (мәтін алдымен esc() арқылы қауіпсіз)
+function kMark(text,words,action=""){
+  let html=esc(text);
+  for(const word of words){
+    const safe=esc(word),i=html.indexOf(safe);
+    if(!word||i<0)continue;
+    html=html.slice(0,i)+`<span data-k-hl${action?` data-action="${action}"`:""}>${safe}</span>`+html.slice(i+safe.length);
+  }
+  return html;
+}
+// Ашық оқу API: ойындар, гильдия мүшелері, рейтинг, турнирлер. 60 с жадта сақталады — бет қайта салынғанда сұраныс қайталанбайды
+function kitHomeData(){
+  if(KIT_DATA&&Date.now()-KIT_AT<60e3)return Promise.resolve(KIT_DATA);
+  if(KIT_JOB)return KIT_JOB;
+  const enc=encodeURIComponent;
+  KIT_JOB=(async()=>{
+    const games=(await api("GET","/api/games")).games||[];
+    GD.games=games;
+    const withGuilds=games.filter(g=>Number(g.guilds)>0);
+    const [lists,ratings,tours]=await Promise.all([
+      Promise.all(withGuilds.map(g=>api("GET",`/api/games/${enc(g.slug)}/guilds`).then(r=>r.guilds||[]).catch(()=>null))),
+      Promise.all(withGuilds.slice(0,6).map(g=>api("GET",`/api/games/${enc(g.slug)}/rating`).then(d=>({g,d})).catch(()=>({g,d:null})))),
+      Promise.all(games.filter(g=>Number(g.tournaments)>0).map(g=>api("GET",`/api/games/${enc(g.slug)}/tournaments`)
+        .then(r=>(r.tournaments||[]).map(x=>({...x,game:g.name}))).catch(()=>[])))
+    ]);
+    const hit=ratings.find(x=>x.d&&(x.d.entries||[]).length)||null;
+    if(hit)GD.rating[hit.g.slug]=hit.d;
+    KIT_DATA={
+      guilds:games.reduce((sum,g)=>sum+(Number(g.guilds)||0),0),
+      tournaments:games.reduce((sum,g)=>sum+(Number(g.tournaments)||0),0),
+      members:lists.some(list=>list===null)?null:lists.flat().reduce((sum,g)=>sum+(Number(g.member_count)||0),0),
+      game:hit?hit.g:null,
+      top:hit?(hit.d.entries||[]).slice(0,3):[],
+      tours:tours.flat().filter(x=>["registration","ongoing"].includes(x.status)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at)).slice(0,3)
+    };
+    KIT_AT=Date.now();
+    return KIT_DATA;
+  })().finally(()=>{KIT_JOB=null});
+  return KIT_JOB;
+}
+async function kitHomeLoad(){
+  const box=document.querySelector(".k-home");
+  if(!box)return;
+  const put=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
+  const stats=document.querySelector(".k-stats");
+  const cell=(key,value)=>{
+    const el=stats?.querySelector(`[data-kstat="${key}"]`);
+    if(!el)return;
+    if(value==null||!Number.isFinite(Number(value))){el.remove();return}
+    el.classList.remove("is-wait");
+    el.querySelector(".k-num").innerHTML=kNum(value,"counter");
+  };
+  try{
+    const data=await kitHomeData();
+    if(!box.isConnected)return;
+    cell("guilds",data.guilds);cell("members",data.members);cell("tournaments",data.tournaments);
+    if(data.game){put("k-top-game",esc(data.game.name));const l=document.getElementById("k-top-link");if(l)l.href=gdHubHref(data.game.slug,"rating");}
+    put("k-top3",data.top.length?data.top.map((e,i)=>{const logo=gdImg(e.logo_url);
+      return `<a class="k-row" href="#guilds/${esc(e.slug)}"><span class="k-rk">${String(Number(e.rank)||i+1).padStart(2,"0")}</span>
+        <span class="k-lg" aria-hidden="true">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:gdInit(e.name)}</span>
+        <b>${esc(e.name)}</b><span class="k-pts">${fmt(Number(e.points)||0)} ${gdT.points()}</span></a>`}).join("")
+      :`<p class="k-empty">${tri("Рейтинг бос","Рейтинг пуст","No rankings yet")}</p>`);
+    put("k-tours",data.tours.length?data.tours.map(x=>`<a class="k-row is-plain" href="#guilds/t/${esc(x.slug)}">
+        <b>${esc(x.title)}<small>${esc(x.game)} · ${gdDate(x.starts_at)} · ${gdTStatus(x.status)}</small></b>
+        <span class="k-pts">${Number(x.approved)||0}${x.max_guilds?"/"+Number(x.max_guilds):""}</span></a>`).join("")
+      :`<p class="k-empty">${tri("Турнир жоқ. Анонсты күт.","Турниров нет. Следи за анонсами.","No tournaments. Watch for announcements.")}</p>`);
+  }catch{
+    if(!box.isConnected)return;
+    ["guilds","members","tournaments"].forEach(k=>cell(k,null));
+    put("k-top3",`<p class="k-empty">${tri("Жүктелмеді. Қайта көр.","Не загрузилось. Повтори.","Failed to load. Retry.")}</p>`);
+    put("k-tours","");
+  }
+  if(stats)stats.dataset.n=String(stats.children.length);
+}
+function pHomeKit(){
+  const ultraHome=!!ME?.vip && (ME.vip.visualTier||ME.vip.tier)==="VIP-ULTRA";
+  const giveaways=D.giveaways.filter(g=>!g.winner);
+  const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);
+  const title=siteCopy("homeTitle",t("htitle")),prefix="A782 — ";
+  const custom=L(siteAppearance().copy?.homeLead);
+  const lead=custom?kMark(custom,["Minecraft"]):kMark(t("hlead"),LANG==="ru"?["чату","Minecraft"]:LANG==="en"?["chat","Minecraft"]:["чатына","Minecraft"]);
+  const all=tri("Барлығын көру","Смотреть все","View all");
+  const head=(eyebrow,h,id,more)=>`<header class="k-sec-head"><div>${eyebrow?`<p class="k-eyebrow">${eyebrow}</p>`:""}<h2 class="k-h2" id="${id}" data-k-blur>${h}</h2></div>${more||""}</header>`;
+  const more=(href,label=all)=>`<a class="k-more" href="${href}">${label} ${ic("arrow")}</a>`;
+  const chats=[...D.games].reverse(); // Animated List: соңғы карточка стектің үстінде, сондықтан тізім керісінше
+  const avatar=(g,cls)=>siteArt(g.avatar,cls,true)||`<span class="${cls}" aria-hidden="true">${esc(String(g.name||"?").slice(0,2).toUpperCase())}</span>`;
+  const stat=(key,icon,label,value,lead=false)=>`<div class="k-stat${lead?" is-lead":""}${value==null?" is-wait":""}"${key?` data-kstat="${key}"`:""}>
+      <span class="k-stat-label">${ic(icon)}${label}</span><span class="k-num">${value==null?"":kNum(value,key?"counter":"")}</span></div>`;
+  const features=[
+    ["#chats","send",t("chats"),tri("Әр ойынның өз Telegram чаты.","У каждой игры свой Telegram-чат.","Every game has its own Telegram chat.")],
+    ["#guilds","shield",tri("Гильдиялар","Гильдии","Guilds"),tri("Гильдия, рейтинг және турнирлер.","Гильдии, рейтинг и турниры.","Guilds, rankings and tournaments.")],
+    ["#minecraft","cube",t("bmc"),tri("Модпактарды тауып, жүктеп ал.","Находи и скачивай модпаки.","Find and download modpacks.")],
+    ["#streams","radio",t("st"),tri("Эфир кестесі және кері санақ.","Расписание эфиров и отсчёт.","Stream schedule and countdown.")],
+    ["#giveaways","gift",t("gw"),tri("Ұтыс ойындары және рулетка.","Розыгрыши и рулетка.","Giveaways and the prize reel.")],
+    ["#store","bag",t("store"),tri("Модпак, оверлей, дизайн, гайд.","Модпаки, оверлеи, дизайн, гайды.","Modpacks, overlays, design, guides.")],
+    ["#me","user",t("me"),tri("Ұтыстарың мен тапсырыстарың.","Твои выигрыши и заказы.","Your wins and orders.")],
+    ["#settings","gear",t("setl"),tri("Тіл, тақырып, анимация.","Язык, тема, анимация.","Language, theme, motion.")]
+  ];
+  const topMods=[...D.modpacks].sort((a,b)=>b.downloads-a.downloads).slice(0,2);
+  queueMicrotask(kitHomeLoad);
+  return `<div class="k-home">
+  <section class="k-hero" aria-labelledby="homeTitle">
+    <div class="k-aurora" aria-hidden="true" data-stops="#FF6A1A,#7A2600,#FF6A1A" data-amplitude="1.1" data-blend=".55" data-height=".42" data-layers="2"></div>
+    <div class="k-hero-copy">
+      <a class="k-badge-link" href="#guilds"><span class="k-badge">
+        <span class="k-badge-light" aria-hidden="true"><svg viewBox="0 0 50 50" fill="none"><g mask="url(#k-ml-mask)"><circle class="k-badge-orb" cx="0" cy="0" r="20" fill="url(#k-ml-grad)"/></g>
+          <defs><mask id="k-ml-mask"><path d="M 69 49.8 h -30 q -3 0 -3 -3 v -13 q 0 -3 -3 -3 h -23 q -3 0 -3 -3 v -13 q 0 -3 -3 -3 h -30" stroke-width="0.6" stroke="white"/></mask>
+          <radialGradient id="k-ml-grad" fx="1"><stop offset="0%" stop-color="#FF6A1A"/><stop offset="20%" stop-color="#FF6A1A"/><stop offset="100%" stop-color="transparent"/></radialGradient></defs></svg></span>
+        <span class="k-badge-dot" aria-hidden="true"><i><i></i></i><b></b></span><span class="k-badge-sep" aria-hidden="true"></span>
+        <span class="k-badge-text">${tri("Қауымдастық · Турнирлер · Рейтинг","Сообщество · Турниры · Рейтинг","Community · Tournaments · Ranking")}</span>${ic("arrow")}
+      </span></a>
+      <h1 id="homeTitle" class="k-title">${title.startsWith(prefix)
+        ?`<span class="k-word" data-k-flip>A782</span> <span class="k-tagline">${esc(title.slice(prefix.length))}</span>`
+        :`<span class="k-tagline">${esc(title)}</span>`}</h1>
+      <p class="k-lead">${lead}</p>
+      <div class="k-actions">
+        <a class="k-shimmer" href="#chats"><span class="k-shimmer-spark-wrap" aria-hidden="true"><span class="k-shimmer-spark"></span></span>
+          <span>${tri("Чатқа кіру","Войти в чат","Join the chat")}</span>${ic("arrow")}<span class="k-shimmer-hl" aria-hidden="true"></span><span class="k-shimmer-bd" aria-hidden="true"></span></a>
+        <a class="k-shiny" href="#minecraft"><span>${ic("cube")}${t("bmc")}${ic("arrow","k-chev")}</span></a>
+      </div>
+    </div>
+  </section>
+
+  <div class="k-marquee-wrap" role="group" aria-label="${t("chats")}">
+    <div class="k-marquee is-pause" style="--duration:38s">${[0,1,2,3].map(n=>`<div class="k-marquee-row"${n?` aria-hidden="true"`:""}>${D.games.map(g=>`<span class="k-mq-word">${esc(g.name)}</span>`).join("")}</div>`).join("")}</div>
+    <div class="k-marquee is-pause is-reverse" style="--duration:46s" aria-hidden="true">${[0,1,2,3].map(()=>`<div class="k-marquee-row" aria-hidden="true">${D.games.map(g=>`<span class="k-mq-card">${avatar(g,"k-ava")}<span><b>${esc(g.name)}</b><small>Telegram</small></span></span>`).join("")}</div>`).join("")}</div>
+  </div>
+
+  ${ultraHome?`<div class="ultra-workspace">${homeVipDesk()}${ultraShelf()}</div>`:""}
+
+  <section class="k-chat" aria-labelledby="k-chat-h">
+    <div class="k-chat-copy">
+      <p class="k-eyebrow">Telegram</p>
+      <h2 class="k-h2" id="k-chat-h" data-k-blur>${t("chats")}</h2>
+      <p class="k-sub-p">${kMark(tri("Әр ойынның өз Telegram чаты бар. Ойыныңды таңда да, сол чатқа қосыл.","У каждой игры свой Telegram-чат. Выбери игру и присоединяйся.","Every game has its own Telegram chat. Pick your game and join."),[tri("Telegram чаты","Telegram-чат","Telegram chat")],"underline")}</p>
+      <div class="k-chat-links">
+        <a class="k-slide" href="#chats"><span class="k-slide-fill" aria-hidden="true">${ic("arrow")}</span><span class="k-slide-text">${t("chooseChat")}</span></a>
+        ${more("#chats")}
+      </div>
+    </div>
+    <div class="k-alist" data-stack-gap="18" data-column-gap="84" data-scale=".03" data-scroll="5" data-stagger=".08">
+      <div class="k-alist-track">${chats.map(g=>`<div class="k-alist-item">${g.link
+        ?`<a class="k-msg" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(g.name)} — ${t("openChat")}">`
+        :`<div class="k-msg">`}
+        ${avatar(g,"k-ava")}<span class="k-msg-body"><span class="k-msg-line"><b>${esc(g.name)}</b><small>Telegram</small></span>
+        <span>${g.link?`${t("openChat")} ${ic("ext")}`:t("soon")}</span></span>${g.link?"</a>":"</div>"}</div>`).join("")||`<p class="k-empty">${t("nores")}</p>`}</div>
+    </div>
+  </section>
+
+  <section aria-labelledby="k-stats-h">
+    ${head(tri("Нақты деректер","Реальные данные","Live data"),tri("Сандармен A782","A782 в цифрах","A782 in numbers"),"k-stats-h")}
+    <div class="k-stats" data-n="7">
+      ${stat("","send",tri("Ойын чаты","Игровых чатов","Game chats"),D.games.length,true)}
+      ${stat("guilds","shield",tri("Гильдия","Гильдий","Guilds"),null)}
+      ${stat("members","users",tri("Гильдия мүшесі","Участников гильдий","Guild members"),null)}
+      ${stat("tournaments","trophy",tri("Турнир","Турниров","Tournaments"),null)}
+      ${stat("","gift",t("sgw"),giveaways.length)}
+      ${stat("","cube",t("smp"),D.modpacks.length)}
+      ${stat("","dl",t("sdl"),downloads)}
+    </div>
+  </section>
+
+  ${ME?.vip?`<a class="home-vip-beacon" href="#me">
+    <span class="home-vip-emblem">${ic("crown")}</span>
+    <span><b class="home-vip-title">${esc(premiumDesign(premiumTier(ME.vip)).title)}</b>
+      <small class="home-vip-sub">${tri("VIP профилін ашу","Открыть VIP-профиль","Open VIP profile")}</small></span>
+    <span class="home-vip-arr">${ic("arrow")}</span>
+  </a>`:""}
+  ${!ultraHome?homeVipDesk():""}
+
+  <section aria-labelledby="k-feat-h">
+    ${head(tri("Қауымдастық","Сообщество","Community"),tri("Мүмкіндіктер","Возможности","Features"),"k-feat-h")}
+    <div class="k-bento">
+      <article class="k-bento-item md-col-2">
+        <div class="k-bento-head"><div class="k-rows" id="k-top3"><div class="k-skel"></div><div class="k-skel"></div><div class="k-skel"></div></div></div>
+        <div class="k-bento-copy">${ic("shield")}<h3><a class="k-stretch" id="k-top-link" href="#guilds">${tri("Гильдиялар мен рейтинг","Гильдии и рейтинг","Guilds and ranking")}</a> <small class="mute" id="k-top-game"></small></h3>
+          <p>${tri("Гильдия құр не қосыл, турнирде ұпай жина. Мұнда — рейтингтің үздік үштігі.","Создай гильдию или вступи, набирай очки в турнирах. Здесь — топ-3 рейтинга.","Create or join a guild and earn points in tournaments. Here is the ranking top three.")}</p></div>
+      </article>
+      <article class="k-bento-item">
+        <div class="k-bento-head"><div class="k-rows" id="k-tours"><div class="k-skel"></div><div class="k-skel"></div></div></div>
+        <div class="k-bento-copy">${ic("trophy")}<h3><a class="k-stretch" href="#guilds">${tri("Турнирлер","Турниры","Tournaments")}</a></h3>
+          <p>${tri("Тіркеу ашық және жүріп жатқан турнирлер.","Открытая регистрация и идущие турниры.","Open registration and live tournaments.")}</p></div>
+      </article>
+      <article class="k-bento-item">
+        <div class="k-bento-head">
+          <span class="k-live-top"><span class="dot ${D.stream.live?"on":""}"></span>${D.stream.live?t("live"):t("next")}</span>
+          <b class="k-live-title">${esc(L(D.stream.title))}</b>
+          <div class="cd" id="cd"></div>
+        </div>
+        <div class="k-bento-copy">${ic("radio")}<h3><a class="k-stretch" href="#streams">${t("st")}</a></h3>
+          <p>${tri("Келесі эфирге дейінгі уақыт.","Время до следующего эфира.","Time until the next stream.")}</p></div>
+      </article>
+      <article class="k-bento-item">
+        <div class="k-bento-head">
+          <div class="k-mc-big"><span class="k-num">${kNum(D.modpacks.length)}</span><span>${t("smp")}</span></div>
+          <div class="k-rows">${topMods.map(m=>`<div class="k-row is-plain"><b>${esc(m.title)}<small>${esc(m.version)} · ${esc(m.loader)}</small></b><span class="k-pts">${fmt(m.downloads)}</span></div>`).join("")}</div>
+        </div>
+        <div class="k-bento-copy">${ic("cube")}<h3><a class="k-stretch" href="#minecraft">${t("bmc")}</a></h3>
+          <p>${tri("Модпактарды тауып, жүктеп ал.","Находи и скачивай модпаки.","Find and download modpacks.")}</p></div>
+      </article>
+      <article class="k-bento-item">
+        <div class="k-bento-head">
+          <div class="k-mc-big"><span class="k-num">${kNum(giveaways.length)}</span><span>${t("sgw")}</span></div>
+          <div class="k-rows">${giveaways.slice(0,2).map(g=>`<div class="k-row is-plain"><b>${esc(L(g.title))}<small>${t("cost")}: ${g.cost} ${t("tickets").toLowerCase()}</small></b><span class="k-pts">${g.participants.length} ${ic("users")}</span></div>`).join("")}</div>
+        </div>
+        <div class="k-bento-copy">${ic("gift")}<h3><a class="k-stretch" href="#giveaways">${t("gw")}</a></h3>
+          <p>${tri("Ұтыс ойындарына қатыс, рулетканы айналдыр.","Участвуй в розыгрышах и крути рулетку.","Enter giveaways and spin the prize reel.")}</p></div>
+      </article>
+    </div>
+  </section>
+
+  <div class="k-split">
+    <section aria-labelledby="k-gw-h">
+      ${head("",t("secgw"),"k-gw-h",more("#giveaways"))}
+      <div class="grid">${giveaways.slice(0,2).map(gwCard).join("")||`<div class="empty">${t("nores")}</div>`}</div>
+    </section>
+    <section aria-labelledby="k-mp-h">
+      ${head("",t("secmp"),"k-mp-h",more("#minecraft"))}
+      <div class="grid">${D.modpacks.slice(0,2).map(mpCard).join("")||`<div class="empty">${t("nores")}</div>`}</div>
+    </section>
+  </div>
+
+  <section aria-labelledby="k-dir-h">
+    ${head("A782",tri("A782 бөлімдері","Разделы A782","A782 sections"),"k-dir-h")}
+    <nav class="k-features" aria-labelledby="k-dir-h">${features.map(([href,icon,name,text])=>`<a class="k-feature" href="${href}">
+      <span class="k-feature-glow" aria-hidden="true"></span>
+      <span class="k-feature-icon">${ic(icon)}</span>
+      <span class="k-feature-title"><span class="k-feature-bar" aria-hidden="true"></span><span>${name}</span></span>
+      <p>${text}</p></a>`).join("")}</nav>
+  </section>
+
+  <section class="k-contact" aria-labelledby="k-ct-h">
+    ${siteArt(D.owner.banner,"owner-cover",true)}
+    ${siteArt(D.owner.avatar,"owner-photo",true)}
+    <div><h2 id="k-ct-h">${t("ct")}</h2><p class="mute">${esc(L(D.owner.bio)||t("cp"))}</p></div>
+    <a class="k-slide" href="${esc(D.owner.telegram)}" target="_blank" rel="noopener"><span class="k-slide-fill" aria-hidden="true">${ic("send")}</span><span class="k-slide-text">${t("ctg")}</span></a>
+  </section>
+  </div>
   ${footer()}`;
 }
 
@@ -3938,7 +4188,7 @@ async function buyVip(id){
  }catch(e){toast(errMsg(e),true)}
 }
 function pSettings(){
-  const sw=(k,l,d)=>`<div class="set"><div><b>${l}</b><small class="mute" style="display:block">${d}</small></div><label class="switch"><input type="checkbox" id="mo" aria-label="${esc(String(l).replace(/<[^>]*>/g,""))}" ${S.motion?"checked":""}><span aria-hidden="true"></span></label></div>`;
+  const sw=(k,l,d)=>`<div class="set"><div><b>${l}</b><small class="mute" style="display:block">${d}</small></div><label class="switch"><input type="checkbox" id="mo" aria-label="${esc(String(l).replace(/<[^>]*>/g,""))}" ${S.motion?"checked":""}><span class="slider" aria-hidden="true"></span></label></div>`;
   return `<header class="ph rv"><h1>${t("setl")}</h1></header>
   <section class="glass rv"><h3>${t("lang")}</h3><div class="seg">${[["kk","Қазақша"],["ru","Русский"],["en","English"]].map(([k,l])=>`<button class="${LANG===k?"on":""}" data-lang="${k}">${l}</button>`).join("")}</div></section>
   <section class="glass rv bl"><h3>${t("theme")}</h3><div class="seg">${[["dark",t("dark")],["light",t("light")]].map(([k,l])=>`<button class="${currentTheme()===k?"on":""}" data-theme="${k}">${l}</button>`).join("")}</div></section>
@@ -3946,13 +4196,14 @@ function pSettings(){
     <fieldset><legend>${tri("Фон түсі","Цвет фона","Background")}</legend><div class="choice-list">${[
       ["summit",tri("Мұзарт","Ледник","Glacier"),"#9fc4b2"],["maple",tri("Үйеңкі","Клён","Maple"),"#af6536"],["grove",tri("Орман","Лес","Forest"),"#638056"],
       ["plum",tri("Алхоры","Слива","Plum"),"#996389"],["slate",tri("Графит","Графит","Graphite"),"#57606f"]
-    ].map(([key,label,chip])=>`<button type="button" data-finish="${key}" aria-pressed="${key===S.finish}"><i aria-hidden="true" style="--chip:${chip}"></i>${label}</button>`).join("")}</div></fieldset>
+    ].map(([key,label,chip])=>[key,label,document.documentElement.dataset.ui==="pro"?({summit:"#FF6A1A",maple:"#ff4d2e",grove:"#3ecf8e",plum:"#c784f0",slate:"#6cb6ff"})[key]:chip]) // жаңа дизайнда бұл — акцент түсі
+    .map(([key,label,chip])=>`<button type="button" data-finish="${key}" aria-pressed="${key===S.finish}"><i aria-hidden="true" style="--chip:${chip}"></i>${label}</button>`).join("")}</div></fieldset>
     <fieldset><legend>${tri("Қаріп","Шрифт","Font")}</legend><div class="choice-list">${[
       ["system",tri("Жүйелік","Системный","System")],["humanist","Trebuchet"],["book","Georgia"],["terminal",tri("Моноқаріп","Моноширинный","Monospace")]
     ].map(([key,label])=>`<button type="button" data-font="${key}" aria-pressed="${key===S.font}">${label}</button>`).join("")}</div></fieldset>
   </section>
   <section class="glass rv bl">${sw("mo",t("motion"),t("motiond"))}</section>
-  <section class="glass rv bl"><div class="set"><div><b>${tri("Жеңіл режим","Лёгкий режим","Lite mode")}</b><small class="mute" style="display:block">${tri("Әлсіз телефондар үшін: бұлдыр фон, қар және үздіксіз анимациялар өшеді. Сайт бәрібір толық жұмыс істейді.","Для слабых телефонов: отключает размытие, снег и бесконечные анимации. Сайт работает полностью.","For slower phones: turns off blur, snow and looping animations. Everything still works.")}</small></div><label class="switch"><input type="checkbox" id="lite" ${document.documentElement.dataset.perf==="lite"?"checked":""}><span></span></label></div></section>
+  <section class="glass rv bl"><div class="set"><div><b>${tri("Жеңіл режим","Лёгкий режим","Lite mode")}</b><small class="mute" style="display:block">${tri("Әлсіз телефондар үшін: бұлдыр фон, қар және үздіксіз анимациялар өшеді. Сайт бәрібір толық жұмыс істейді.","Для слабых телефонов: отключает размытие, снег и бесконечные анимации. Сайт работает полностью.","For slower phones: turns off blur, snow and looping animations. Everything still works.")}</small></div><label class="switch"><input type="checkbox" id="lite" aria-label="${tri("Жеңіл режим","Лёгкий режим","Lite mode")}" ${document.documentElement.dataset.perf==="lite"?"checked":""}><span class="slider" aria-hidden="true"></span></label></div></section>
   <section class="glass rv bl"><div class="set"><b>${tri("Рулетка дыбысы","Звук рулетки","Reel sound")}</b>${reelSoundButton()}</div></section>
   ${ownerView()?`<section class="glass rv bl" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><b>${t("admt")}</b><a class="btn ghost sm" href="#admin">${ic("lock")} ${t("admgo")}</a></section>`:""}
   ${footer()}`;
@@ -4459,6 +4710,7 @@ function formObj(form){
 /* ===================== КОНТЕНТ ЖҮКТЕУ ЖӘНЕ АКЦИЯЛАР ===================== */
 function revealTitleWords(heading){
   if(!heading || !motionEnabled() || !heading.getAnimations) return;
+  if(heading.closest(".k-hero")) return; // UI kit hero: A782 — Magic UI Text 3D Flip (kit.js)
   const walker=document.createTreeWalker(heading,NodeFilter.SHOW_TEXT);
   const runs=[];
   while(walker.nextNode()) runs.push(walker.currentNode);
