@@ -1740,15 +1740,23 @@ const ASSETS = new Map([
   ["/assets/ui.css", "text/css; charset=utf-8"],
   ["/assets/kit.css", "text/css; charset=utf-8"],
   ["/assets/kit.js", "text/javascript; charset=utf-8"],
-  ["/assets/vendor/rough-notation.js", "text/javascript; charset=utf-8"]
+  ["/assets/vendor/rough-notation.js", "text/javascript; charset=utf-8"],
+  // Сайт логотипі (жоғарғы жолақтағы аватар)
+  ["/assets/brand/a782-avatar-96.webp", "image/webp"],
+  ["/assets/brand/a782-avatar-192.webp", "image/webp"],
+  // Ойындардың ресми иконкалары (Google Play беттерінен) — тек ойынды тану үшін, құқығы иелерінде
+  ...["mc", "so2", "coc", "ff", "roblox", "brawl", "blackrussia"].flatMap(id =>
+    [96, 192].map(size => [`/assets/games/${id}-${size}.webp`, "image/webp"]))
 ].map(([url, type]) => {
   const body = fs.readFileSync(path.join(path.dirname(indexFile), url.slice(1)));
-  return [url, { type, body, gz: require("node:zlib").gzipSync(body), etag: '"' + crypto.createHash("sha256").update(body).digest("hex").slice(0, 16) + '"' }];
+  // Сурет онсыз да сығылған — gzip тек мәтін файлдарына
+  const gz = type.startsWith("image/") ? null : require("node:zlib").gzipSync(body);
+  return [url, { type, body, gz, etag: '"' + crypto.createHash("sha256").update(body).digest("hex").slice(0, 16) + '"' }];
 }));
 function serveAsset(req, asset, res) {
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405, {Allow: "GET, HEAD"}); return res.end(); }
   if (req.headers["if-none-match"] === asset.etag) { res.writeHead(304, {ETag: asset.etag}); return res.end(); }
-  const gz = /\bgzip\b/i.test(String(req.headers["accept-encoding"] || ""));
+  const gz = !!asset.gz && /\bgzip\b/i.test(String(req.headers["accept-encoding"] || ""));
   const data = gz ? asset.gz : asset.body;
   res.writeHead(200, {"Content-Type": asset.type, "Content-Length": data.length, "Cache-Control": "no-cache", ETag: asset.etag,
     Vary: "Accept-Encoding", ...(gz ? {"Content-Encoding": "gzip"} : {})});
