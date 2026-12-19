@@ -21,7 +21,7 @@ if(saved==="lite"||saved==="auto-lite"||(saved!=="full"&&weak))r.dataset.perf="l
 }catch(e){}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#070818">
+<meta name="theme-color" content="#050505">
 <title>A782 — ойыншылар қауымдастығы</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -620,6 +620,76 @@ td code { font: .78rem var(--mono); overflow-wrap: anywhere; }
 #chancesTotal { margin: 12px 0 8px; font: 600 .85rem var(--mono); }
 #chanceError { color: var(--bad); }
 .auth { width: min(100%,465px); }
+/* Кіру беті ортада */
+.auth-head { justify-items: center; text-align: center; }
+.auth-head .lead { margin-inline: auto; }
+.auth.auth-center { width: min(100%,480px); margin-inline: auto; }
+.auth-title { margin: 0 0 18px; text-align: center; font-size: clamp(1.15rem,2vw,1.35rem); }
+.way-logo { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; overflow: hidden; }
+.way-logo-acc { border-radius: 50%; background: var(--acc); color: var(--action-ink,#0a0a0a); }
+.way-logo-acc .ic { width: 20px; height: 20px; }
+.auth-form { padding: 6px 4px 10px; }
+/* Email + құпиясөз ортада; астында Telegram | Google бір жолда; ең астында «Кіру» */
+.auth-mail { display: grid; gap: 12px; }
+.auth-mail input { min-height: 50px; }
+.auth-social { display: grid; grid-template-columns: repeat(auto-fit,minmax(0,1fr)); gap: 10px; }
+.auth-soc { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 10px 14px;
+  border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb,var(--raised) 55%,transparent);
+  color: var(--ink); font: 600 .95rem/1.1 var(--fh,inherit); cursor: pointer; transition: border-color .2s, background-color .2s, transform .15s; }
+.auth-soc:hover { border-color: var(--acc); }
+.auth-soc:active { transform: scale(.98); }
+.auth-soc:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.auth-soc[aria-disabled="true"] { cursor: default; }
+.auth-soc[aria-disabled="true"] :is(.soc-logo,.soc-name) { opacity: .6; }
+.auth-soc:disabled { opacity: .6; cursor: progress; }
+/* Екі белгі бірдей: 28px дөңгелек */
+.soc-logo { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; }
+.soc-logo .brand-logo { width: 28px; height: 28px; vertical-align: 0; }
+.soc-google, .soc-apple { background: #fff; }
+.soc-google .brand-logo { width: 17px; height: 17px; }
+.soc-apple { background: #000; color: #fff; box-shadow: inset 0 0 0 1px #ffffff30; }
+.soc-apple .brand-logo { width: 15px; height: 15px; }
+.soc-soon { position: absolute; top: -8px; right: 10px; padding: 2px 7px; border-radius: 999px; font: 600 .62rem/1.3 var(--fh,inherit);
+  letter-spacing: .02em; color: var(--mute); background: var(--panel); border: 1px solid var(--line); }
+.auth-submit { min-height: 50px; margin-top: 2px; font-size: 1rem; }
+.auth-center[data-auth-view="tg"] .auth-mail { display: none; }
+.auth-back { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 4px 2px; border: 0; background: none;
+  color: var(--mute); font: 600 .85rem/1.2 inherit; cursor: pointer; }
+.auth-back .ic { width: 16px; height: 16px; transform: rotate(180deg); }
+.auth-back:hover { color: var(--ink); }
+.auth-form-title { display: flex; align-items: center; gap: 10px; margin: 2px 0 4px; font-weight: 700; }
+.auth-form-title .brand-logo { width: 28px; height: 28px; }
+.auth-guest-wrap { display: grid; justify-items: center; gap: 4px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; }
+.auth-guest { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 0; background: none;
+  color: var(--acc); font: 600 .92rem/1.2 inherit; cursor: pointer; }
+.auth-guest .ic { width: 18px; height: 18px; }
+.auth-guest:hover { text-decoration: underline; text-underline-offset: 4px; }
+.auth-guest:disabled { opacity: .6; cursor: progress; }
+.auth-guest-wrap small { font-size: .78rem; }
+.auth-form[hidden] { display: none; }
+.auth-hint { margin: -2px 4px 0; }
+.guest-note { display: flex; align-items: center; gap: 12px; margin: 18px 22px 0; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb,var(--acc) 45%,var(--line)); background: color-mix(in srgb,var(--acc) 8%,transparent); }
+.guest-note p { margin: 0; font-size: .9rem; line-height: 1.45; }
+.guest-note .way-logo { width: 34px; height: 34px; }
+@media (prefers-reduced-motion: reduce) { .auth-soc { transition: none; } }
+/* Google / Apple / Telegram кіру батырмалары: ресми логотиппен, бірден танылсын */
+.brand-logo { width: 20px; height: 20px; flex: none; display: inline-block; vertical-align: -4px; }
+.oidc-list { display: grid; gap: 10px; }
+.oidc-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 12px 18px;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,.16); font: inherit; font-weight: 600; cursor: pointer;
+  transition: transform .15s ease, filter .15s ease; }
+.oidc-btn:active { transform: scale(.98); }
+.oidc-btn:hover { filter: brightness(1.06); }
+.oidc-btn.google { background: #fff; color: #1f1f1f; border-color: #dadce0; }
+.oidc-btn.apple { background: #000; color: #fff; }
+.oidc-btn.sm { width: auto; min-height: 40px; padding: 8px 14px; }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 20px 0 6px; color: var(--mute, #8a8f98); font-size: 13px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.12); }
+.tg-title { display: flex; align-items: center; gap: 10px; }
+.tg-title .brand-logo { width: 26px; height: 26px; }
+.login-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 22px 22px 0; }
+.login-ways .tag { display: inline-flex; align-items: center; gap: 8px; }
 .icons { display: flex; gap: 6px; flex-wrap: wrap; }
 .prof-banner {
   min-height: 160px;
@@ -1601,6 +1671,11 @@ main { padding: clamp(20px, 2.8vw, 44px) var(--gutter) 32px; }
   margin-top: auto; color: var(--accent-text); font-size: .86rem; font-weight: 650;
 }
 .chat-open .ic { width: 16px; height: 16px; }
+.chat-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent); }
+.chat-icon .ic { width: 22px; height: 22px; }
+.chat-icon.has-logo, .gd-gi:has(.gd-gi-img) { overflow: hidden; padding: 0; background: #0c0c0c; }
+.game-logo { display: block; object-fit: cover; }
+.chat-logo, .gd-gi-img { width: 100%; height: 100%; border-radius: inherit; }
 .chat-open:hover, .chat-open:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
 .home-directory { margin: clamp(26px, 3vw, 44px) 0 28px; gap: 12px; }
 .home-directory > a, :root[data-theme="light"] .home-directory > a {
@@ -2646,6 +2721,11 @@ body.calm .pass-turn { transition:none; }
 @media (prefers-reduced-motion:reduce) { .pass-turn { transition:none; } .skip-link { transition:none; } }
 </style>
 <link rel="stylesheet" href="/assets/ui.css">
+<link rel="stylesheet" href="/assets/kit.css">
+<!-- Басты беттегі үлкен A782 үшін ғана: Science Gothic (SIL OFL), тек «A782» таңбалары жүктеледі -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Science+Gothic:wdth,wght@100,900&text=A782&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@900&display=swap">
+<script src="/assets/kit.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Негізгі мазмұнға өту</a>
@@ -2709,7 +2789,7 @@ shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
 coins:'<circle cx="12" cy="12" r="8"/><path d="M9 12h6M12 9v6"/>',
 percent:'<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/>',
 flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/>',
-swords:'<path d="M14 4l6 6-8 8-6-6zM4 20l4-4M6 14l-2 6 6-2"/>',
+swords:'<path d="M4 4l11 11M13 17l4-4M15 15l5 5M20 4L9 15M7 13l4 4M9 15l-5 5"/>',
 gamepad:'<rect x="2" y="7" width="20" height="10" rx="4"/><path d="M7 12h4M9 10v4M15 11h.01M17 13h.01"/>',
 disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/>',
 ext:'<path d="M14 4h6v6M20 4l-9 9M10 6H5v13h13v-5"/>'
@@ -2864,9 +2944,9 @@ export:"Export (JSON)",imp:"Import (JSON)",rall:"Reset everything",confirm:"Dele
 ordsmall:"Order",nousers:"No users",pidh:"The file link should be from GitHub Releases or Google Drive."}
 };
 const E={
-kk:{generic:"Қате орын алды",login_required:"Алдымен кіріңіз",admin_required:"Админ кіруі керек",bad_login:"Email немесе құпиясөз қате",exists:"Бұл email тіркелген",invalid:"Деректер дұрыс емес",no_tickets:"Билет жеткіліксіз",daily_done:"Бүгін алынған",ended:"Розыгрыш аяқталған",already:"Сіз қатысып қойғансыз",not_enough:"Токен жеткіліксіз",empty_cart:"Себет бос",receipt_required:"Чек коды керек",not_found:"Табылмады",title_required:"Атауы керек",no_participants:"Қатысушылар жоқ",too_large:"Деректер тым үлкен",upstream:"Modrinth жауап бермеуде",bad_pin:"PIN қате",too_many:"Тым көп әрекет, 15 минуттан кейін көріңіз"},
-ru:{generic:"Произошла ошибка",login_required:"Сначала войдите",admin_required:"Нужен вход админа",bad_login:"Неверный email или пароль",exists:"Этот email уже зарегистрирован",invalid:"Неверные данные",no_tickets:"Недостаточно билетов",daily_done:"Уже получено сегодня",ended:"Розыгрыш завершён",already:"Вы уже участвуете",not_enough:"Недостаточно токенов",empty_cart:"Корзина пуста",receipt_required:"Нужен код чека",not_found:"Не найдено",title_required:"Нужно название",no_participants:"Участников нет",too_large:"Данные слишком большие",upstream:"Modrinth не отвечает",bad_pin:"Неверный PIN",too_many:"Слишком много попыток, попробуйте через 15 минут"},
-en:{generic:"Something went wrong",login_required:"Please log in first",admin_required:"Admin login required",bad_login:"Wrong email or password",exists:"This email is already registered",invalid:"Invalid data",no_tickets:"Not enough tickets",daily_done:"Already claimed today",ended:"Giveaway ended",already:"You already joined",not_enough:"Not enough tokens",empty_cart:"Cart is empty",receipt_required:"Receipt code is required",not_found:"Not found",title_required:"Title is required",no_participants:"No participants",too_large:"Data is too large",upstream:"Modrinth is not responding",bad_pin:"Wrong PIN",too_many:"Too many attempts, try again in 15 minutes"}
+kk:{guest_limited:"Қонақ аккаунтта бұл жабық: профильден Telegram не Google байланыстыр",oidc_already_linked:"Бұл Google/Apple аккаунты басқа профильге байланған",account_already_linked:"Бұл профильге басқа аккаунт байланған",email_account_exists:"Бұл поштамен аккаунт бар. Алдымен сонымен кіріп, профильден байланыстыр",invalid_oidc_token:"Кіру расталмады, қайта көр",oidc_unavailable:"Кіру қызметі жауап бермеді, сәлден соң көр",oidc_disabled:"Бұл кіру жолы әзірге өшірулі",generic:"Қате орын алды",login_required:"Алдымен кіріңіз",admin_required:"Админ кіруі керек",bad_login:"Email немесе құпиясөз қате",exists:"Бұл email тіркелген",invalid:"Деректер дұрыс емес",no_tickets:"Билет жеткіліксіз",daily_done:"Бүгін алынған",ended:"Розыгрыш аяқталған",already:"Сіз қатысып қойғансыз",not_enough:"Токен жеткіліксіз",empty_cart:"Себет бос",receipt_required:"Чек коды керек",not_found:"Табылмады",title_required:"Атауы керек",no_participants:"Қатысушылар жоқ",too_large:"Деректер тым үлкен",upstream:"Modrinth жауап бермеуде",bad_pin:"PIN қате",too_many:"Тым көп әрекет, 15 минуттан кейін көріңіз"},
+ru:{guest_limited:"Недоступно для гостя: привяжите Telegram или Google в профиле",oidc_already_linked:"Этот аккаунт Google/Apple привязан к другому профилю",account_already_linked:"К этому профилю уже привязан другой аккаунт",email_account_exists:"Аккаунт с этой почтой уже есть. Войдите в него и привяжите в профиле",invalid_oidc_token:"Вход не подтверждён, попробуйте снова",oidc_unavailable:"Сервис входа не ответил, попробуйте позже",oidc_disabled:"Этот способ входа пока выключен",generic:"Произошла ошибка",login_required:"Сначала войдите",admin_required:"Нужен вход админа",bad_login:"Неверный email или пароль",exists:"Этот email уже зарегистрирован",invalid:"Неверные данные",no_tickets:"Недостаточно билетов",daily_done:"Уже получено сегодня",ended:"Розыгрыш завершён",already:"Вы уже участвуете",not_enough:"Недостаточно токенов",empty_cart:"Корзина пуста",receipt_required:"Нужен код чека",not_found:"Не найдено",title_required:"Нужно название",no_participants:"Участников нет",too_large:"Данные слишком большие",upstream:"Modrinth не отвечает",bad_pin:"Неверный PIN",too_many:"Слишком много попыток, попробуйте через 15 минут"},
+en:{guest_limited:"Not available for guests: link Telegram or Google in your profile",oidc_already_linked:"This Google/Apple account is linked to another profile",account_already_linked:"Another account is already linked to this profile",email_account_exists:"An account with this email exists. Sign in to it and link from your profile",invalid_oidc_token:"Sign-in was not confirmed, try again",oidc_unavailable:"Sign-in service did not respond, try later",oidc_disabled:"This sign-in option is off for now",generic:"Something went wrong",login_required:"Please log in first",admin_required:"Admin login required",bad_login:"Wrong email or password",exists:"This email is already registered",invalid:"Invalid data",no_tickets:"Not enough tickets",daily_done:"Already claimed today",ended:"Giveaway ended",already:"You already joined",not_enough:"Not enough tokens",empty_cart:"Cart is empty",receipt_required:"Receipt code is required",not_found:"Not found",title_required:"Title is required",no_participants:"No participants",too_large:"Data is too large",upstream:"Modrinth is not responding",bad_pin:"Wrong PIN",too_many:"Too many attempts, try again in 15 minutes"}
 };
 // Carry over presentation preferences from the public design preview.
 for (const key of ["lang", "font", "finish", "theme", "motion", "reel-sound", "cart"]) {
@@ -2943,6 +3023,52 @@ const prodOf=id=>D.products.find(p=>p.id===id);
 const cartTotal=()=>cart.reduce((s,i)=>{const p=prodOf(i.id);return s+(p?p.price*i.qty:0)},0);
 const catName=c=>({pack:t("cat1"),over:t("cat2"),design:t("cat3"),guide:t("cat4")})[c]||"";
 
+
+// БРЕНД ЛОГОТИПТЕРІ (ресми түстерімен)
+const LOGO={
+google:`<svg class="brand-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`,
+telegram:`<svg class="brand-logo" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="120" fill="#2AABEE"/><path fill="#fff" d="M54.3 118.8c35-15.2 58.3-25.3 70-30.2 33.3-13.9 40.3-16.3 44.8-16.4 1 0 3.2.2 4.7 1.4 1.2 1 1.5 2.3 1.7 3.3s.4 3.1.2 4.7c-1.8 19-9.6 65.1-13.6 86.3-1.7 9-5 12-8.2 12.3-7 .6-12.3-4.6-19-9-10.6-6.9-16.5-11.2-26.8-18-11.9-7.8-4.2-12.1 2.6-19.1 1.8-1.8 32.5-29.8 33.1-32.3.1-.3.1-1.5-.6-2.1-.7-.6-1.7-.4-2.5-.2-1.1.2-17.9 11.4-50.6 33.5-4.8 3.3-9.1 4.9-13 4.8-4.3-.1-12.5-2.4-18.7-4.4-7.5-2.4-13.5-3.7-13-7.9.3-2.2 3.3-4.4 8.9-6.7z"/></svg>`,
+apple:`<svg class="brand-logo" viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>`
+};
+
+// GOOGLE / APPLE АРҚЫЛЫ КІРУ
+// 1) Батырма басылғанда кездейсоқ state мен nonce жасап, сақтап қоямыз да, Google/Apple бетіне жібереміз.
+// 2) Олар ойыншыны сайтқа "#id_token=..." деген сілтемемен қайтарады.
+// 3) state сәйкес келсе, токенді серверге береміз; сервер оның қолтаңбасын тексеріп, сессия ашады.
+const OIDC_URL={google:"https://accounts.google.com/o/oauth2/v2/auth",apple:"https://appleid.apple.com/auth/authorize"};
+const oidcOn=p=>!!D?.auth?.[p];
+const randHex=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");
+function oidcButton(provider,link){
+  if(!oidcOn(provider))return "";
+  const label=provider==="google"
+    ?(link?tri("Google байланыстыру","Привязать Google","Link Google"):tri("Google арқылы кіру","Войти через Google","Sign in with Google"))
+    :(link?tri("Apple байланыстыру","Привязать Apple","Link Apple"):tri("Apple арқылы кіру","Войти через Apple","Sign in with Apple"));
+  return `<button type="button" class="oidc-btn ${provider}${link?" sm":""}" data-oidc="${provider}"${link?' data-link="1"':""}>${LOGO[provider]}<span>${label}</span></button>`;
+}
+// Telegram/Instagram/TikTok ішіндегі браузерде Google кіруге рұқсат бермейді
+const inAppBrowser=()=>/Telegram|Instagram|FBAN|FBAV|musical_ly|TikTok|BytedanceWebview/i.test(navigator.userAgent);
+function startOidc(provider,link){
+  if(!oidcOn(provider))return;
+  const state=randHex(), nonce=randHex();
+  sessionStorage.setItem("a782-oidc",JSON.stringify({provider,state,nonce,link:!!link,at:Date.now()}));
+  const q=new URLSearchParams({client_id:D.auth[provider],redirect_uri:location.origin+"/",state,nonce});
+  if(provider==="google"){q.set("response_type","id_token");q.set("scope","openid email profile");q.set("prompt","select_account")}
+  else{q.set("response_type","code id_token");q.set("response_mode","fragment")}
+  location.assign(OIDC_URL[provider]+"?"+q);
+}
+// Google/Apple-дан қайтқанда сілтемедегі токенді алып, адрес жолынан бірден өшіреміз
+function takeOidcReturn(){
+  const h=location.hash.slice(1);
+  if(!/(^|&)state=/.test(h)||!/(^|&)(id_token|error)=/.test(h))return null;
+  const q=new URLSearchParams(h);
+  let saved=null;try{saved=JSON.parse(sessionStorage.getItem("a782-oidc")||"null")}catch{}
+  sessionStorage.removeItem("a782-oidc");
+  history.replaceState(null,"",location.pathname+location.search+"#me");
+  if(!saved||saved.state!==q.get("state")||Date.now()-saved.at>15*60e3)return {error:"invalid_oidc_token"};
+  const err=q.get("error");
+  if(err)return {error:/access_denied|user_cancelled/.test(err)?"cancelled":"invalid_oidc_token"};
+  return {provider:saved.provider,idToken:q.get("id_token")||"",nonce:saved.nonce,link:saved.link};
+}
 
 async function api(method, path, body, admin) {
   const headers = {"Content-Type":"application/json"};
@@ -3156,7 +3282,7 @@ function applySettings(){
   root.dataset.theme=currentTheme();
   root.dataset.finish=["summit","maple","grove","plum","slate"].includes(S.finish)?S.finish:"summit";
   root.dataset.font=S.font;
-  document.querySelector('meta[name="theme-color"]').content=currentTheme()==="light"?"#eef3ff":"#070818";
+  document.querySelector('meta[name="theme-color"]').content=currentTheme()==="light"?"#eef3ff":document.documentElement.dataset.ui==="pro"?"#050505":"#070818";
   root.dataset.palette=style.palette;
   root.dataset.snow=["off","light","full"].includes(style.snow)?style.snow:"light";
   root.dataset.aurora=style.aurora?"on":"off";
@@ -3170,7 +3296,9 @@ function applySettings(){
 function chrome(){
   const brand=brandName(), appearance=siteAppearance();
   $("#brand").textContent=brand;
-  $("#brandMark").innerHTML=siteArt(appearance.logoImage,"brand-image") || (appearance.logoText && appearance.logoText!=="A" ? esc(appearance.logoText) : "");
+  // Логотип: админде жүктелген сурет → админде жазылған белгі → әдепкі A782 аватары
+  $("#brandMark").innerHTML=siteArt(appearance.logoImage,"brand-image") || (appearance.logoText && appearance.logoText!=="A" ? esc(appearance.logoText) : "")
+    || `<img class="brand-image brand-avatar" src="/assets/brand/a782-avatar-96.webp" srcset="/assets/brand/a782-avatar-96.webp 1x, /assets/brand/a782-avatar-192.webp 2x" width="40" height="40" alt="" decoding="async">`;
   $("#splash b").textContent=brand;
   $("#sheet").setAttribute("aria-label",brand);
   $("#dnav").setAttribute("aria-label",brand);
@@ -3192,16 +3320,39 @@ function chrome(){
 }
 const footer=()=>`<footer class="rv"><div class="links"><a href="${esc(D.owner.tiktok)}" target="_blank" rel="noopener">TikTok ${esc(D.owner.handle)}</a><a href="${esc(D.owner.telegram)}" target="_blank" rel="noopener">${t("tg")}</a><a href="#giveaways">${t("gw")}</a><a href="#minecraft">${t("mc")}</a><a href="#streams">${t("st")}</a>${VIP_PUBLIC?`<a href="#vip">VIP</a>`:""}</div><span>© 2026 ${esc(brandName())}</span></footer>`;
 
+// Гильдия бетіндегі ойын (slug) → «Ойын чаттары» тізіміндегі сол ойынның иконкасы
+const gameKey=v=>String(v||"").toLowerCase().replace(/[^a-z0-9\u0400-\u04ff]+/g,"");
+function gameIconFor(name,slug){
+  const keys=[gameKey(name),gameKey(slug)].filter(Boolean);
+  const g=(D?.games||[]).find(x=>keys.includes(gameKey(x.name))||keys.includes(gameKey(x.id)));
+  return g&&ICON[g.icon]?g.icon:"";
+}
+// Ойындардың ресми иконкалары (Google Play беттерінен, /assets/games/). Құқығы ойын иелерінде, тек ойынды тану үшін.
+// id немесе атауы бойынша табылады: админ ойынның id-ін өзгертсе де атауы арқылы табылады.
+const GAME_LOGOS={mc:"mc",minecraft:"mc",so2:"so2",standoff2:"so2",standoff:"so2",coc:"coc",clashofclans:"coc",ff:"ff",freefire:"ff",
+  roblox:"roblox",brawl:"brawl",brawlstars:"brawl",blackrussia:"blackrussia"};
+function gameLogoId(...vals){
+  for(const v of vals){ const k=gameKey(v); if(k&&Object.hasOwn(GAME_LOGOS,k)) return GAME_LOGOS[k]; }
+  const keys=vals.map(gameKey).filter(Boolean);
+  const g=(D?.games||[]).find(x=>keys.includes(gameKey(x.name))||keys.includes(gameKey(x.id)));
+  return g?(GAME_LOGOS[gameKey(g.id)]||GAME_LOGOS[gameKey(g.name)]||""):"";
+}
+function gameLogo(id,cls,size=48){
+  return id?`<img class="${cls} game-logo" src="/assets/games/${id}-96.webp" srcset="/assets/games/${id}-96.webp 1x, /assets/games/${id}-192.webp 2x" width="${size}" height="${size}" alt="" loading="lazy" decoding="async" onerror="this.hidden=true">`:"";
+}
 function gameCard(game,index){
   const name=esc(game.name);
   const cover=siteArt(game.banner,"chat-cover-img",true);
   const avatar=siteArt(game.avatar,"channel-avatar",true);
+  // Ойын иконкасы: админ жүктеген аватар → ойынның ресми иконкасы → админде таңдалған белгіше
+  const logo=gameLogoId(game.id,game.name);
+  const mark=avatar||`<span class="chat-icon${logo?" has-logo":""}" aria-hidden="true">${logo?gameLogo(logo,"chat-logo"):ic(ICON[game.icon]?game.icon:"gamepad")}</span>`;
   const open=game.link
     ? `<a class="chat-open" href="${esc(game.link)}" target="_blank" rel="noopener noreferrer" aria-label="${name} — ${t("openChat")}">${t("openChat")} ${ic("ext")}</a>`
     : `<span class="mute">${t("soon")}</span>`;
   return `<article class="chat-card rv" style="--d:${index*45}ms">
     ${cover?`<div class="chat-cover" aria-hidden="true">${cover}</div>`:""}
-    <div class="chat-details">${avatar}<h2>${name}</h2>${open}</div>
+    <div class="chat-details">${mark}<h2>${name}</h2>${open}</div>
   </article>`;
 }
 
@@ -3322,6 +3473,7 @@ async function hv2Arena(){
 }
 function pHome(){
   if(document.documentElement.dataset.home==="v2"&&document.documentElement.dataset.ui==="pro")return pHomeV2();
+  if(document.documentElement.dataset.ui==="pro")return pHomeKit();
   const ultraHome=!!ME?.vip && (ME.vip.visualTier||ME.vip.tier)==="VIP-ULTRA";
   const giveaways=D.giveaways.filter(g=>!g.winner);
   const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);
@@ -3393,8 +3545,255 @@ function pHome(){
   ${footer()}`;
 }
 
+/* ===================== БАСТЫ БЕТ: UI KIT (data-ui="pro") =====================
+   Компоненттер /assets/kit.js және /assets/kit.css ішінде (React Bits, Magic UI, Eldora UI,
+   Animata, Aceternity, Uiverse — тегін бөліктері). Мұнда тек белгілеу және нақты деректер.
+   Сандар тек сайттағы деректерден: D.* және ашық /api/games* (ойдан сан жоқ). */
+let KIT_DATA=null,KIT_AT=0,KIT_JOB=null;
+const kNum=(n,kind="")=>`<span class="k-sr">${fmt(n)}</span><span data-k-ticker data-value="${Number(n)||0}"${kind?` data-kind="${kind}"`:""} aria-hidden="true">${fmt(n)}</span>`;
+// Magic UI Highlighter: мәтіндегі бірінші сәйкестікті белгілейді (мәтін алдымен esc() арқылы қауіпсіз)
+function kMark(text,words,action=""){
+  let html=esc(text);
+  for(const word of words){
+    const safe=esc(word),i=html.indexOf(safe);
+    if(!word||i<0)continue;
+    html=html.slice(0,i)+`<span data-k-hl${action?` data-action="${action}"`:""}>${safe}</span>`+html.slice(i+safe.length);
+  }
+  return html;
+}
+// Ашық оқу API: ойындар, гильдия мүшелері, рейтинг, турнирлер. 60 с жадта сақталады — бет қайта салынғанда сұраныс қайталанбайды
+function kitHomeData(){
+  if(KIT_DATA&&Date.now()-KIT_AT<60e3)return Promise.resolve(KIT_DATA);
+  if(KIT_JOB)return KIT_JOB;
+  const enc=encodeURIComponent;
+  KIT_JOB=(async()=>{
+    const games=(await api("GET","/api/games")).games||[];
+    GD.games=games;
+    const withGuilds=games.filter(g=>Number(g.guilds)>0);
+    const [lists,ratings,tours]=await Promise.all([
+      Promise.all(withGuilds.map(g=>api("GET",`/api/games/${enc(g.slug)}/guilds`).then(r=>r.guilds||[]).catch(()=>null))),
+      Promise.all(withGuilds.slice(0,6).map(g=>api("GET",`/api/games/${enc(g.slug)}/rating`).then(d=>({g,d})).catch(()=>({g,d:null})))),
+      Promise.all(games.filter(g=>Number(g.tournaments)>0).map(g=>api("GET",`/api/games/${enc(g.slug)}/tournaments`)
+        .then(r=>(r.tournaments||[]).map(x=>({...x,game:g.name}))).catch(()=>[])))
+    ]);
+    const hit=ratings.find(x=>x.d&&(x.d.entries||[]).length)||null;
+    if(hit)GD.rating[hit.g.slug]=hit.d;
+    KIT_DATA={
+      guilds:games.reduce((sum,g)=>sum+(Number(g.guilds)||0),0),
+      tournaments:games.reduce((sum,g)=>sum+(Number(g.tournaments)||0),0),
+      members:lists.some(list=>list===null)?null:lists.flat().reduce((sum,g)=>sum+(Number(g.member_count)||0),0),
+      game:hit?hit.g:null,
+      top:hit?(hit.d.entries||[]).slice(0,3):[],
+      tours:tours.flat().filter(x=>["registration","ongoing"].includes(x.status)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at)).slice(0,3)
+    };
+    KIT_AT=Date.now();
+    return KIT_DATA;
+  })().finally(()=>{KIT_JOB=null});
+  return KIT_JOB;
+}
+async function kitHomeLoad(){
+  const box=document.querySelector(".k-home");
+  if(!box)return;
+  const put=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
+  const stats=document.querySelector(".k-stats");
+  const cell=(key,value)=>{
+    const el=stats?.querySelector(`[data-kstat="${key}"]`);
+    if(!el)return;
+    if(value==null||!Number.isFinite(Number(value))){el.remove();return}
+    el.classList.remove("is-wait");
+    el.querySelector(".k-num").innerHTML=kNum(value,"counter");
+  };
+  try{
+    const data=await kitHomeData();
+    if(!box.isConnected)return;
+    cell("guilds",data.guilds);cell("members",data.members);cell("tournaments",data.tournaments);
+    if(data.game){put("k-top-game",esc(data.game.name));const l=document.getElementById("k-top-link");if(l)l.href=gdHubHref(data.game.slug,"rating");}
+    put("k-top3",data.top.length?data.top.map((e,i)=>{const logo=gdImg(e.logo_url);
+      return `<a class="k-row" href="#guilds/${esc(e.slug)}"><span class="k-rk">${String(Number(e.rank)||i+1).padStart(2,"0")}</span>
+        <span class="k-lg" aria-hidden="true">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:gdInit(e.name)}</span>
+        <b>${esc(e.name)}</b><span class="k-pts">${fmt(Number(e.points)||0)} ${gdT.points()}</span></a>`}).join("")
+      :`<p class="k-empty">${tri("Рейтинг бос","Рейтинг пуст","No rankings yet")}</p>`);
+    put("k-tours",data.tours.length?data.tours.map(x=>`<a class="k-row is-plain" href="#guilds/t/${esc(x.slug)}">
+        <b>${esc(x.title)}<small>${esc(x.game)} · ${gdDate(x.starts_at)} · ${gdTStatus(x.status)}</small></b>
+        <span class="k-pts">${Number(x.approved)||0}${x.max_guilds?"/"+Number(x.max_guilds):""}</span></a>`).join("")
+      :`<p class="k-empty">${tri("Турнир жоқ. Анонсты күт.","Турниров нет. Следи за анонсами.","No tournaments. Watch for announcements.")}</p>`);
+  }catch{
+    if(!box.isConnected)return;
+    ["guilds","members","tournaments"].forEach(k=>cell(k,null));
+    put("k-top3",`<p class="k-empty">${tri("Жүктелмеді. Қайта көр.","Не загрузилось. Повтори.","Failed to load. Retry.")}</p>`);
+    put("k-tours","");
+  }
+  if(stats)stats.dataset.n=String(stats.children.length);
+}
+function pHomeKit(){
+  const ultraHome=!!ME?.vip && (ME.vip.visualTier||ME.vip.tier)==="VIP-ULTRA";
+  const giveaways=D.giveaways.filter(g=>!g.winner);
+  const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);
+  const title=siteCopy("homeTitle",t("htitle")),prefix="A782 — ";
+  const custom=L(siteAppearance().copy?.homeLead);
+  const lead=custom?kMark(custom,["Minecraft"]):kMark(t("hlead"),LANG==="ru"?["чату","Minecraft"]:LANG==="en"?["chat","Minecraft"]:["чатына","Minecraft"]);
+  const all=tri("Барлығын көру","Смотреть все","View all");
+  const head=(eyebrow,h,id,more)=>`<header class="k-sec-head"><div>${eyebrow?`<p class="k-eyebrow">${eyebrow}</p>`:""}<h2 class="k-h2" id="${id}" data-k-blur>${h}</h2></div>${more||""}</header>`;
+  const more=(href,label=all)=>`<a class="k-more" href="${href}">${label} ${ic("arrow")}</a>`;
+  const chats=[...D.games].reverse(); // Animated List: соңғы карточка стектің үстінде, сондықтан тізім керісінше
+  const avatar=(g,cls)=>siteArt(g.avatar,cls,true)||gameLogo(gameLogoId(g.id,g.name),cls,40)||`<span class="${cls}" aria-hidden="true">${esc(String(g.name||"?").slice(0,2).toUpperCase())}</span>`;
+  const stat=(key,icon,label,value,lead=false)=>`<div class="k-stat${lead?" is-lead":""}${value==null?" is-wait":""}"${key?` data-kstat="${key}"`:""}>
+      <span class="k-stat-label">${ic(icon)}${label}</span><span class="k-num">${value==null?"":kNum(value,key?"counter":"")}</span></div>`;
+  const features=[
+    ["#chats","send",t("chats"),tri("Әр ойынның өз Telegram чаты.","У каждой игры свой Telegram-чат.","Every game has its own Telegram chat.")],
+    ["#guilds","shield",tri("Гильдиялар","Гильдии","Guilds"),tri("Гильдия, рейтинг және турнирлер.","Гильдии, рейтинг и турниры.","Guilds, rankings and tournaments.")],
+    ["#minecraft","cube",t("bmc"),tri("Модпактарды тауып, жүктеп ал.","Находи и скачивай модпаки.","Find and download modpacks.")],
+    ["#streams","radio",t("st"),tri("Эфир кестесі және кері санақ.","Расписание эфиров и отсчёт.","Stream schedule and countdown.")],
+    ["#giveaways","gift",t("gw"),tri("Ұтыс ойындары және рулетка.","Розыгрыши и рулетка.","Giveaways and the prize reel.")],
+    ["#store","bag",t("store"),tri("Модпак, оверлей, дизайн, гайд.","Модпаки, оверлеи, дизайн, гайды.","Modpacks, overlays, design, guides.")],
+    ["#me","user",t("me"),tri("Ұтыстарың мен тапсырыстарың.","Твои выигрыши и заказы.","Your wins and orders.")],
+    ["#settings","gear",t("setl"),tri("Тіл, тақырып, анимация.","Язык, тема, анимация.","Language, theme, motion.")]
+  ];
+  const topMods=[...D.modpacks].sort((a,b)=>b.downloads-a.downloads).slice(0,2);
+  queueMicrotask(kitHomeLoad);
+  return `<div class="k-home">
+  <section class="k-hero" aria-labelledby="homeTitle">
+    <div class="k-aurora" aria-hidden="true" data-stops="#FF6A1A,#7A2600,#FF6A1A" data-amplitude="1.1" data-blend=".55" data-height=".42" data-layers="2"></div>
+    <div class="k-hero-copy">
+      <a class="k-badge-link" href="#guilds"><span class="k-badge">
+        <span class="k-badge-light" aria-hidden="true"><svg viewBox="0 0 50 50" fill="none"><g mask="url(#k-ml-mask)"><circle class="k-badge-orb" cx="0" cy="0" r="20" fill="url(#k-ml-grad)"/></g>
+          <defs><mask id="k-ml-mask"><path d="M 69 49.8 h -30 q -3 0 -3 -3 v -13 q 0 -3 -3 -3 h -23 q -3 0 -3 -3 v -13 q 0 -3 -3 -3 h -30" stroke-width="0.6" stroke="white"/></mask>
+          <radialGradient id="k-ml-grad" fx="1"><stop offset="0%" stop-color="#FF6A1A"/><stop offset="20%" stop-color="#FF6A1A"/><stop offset="100%" stop-color="transparent"/></radialGradient></defs></svg></span>
+        <span class="k-badge-dot" aria-hidden="true"><i><i></i></i><b></b></span><span class="k-badge-sep" aria-hidden="true"></span>
+        <span class="k-badge-text">${tri("Қауымдастық · Турнирлер · Рейтинг","Сообщество · Турниры · Рейтинг","Community · Tournaments · Ranking")}</span>${ic("arrow")}
+      </span></a>
+      <h1 id="homeTitle" class="k-title">${title.startsWith(prefix)
+        ?`<span class="k-word" data-k-flip>A782</span> <span class="k-tagline">${esc(title.slice(prefix.length))}</span>`
+        :`<span class="k-tagline">${esc(title)}</span>`}</h1>
+      <p class="k-lead">${lead}</p>
+      <div class="k-actions">
+        <a class="k-shimmer" href="#chats"><span class="k-shimmer-spark-wrap" aria-hidden="true"><span class="k-shimmer-spark"></span></span>
+          <span>${tri("Чатқа кіру","Войти в чат","Join the chat")}</span>${ic("arrow")}<span class="k-shimmer-hl" aria-hidden="true"></span><span class="k-shimmer-bd" aria-hidden="true"></span></a>
+        <a class="k-shiny" href="#minecraft"><span>${ic("cube")}${t("bmc")}${ic("arrow","k-chev")}</span></a>
+      </div>
+    </div>
+  </section>
+
+  <div class="k-marquee-wrap" role="group" aria-label="${t("chats")}">
+    <div class="k-marquee is-pause" style="--duration:38s">${[0,1,2,3].map(n=>`<div class="k-marquee-row"${n?` aria-hidden="true"`:""}>${D.games.map(g=>`<span class="k-mq-word">${esc(g.name)}</span>`).join("")}</div>`).join("")}</div>
+    <div class="k-marquee is-pause is-reverse" style="--duration:46s" aria-hidden="true">${[0,1,2,3].map(()=>`<div class="k-marquee-row" aria-hidden="true">${D.games.map(g=>`<span class="k-mq-card">${avatar(g,"k-ava")}<span><b>${esc(g.name)}</b><small>Telegram</small></span></span>`).join("")}</div>`).join("")}</div>
+  </div>
+
+  ${ultraHome?`<div class="ultra-workspace">${homeVipDesk()}${ultraShelf()}</div>`:""}
+
+  <section class="k-chat" aria-labelledby="k-chat-h">
+    <div class="k-chat-copy">
+      <p class="k-eyebrow">Telegram</p>
+      <h2 class="k-h2" id="k-chat-h" data-k-blur>${t("chats")}</h2>
+      <p class="k-sub-p">${kMark(tri("Әр ойынның өз Telegram чаты бар. Ойыныңды таңда да, сол чатқа қосыл.","У каждой игры свой Telegram-чат. Выбери игру и присоединяйся.","Every game has its own Telegram chat. Pick your game and join."),[tri("Telegram чаты","Telegram-чат","Telegram chat")],"underline")}</p>
+      <div class="k-chat-links">
+        <a class="k-slide" href="#chats"><span class="k-slide-fill" aria-hidden="true">${ic("arrow")}</span><span class="k-slide-text">${t("chooseChat")}</span></a>
+        ${more("#chats")}
+      </div>
+    </div>
+    <div class="k-alist" data-interval="2.2">
+      <div class="k-alist-track">${chats.map(g=>`<div class="k-alist-item">${g.link
+        ?`<a class="k-msg" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(g.name)} — ${t("openChat")}">`
+        :`<div class="k-msg">`}
+        ${avatar(g,"k-ava")}<span class="k-msg-body"><span class="k-msg-line"><b>${esc(g.name)}</b><small>Telegram</small></span>
+        <span>${g.link?`${t("openChat")} ${ic("ext")}`:t("soon")}</span></span>${g.link?"</a>":"</div>"}</div>`).join("")||`<p class="k-empty">${t("nores")}</p>`}</div>
+    </div>
+  </section>
+
+  <section aria-labelledby="k-stats-h">
+    ${head(tri("Нақты деректер","Реальные данные","Live data"),tri("Сандармен A782","A782 в цифрах","A782 in numbers"),"k-stats-h")}
+    <div class="k-stats" data-n="7">
+      ${stat("","send",tri("Ойын чаты","Игровых чатов","Game chats"),D.games.length,true)}
+      ${stat("guilds","shield",tri("Гильдия","Гильдий","Guilds"),null)}
+      ${stat("members","users",tri("Гильдия мүшесі","Участников гильдий","Guild members"),null)}
+      ${stat("tournaments","trophy",tri("Турнир","Турниров","Tournaments"),null)}
+      ${stat("","gift",t("sgw"),giveaways.length)}
+      ${stat("","cube",t("smp"),D.modpacks.length)}
+      ${stat("","dl",t("sdl"),downloads)}
+    </div>
+  </section>
+
+  ${ME?.vip?`<a class="home-vip-beacon" href="#me">
+    <span class="home-vip-emblem">${ic("crown")}</span>
+    <span><b class="home-vip-title">${esc(premiumDesign(premiumTier(ME.vip)).title)}</b>
+      <small class="home-vip-sub">${tri("VIP профилін ашу","Открыть VIP-профиль","Open VIP profile")}</small></span>
+    <span class="home-vip-arr">${ic("arrow")}</span>
+  </a>`:""}
+  ${!ultraHome?homeVipDesk():""}
+
+  <section aria-labelledby="k-feat-h">
+    ${head(tri("Қауымдастық","Сообщество","Community"),tri("Мүмкіндіктер","Возможности","Features"),"k-feat-h")}
+    <div class="k-bento">
+      <article class="k-bento-item md-col-2">
+        <div class="k-bento-head"><div class="k-rows" id="k-top3"><div class="k-skel"></div><div class="k-skel"></div><div class="k-skel"></div></div></div>
+        <div class="k-bento-copy">${ic("shield")}<h3><a class="k-stretch" id="k-top-link" href="#guilds">${tri("Гильдиялар мен рейтинг","Гильдии и рейтинг","Guilds and ranking")}</a> <small class="mute" id="k-top-game"></small></h3>
+          <p>${tri("Гильдия құр не қосыл, турнирде ұпай жина. Мұнда — рейтингтің үздік үштігі.","Создай гильдию или вступи, набирай очки в турнирах. Здесь — топ-3 рейтинга.","Create or join a guild and earn points in tournaments. Here is the ranking top three.")}</p></div>
+      </article>
+      <article class="k-bento-item">
+        <div class="k-bento-head"><div class="k-rows" id="k-tours"><div class="k-skel"></div><div class="k-skel"></div></div></div>
+        <div class="k-bento-copy">${ic("trophy")}<h3><a class="k-stretch" href="#guilds">${tri("Турнирлер","Турниры","Tournaments")}</a></h3>
+          <p>${tri("Тіркеу ашық және жүріп жатқан турнирлер.","Открытая регистрация и идущие турниры.","Open registration and live tournaments.")}</p></div>
+      </article>
+      <article class="k-bento-item">
+        <div class="k-bento-head">
+          <span class="k-live-top"><span class="dot ${D.stream.live?"on":""}"></span>${D.stream.live?t("live"):t("next")}</span>
+          <b class="k-live-title">${esc(L(D.stream.title))}</b>
+          <div class="cd" id="cd"></div>
+        </div>
+        <div class="k-bento-copy">${ic("radio")}<h3><a class="k-stretch" href="#streams">${t("st")}</a></h3>
+          <p>${tri("Келесі эфирге дейінгі уақыт.","Время до следующего эфира.","Time until the next stream.")}</p></div>
+      </article>
+      <article class="k-bento-item">
+        <div class="k-bento-head">
+          <div class="k-mc-big"><span class="k-num">${kNum(D.modpacks.length)}</span><span>${t("smp")}</span></div>
+          <div class="k-rows">${topMods.map(m=>`<div class="k-row is-plain"><b>${esc(m.title)}<small>${esc(m.version)} · ${esc(m.loader)}</small></b><span class="k-pts">${fmt(m.downloads)}</span></div>`).join("")}</div>
+        </div>
+        <div class="k-bento-copy">${ic("cube")}<h3><a class="k-stretch" href="#minecraft">${t("bmc")}</a></h3>
+          <p>${tri("Модпактарды тауып, жүктеп ал.","Находи и скачивай модпаки.","Find and download modpacks.")}</p></div>
+      </article>
+      <article class="k-bento-item">
+        <div class="k-bento-head">
+          <div class="k-mc-big"><span class="k-num">${kNum(giveaways.length)}</span><span>${t("sgw")}</span></div>
+          <div class="k-rows">${giveaways.slice(0,2).map(g=>`<div class="k-row is-plain"><b>${esc(L(g.title))}<small>${t("cost")}: ${g.cost} ${t("tickets").toLowerCase()}</small></b><span class="k-pts">${g.participants.length} ${ic("users")}</span></div>`).join("")}</div>
+        </div>
+        <div class="k-bento-copy">${ic("gift")}<h3><a class="k-stretch" href="#giveaways">${t("gw")}</a></h3>
+          <p>${tri("Ұтыс ойындарына қатыс, рулетканы айналдыр.","Участвуй в розыгрышах и крути рулетку.","Enter giveaways and spin the prize reel.")}</p></div>
+      </article>
+    </div>
+  </section>
+
+  <div class="k-split">
+    <section aria-labelledby="k-gw-h">
+      ${head("",t("secgw"),"k-gw-h",more("#giveaways"))}
+      <div class="grid">${giveaways.slice(0,2).map(gwCard).join("")||`<div class="empty">${t("nores")}</div>`}</div>
+    </section>
+    <section aria-labelledby="k-mp-h">
+      ${head("",t("secmp"),"k-mp-h",more("#minecraft"))}
+      <div class="grid">${D.modpacks.slice(0,2).map(mpCard).join("")||`<div class="empty">${t("nores")}</div>`}</div>
+    </section>
+  </div>
+
+  <section aria-labelledby="k-dir-h">
+    ${head("A782",tri("A782 бөлімдері","Разделы A782","A782 sections"),"k-dir-h")}
+    <nav class="k-features" aria-labelledby="k-dir-h">${features.map(([href,icon,name,text])=>`<a class="k-feature" href="${href}">
+      <span class="k-feature-glow" aria-hidden="true"></span>
+      <span class="k-feature-icon">${ic(icon)}</span>
+      <span class="k-feature-title"><span class="k-feature-bar" aria-hidden="true"></span><span>${name}</span></span>
+      <p>${text}</p></a>`).join("")}</nav>
+  </section>
+
+  <section class="k-contact" aria-labelledby="k-ct-h">
+    ${siteArt(D.owner.banner,"owner-cover",true)}
+    ${siteArt(D.owner.avatar,"owner-photo",true)}
+    <div><h2 id="k-ct-h">${t("ct")}</h2><p class="mute">${esc(L(D.owner.bio)||t("cp"))}</p></div>
+    <a class="k-slide" href="${esc(D.owner.telegram)}" target="_blank" rel="noopener"><span class="k-slide-fill" aria-hidden="true">${ic("send")}</span><span class="k-slide-text">${t("ctg")}</span></a>
+  </section>
+  </div>
+  ${footer()}`;
+}
+
 function prizeIcon(kind){
-  return ({tokens:'star',tickets:'ticket',diamonds:'gem',coupon:'tag'})[kind]||'gift';
+  return ({tokens:'star',tickets:'ticket',diamonds:'gem',coupon:'percent'})[kind]||'gift';
 }
 function prizeCard(pr,n){
  return `<div class="reel-prize" data-reel-n="${n}" data-prize-id="${esc(pr.id)}" data-rarity="${esc(pr.rarity||'Common')}"><div class="reel-prize-icon">${ic(prizeIcon(pr.kind))}</div><b>${esc(L(pr.label))}</b><small>${esc(pr.rarity||'Common')}</small></div>`;
@@ -3445,7 +3844,7 @@ function pGw(){
     </div>
     <div class="reel-controls">
       <div class="reel-price-note">${ic('ticket')} <span>${price} ${t('tickets').toLowerCase()} / ${tri('айналдыру','вращение','spin')}</span></div>
-      <button class="btn reel-spin-btn" type="button" id="spinBtn" aria-busy="${SPIN}" ${SPIN||!D.prizes?.length?'disabled':''}>${ic('play')} <span class="reel-spin-label">${t('spin')}</span></button>
+      <button class="btn reel-spin-btn k-shimmer" type="button" id="spinBtn" aria-busy="${SPIN}" ${SPIN||!D.prizes?.length?'disabled':''}><span class="k-shimmer-spark-wrap" aria-hidden="true"><span class="k-shimmer-spark"></span></span>${ic('play')} <span class="reel-spin-label">${t('spin')}</span><span class="k-shimmer-hl" aria-hidden="true"></span><span class="k-shimmer-bd" aria-hidden="true"></span></button>
       ${ME?`<button class="btn ghost reel-daily-btn" type="button" id="daily">${ic('plus')} ${t('daily')}</button>`:`<a href="#me" class="btn ghost reel-daily-btn">${ic('user')} ${t('login_b')}</a>`}
     </div>
     <div class="reel-rules">
@@ -3555,8 +3954,8 @@ function maybeVipReveal(){
 }
   function pMe(){
   if (!ME) return `
-    <header class="ph rv">
-      <h1>ibutux ID</h1>
+    <header class="ph rv auth-head">
+      <h1>A782 ID</h1>
       <p class="lead">
         ${tri(
           "Бір аккаунт. Бір қауымдастық.",
@@ -3566,20 +3965,40 @@ function maybeVipReveal(){
       </p>
     </header>
 
-    <section class="glass auth rv">
-      <h2>Telegram</h2>
-
-      <p class="mute sm">
-        ${tri(
-          "Боттан жеке кілт алып, төменге енгіз.",
-          "Получи ключ в боте и введи его ниже.",
-          "Get your login key from the bot."
-        )}
-      </p>
-
+    <section class="glass auth auth-center rv" data-auth-view="mail">
+      <h2 class="auth-title">${tri("Аккаунтқа кіру","Вход в аккаунт","Sign in")}</h2>
+      <!-- Ортада email мен құпиясөз, астында бір жолда Telegram (бір шетте) және Google (екінші шетте), ең астында «Кіру» -->
+      <form id="authForm" class="form auth-mail">
+        <input name="email" type="email" autocomplete="username" inputmode="email"
+               spellcheck="false" autocapitalize="off" aria-label="Email"
+               placeholder="Email" required>
+        <input name="password" type="password" autocomplete="current-password"
+               aria-label="${esc(tri("Құпиясөз","Пароль","Password"))}"
+               placeholder="${esc(tri("Құпиясөз","Пароль","Password"))}" required>
+        <div class="auth-social" role="group" aria-label="${esc(tri("Басқа кіру тәсілдері","Другие способы входа","Other ways to sign in"))}">
+          <button type="button" class="auth-soc" data-auth-way="tg" aria-expanded="false" aria-controls="telegramAuthForm">
+            <span class="soc-logo soc-tg">${LOGO.telegram}</span><span class="soc-name">Telegram</span>
+          </button>
+          ${oidcOn("apple")?`<button type="button" class="auth-soc" data-oidc="apple">
+            <span class="soc-logo soc-apple">${LOGO.apple}</span><span class="soc-name">Apple</span>
+          </button>`:""}
+          <button type="button" class="auth-soc" ${oidcOn("google")?'data-oidc="google"':'data-oidc-off="google" aria-disabled="true"'}>
+            <span class="soc-logo soc-google">${LOGO.google}</span><span class="soc-name">Google</span>${oidcOn("google")?"":`<small class="soc-soon">${tri("жақында","скоро","soon")}</small>`}
+          </button>
+        </div>
+        ${oidcOn("google")&&inAppBrowser()?`<p class="mute sm auth-hint">${tri(
+          "Google ішкі браузерде ашылмауы мүмкін: сайтты Safari не Chrome-да аш.",
+          "Google может не открыться во встроенном браузере: откройте сайт в Safari или Chrome.",
+          "Google may not work in this in-app browser: open the site in Safari or Chrome.")}</p>`:""}
+        <button class="btn wide auth-submit" type="submit">
+          ${tri("Кіру","Войти","Sign in")}
+        </button>
+      </form>
       <form id="telegramAuthForm"
-            class="form"
-            style="margin-top:18px">
+            class="form auth-form"
+            hidden>
+        <button type="button" class="auth-back" data-auth-back>${ic("arrow")} ${tri("Email арқылы кіру","Вход по email","Sign in with email")}</button>
+        <p class="auth-form-title">${LOGO.telegram} ${tri("Telegram бот арқылы кіру","Вход через Telegram-бот","Sign in with the Telegram bot")}</p>
 
         <label class="field">
           Telegram username / ID
@@ -3610,7 +4029,7 @@ function maybeVipReveal(){
            href="https://t.me/ibutux_bot"
            target="_blank"
            rel="noopener noreferrer">
-          ${tri(
+          ${LOGO.telegram} ${tri(
             "Боттан кілт алу",
             "Получить ключ в боте",
             "Get key from bot"
@@ -3626,30 +4045,10 @@ function maybeVipReveal(){
         </p>
 
       </form>
-
-      <details style="margin-top:24px">
-        <summary>
-          ${tri(
-            "Бұрынғы аккаунтқа кіру",
-            "Войти в старый аккаунт",
-            "Legacy account login"
-          )}
-        </summary>
-
-        <form id="authForm" class="form">
-          <input name="email" type="email" autocomplete="username" inputmode="email"
-                 spellcheck="false" autocapitalize="off" aria-label="Email"
-                 placeholder="Email" required>
-
-          <input name="password" type="password" autocomplete="current-password"
-                 aria-label="${esc(tri("Құпиясөз","Пароль","Password"))}"
-                 placeholder="Password" required>
-
-          <button class="btn wide" type="submit">
-            ${tri("Кіру","Войти","Sign in")}
-          </button>
-        </form>
-      </details>
+      <div class="auth-guest-wrap">
+        <button type="button" class="auth-guest" data-guest-login>${ic("user")} ${tri("Қонақ ретінде кіру","Войти как гость","Continue as a guest")}</button>
+        <small class="mute">${tri("Тіркелусіз. Кейін Telegram не Google байланыстыруға болады","Без регистрации. Позже можно привязать Telegram или Google","No sign-up. Link Telegram or Google later")}</small>
+      </div>
     </section>
     ${footer()}`;
   const u=ME, uv=VIP_PUBLIC&&u.vip, tier=uv?premiumTier(u.vip):null;
@@ -3661,10 +4060,17 @@ function maybeVipReveal(){
     <div class="prof-top"><div class="avatar-shell ${uv?'avatar-shell-vip':''}"><div class="avatar">${u.avatar?`<img src="${esc(u.avatar)}" alt="" width="96" height="96" decoding="async">`:ic(u.icon||"user")}</div>${uv?`<span class="avatar-crown">${ic('crown')}</span>`:""}</div>
       <div class="row"><span class="tag">${t("tickets")} <b>${u.tickets}</b></span><span class="tag">${t("tokens")} <b>${u.tokens}</b></span><span class="tag">${t("diamonds")} <b>${u.diamonds}</b></span></div></div>
     ${uv?`<div class="vip-identity-title"><span>${ic('shield')} ${esc(u.nick)} · ${esc(premiumDesign(premiumTier(u.vip)).title)}</span></div>`:""}
+    ${u.guest?`<div class="guest-note" role="note"><span class="way-logo way-logo-acc">${ic("user")}</span><p>${tri("Сен қонақ ретінде кірдің. Билет, ұтыс ойындары, рулетка және сатып алу үшін төменнен Telegram не Google байланыстыр.","Вы вошли как гость. Чтобы получать билеты, участвовать в розыгрышах, крутить рулетку и покупать, привяжите ниже Telegram или Google.","You are signed in as a guest. Link Telegram or Google below to get tickets, join giveaways, spin the wheel and buy.")}</p></div>`:""}
+    ${oidcOn("google")||oidcOn("apple")?`<div class="login-ways">
+      <span class="mute sm">${tri("Кіру жолдары:","Способы входа:","Sign-in options:")}</span>
+      ${u.linked?.telegram?`<span class="tag">${LOGO.telegram} Telegram ✓</span>`:""}
+      ${oidcOn("google")?(u.linked?.google?`<span class="tag">${LOGO.google} Google ✓</span>`:oidcButton("google",true)):""}
+      ${oidcOn("apple")?(u.linked?.apple?`<span class="tag">${LOGO.apple} Apple ✓</span>`:oidcButton("apple",true)):""}
+    </div>`:""}
     <form id="telegramLinkForm" class="form"
       style="padding:22px">
 
-  <h3>Telegram ID</h3>
+  <h3 class="tg-title">${LOGO.telegram} Telegram ID</h3>
 
   <input name="identifier"
          placeholder="@username / ID"
@@ -3676,7 +4082,7 @@ function maybeVipReveal(){
          required>
 
   <button class="btn" type="submit">
-    Telegram байланыстыру
+    ${LOGO.telegram} Telegram байланыстыру
   </button>
 
   <a href="https://t.me/ibutux_bot"
@@ -3938,7 +4344,7 @@ async function buyVip(id){
  }catch(e){toast(errMsg(e),true)}
 }
 function pSettings(){
-  const sw=(k,l,d)=>`<div class="set"><div><b>${l}</b><small class="mute" style="display:block">${d}</small></div><label class="switch"><input type="checkbox" id="mo" aria-label="${esc(String(l).replace(/<[^>]*>/g,""))}" ${S.motion?"checked":""}><span aria-hidden="true"></span></label></div>`;
+  const sw=(k,l,d)=>`<div class="set"><div><b>${l}</b><small class="mute" style="display:block">${d}</small></div><label class="switch"><input type="checkbox" id="mo" aria-label="${esc(String(l).replace(/<[^>]*>/g,""))}" ${S.motion?"checked":""}><span class="slider" aria-hidden="true"></span></label></div>`;
   return `<header class="ph rv"><h1>${t("setl")}</h1></header>
   <section class="glass rv"><h3>${t("lang")}</h3><div class="seg">${[["kk","Қазақша"],["ru","Русский"],["en","English"]].map(([k,l])=>`<button class="${LANG===k?"on":""}" data-lang="${k}">${l}</button>`).join("")}</div></section>
   <section class="glass rv bl"><h3>${t("theme")}</h3><div class="seg">${[["dark",t("dark")],["light",t("light")]].map(([k,l])=>`<button class="${currentTheme()===k?"on":""}" data-theme="${k}">${l}</button>`).join("")}</div></section>
@@ -3946,13 +4352,14 @@ function pSettings(){
     <fieldset><legend>${tri("Фон түсі","Цвет фона","Background")}</legend><div class="choice-list">${[
       ["summit",tri("Мұзарт","Ледник","Glacier"),"#9fc4b2"],["maple",tri("Үйеңкі","Клён","Maple"),"#af6536"],["grove",tri("Орман","Лес","Forest"),"#638056"],
       ["plum",tri("Алхоры","Слива","Plum"),"#996389"],["slate",tri("Графит","Графит","Graphite"),"#57606f"]
-    ].map(([key,label,chip])=>`<button type="button" data-finish="${key}" aria-pressed="${key===S.finish}"><i aria-hidden="true" style="--chip:${chip}"></i>${label}</button>`).join("")}</div></fieldset>
+    ].map(([key,label,chip])=>[key,label,document.documentElement.dataset.ui==="pro"?({summit:"#FF6A1A",maple:"#ff4d2e",grove:"#3ecf8e",plum:"#c784f0",slate:"#6cb6ff"})[key]:chip]) // жаңа дизайнда бұл — акцент түсі
+    .map(([key,label,chip])=>`<button type="button" data-finish="${key}" aria-pressed="${key===S.finish}"><i aria-hidden="true" style="--chip:${chip}"></i>${label}</button>`).join("")}</div></fieldset>
     <fieldset><legend>${tri("Қаріп","Шрифт","Font")}</legend><div class="choice-list">${[
       ["system",tri("Жүйелік","Системный","System")],["humanist","Trebuchet"],["book","Georgia"],["terminal",tri("Моноқаріп","Моноширинный","Monospace")]
     ].map(([key,label])=>`<button type="button" data-font="${key}" aria-pressed="${key===S.font}">${label}</button>`).join("")}</div></fieldset>
   </section>
   <section class="glass rv bl">${sw("mo",t("motion"),t("motiond"))}</section>
-  <section class="glass rv bl"><div class="set"><div><b>${tri("Жеңіл режим","Лёгкий режим","Lite mode")}</b><small class="mute" style="display:block">${tri("Әлсіз телефондар үшін: бұлдыр фон, қар және үздіксіз анимациялар өшеді. Сайт бәрібір толық жұмыс істейді.","Для слабых телефонов: отключает размытие, снег и бесконечные анимации. Сайт работает полностью.","For slower phones: turns off blur, snow and looping animations. Everything still works.")}</small></div><label class="switch"><input type="checkbox" id="lite" ${document.documentElement.dataset.perf==="lite"?"checked":""}><span></span></label></div></section>
+  <section class="glass rv bl"><div class="set"><div><b>${tri("Жеңіл режим","Лёгкий режим","Lite mode")}</b><small class="mute" style="display:block">${tri("Әлсіз телефондар үшін: бұлдыр фон, қар және үздіксіз анимациялар өшеді. Сайт бәрібір толық жұмыс істейді.","Для слабых телефонов: отключает размытие, снег и бесконечные анимации. Сайт работает полностью.","For slower phones: turns off blur, snow and looping animations. Everything still works.")}</small></div><label class="switch"><input type="checkbox" id="lite" aria-label="${tri("Жеңіл режим","Лёгкий режим","Lite mode")}" ${document.documentElement.dataset.perf==="lite"?"checked":""}><span class="slider" aria-hidden="true"></span></label></div></section>
   <section class="glass rv bl"><div class="set"><b>${tri("Рулетка дыбысы","Звук рулетки","Reel sound")}</b>${reelSoundButton()}</div></section>
   ${ownerView()?`<section class="glass rv bl" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><b>${t("admt")}</b><a class="btn ghost sm" href="#admin">${ic("lock")} ${t("admgo")}</a></section>`:""}
   ${footer()}`;
@@ -4459,6 +4866,7 @@ function formObj(form){
 /* ===================== КОНТЕНТ ЖҮКТЕУ ЖӘНЕ АКЦИЯЛАР ===================== */
 function revealTitleWords(heading){
   if(!heading || !motionEnabled() || !heading.getAnimations) return;
+  if(heading.closest(".k-hero")) return; // UI kit hero: A782 — Magic UI Text 3D Flip (kit.js)
   const walker=document.createTreeWalker(heading,NodeFilter.SHOW_TEXT);
   const runs=[];
   while(walker.nextNode()) runs.push(walker.currentNode);
@@ -5846,8 +6254,43 @@ document.addEventListener("keydown",event=>{
   else closeSheet();
 });
 addEventListener("hashchange",()=>render());
+addEventListener("click",e=>{const b=e.target.closest("[data-oidc]");if(b)startOidc(b.dataset.oidc,b.dataset.link==="1")});
+// Кіру беті: Telegram кілт формасы (email формасының орнына), өшік Google, қонақ ретінде кіру
+addEventListener("click",async e=>{
+  const way=e.target.closest("[data-auth-way]");
+  if(way){
+    const box=way.closest(".auth-center"),form=document.getElementById(way.getAttribute("aria-controls"));if(!form||!box)return;
+    box.dataset.authView="tg";way.setAttribute("aria-expanded","true");form.hidden=false;
+    form.querySelector("input")?.focus();
+    return;
+  }
+  const back=e.target.closest("[data-auth-back]");
+  if(back){
+    const box=back.closest(".auth-center");if(!box)return;
+    box.dataset.authView="mail";
+    const form=document.getElementById("telegramAuthForm"),tg=box.querySelector('[data-auth-way="tg"]');
+    if(form)form.hidden=true;
+    tg?.setAttribute("aria-expanded","false");tg?.focus();
+    return;
+  }
+  if(e.target.closest("[data-oidc-off]")){toast(errMsg({code:"oidc_disabled"}),true);return}
+  const guest=e.target.closest("[data-guest-login]");
+  if(!guest||guest.disabled)return;
+  guest.disabled=true;
+  try{
+    const r=await api("POST","/api/auth/guest",{});
+    clearAdminSession();
+    TOKEN=r.token;localStorage.setItem("a782-token",TOKEN);ME=r.user;
+    await loadData();
+    render(true);
+    toast(tri("Қонақ ретінде кірдің ✓","Вы вошли как гость ✓","Signed in as a guest ✓"));
+  }catch(error){toast(errMsg(error),true)}
+  finally{guest.disabled=false}
+});
 
 (async function init(){
+  // Google/Apple-дан қайтқан болсақ, токенді бірінші алып қоямыз (адрес жолында қалмасын)
+  const oidcBack=takeOidcReturn();
   initSnow();
   applySettings();
   try{
@@ -5863,6 +6306,17 @@ addEventListener("hashchange",()=>render());
       if(error.status===401){TOKEN="";localStorage.removeItem("a782-token")}
       else toast(errMsg(error),true);
     }
+  }
+  if(oidcBack?.error){
+    if(oidcBack.error!=="cancelled")toast(errMsg({code:oidcBack.error}),true);
+  }else if(oidcBack){
+    try{
+      const r=await api("POST","/api/auth/oidc",{provider:oidcBack.provider,idToken:oidcBack.idToken,nonce:oidcBack.nonce,link:oidcBack.link});
+      clearAdminSession();
+      TOKEN=r.token;localStorage.setItem("a782-token",TOKEN);ME=r.user;
+      await loadData();
+      toast(oidcBack.link?tri("Байланыстырылды ✓","Привязано ✓","Linked ✓"):tri("Кірдің ✓","Вход выполнен ✓","Signed in ✓"));
+    }catch(error){toast(errMsg(error),true)}
   }
   render();
   $("#splash").classList.add("off");
@@ -6771,7 +7225,7 @@ function gdHubHtml(){
   if(GD.err&&!games.length)return head+`<div class="gd-state">${gdT.err()}<p><button class="gd-btn" data-gd="reload">${gdT.retry()}</button></p></div>`;
   if(!GD.games)return head+`<div class="gd-skel" style="height:48px;margin-bottom:14px"></div><div class="gd-grid">${"<div class='gd-skel'></div>".repeat(3)}</div>`;
   if(!games.length)return head+`<div class="gd-state">${tri("Ойындар тізімі бос","Список игр пуст","No games yet")}</div>`;
-  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,GD.tab)}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${gdInit(g.name)}</b><span>${esc(g.name)}</span></a>`).join("")}</nav>`;
+  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,GD.tab)}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${gameLogo(gameLogoId(g.slug,g.name),"gd-gi-img",28)||(gi=>gi?ic(gi):gdInit(g.name))(gameIconFor(g.name,g.slug))}</b><span>${esc(g.name)}</span></a>`).join("")}</nav>`;
   const tabs=`<div class="gd-tabs" role="tablist">${[["guilds",gdT.title()],["rating",gdT.rating()],["tournaments",gdT.tours()]].map(([k,l])=>`<a role="tab" aria-selected="${GD.tab===k}" class="${GD.tab===k?"on":""}" href="${gdHubHref(game,k)}" data-gd-tab="${k}">${l}</a>`).join("")}</div>`;
   const body=GD.tab==="rating"?gdRatingHtml():GD.tab==="tournaments"?gdToursHtml():gdGuildsHtml(gm);
   return head+sw+`<div class="gd-hubbar"><h2>${esc(gm?.name||"")}</h2>${tabs}</div>`+body;

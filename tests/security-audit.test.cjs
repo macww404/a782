@@ -77,6 +77,47 @@ test("дизайн файлдары: тек /assets/ui.css беріледі, б�
   } finally { await s.stop(); }
 });
 
+test("UI kit файлдары: тек тізімдегі kit.css, kit.js, vendor/rough-notation.js беріледі", async () => {
+  const s = await start(workspace());
+  try {
+    for (const [url, type] of [["/assets/kit.css", /^text\/css/], ["/assets/kit.js", /^text\/javascript/], ["/assets/vendor/rough-notation.js", /^text\/javascript/]]) {
+      const r = await fetch(s.base + url);
+      assert.equal(r.status, 200, url);
+      assert.match(r.headers.get("content-type"), type, url);
+      const body = await r.text();
+      assert.ok(body.length > 1000, url);
+      assert.equal((await fetch(s.base + url, { headers: { "If-None-Match": r.headers.get("etag") } })).status, 304, url);
+      assert.equal((await fetch(s.base + url, { method: "POST" })).status, 405, url);
+    }
+    // Лицензия ескертпелері файлдың ішінде қалады
+    assert.match(await (await fetch(s.base + "/assets/kit.js")).text(), /Commons Clause/);
+    assert.match(await (await fetch(s.base + "/assets/vendor/rough-notation.js")).text(), /MIT License/);
+    for (const bad of ["/assets/vendor/", "/assets/vendor/x.js", "/assets/kit.min.js", "/assets/vendor/..%2f..%2fserver.js"]) assert.equal((await fetch(s.base + bad)).status, 404, bad);
+    const html = await (await fetch(s.base + "/")).text();
+    assert.ok(html.includes('href="/assets/kit.css"') && html.includes('src="/assets/kit.js"'));
+  } finally { await s.stop(); }
+});
+
+test("бренд аватары мен ойын иконкалары: тек тізімдегі webp беріледі, gzip-сіз, басқа жол 404", async () => {
+  const s = await start(workspace());
+  try {
+    const games = ["mc", "so2", "coc", "ff", "roblox", "brawl", "blackrussia"].flatMap(id => [96, 192].map(n => `/assets/games/${id}-${n}.webp`));
+    for (const url of ["/assets/brand/a782-avatar-96.webp", "/assets/brand/a782-avatar-192.webp", ...games]) {
+      const r = await fetch(s.base + url, { headers: { "Accept-Encoding": "gzip" } });
+      assert.equal(r.status, 200, url);
+      assert.equal(r.headers.get("content-type"), "image/webp", url);
+      assert.equal(r.headers.get("content-encoding"), null, url);
+      const buf = Buffer.from(await r.arrayBuffer());
+      assert.equal(buf.subarray(0, 4).toString("latin1"), "RIFF", url);
+      assert.equal(buf.subarray(8, 12).toString("latin1"), "WEBP", url);
+      assert.equal((await fetch(s.base + url, { headers: { "If-None-Match": r.headers.get("etag") } })).status, 304, url);
+      assert.equal((await fetch(s.base + url, { method: "POST" })).status, 405, url);
+    }
+    for (const bad of ["/assets/brand/", "/assets/brand/x.webp", "/assets/brand/a782-src.webp", "/assets/brand/..%2f..%2fserver.js",
+      "/assets/games/", "/assets/games/mc.webp", "/assets/games/mc-512.webp", "/assets/games/x-96.webp", "/assets/games/..%2f..%2fserver.js"]) assert.equal((await fetch(s.base + bad)).status, 404, bad);
+  } finally { await s.stop(); }
+});
+
 test("VIP жабық (VIP_PUBLIC жоқ): жаңа сынақ пен тапсырыс 404, басқа функция жұмыс істейді", async () => {
   const s = await start(workspace(), { VIP_PUBLIC: "" });
   try {
