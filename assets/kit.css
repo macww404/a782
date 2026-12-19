@@ -1,0 +1,616 @@
+/* =====================================================================
+   A782 UI KIT — дайын кітапхана компоненттерінің стильдері (тек html[data-ui="pro"]).
+   ?ui=classic бұрынғыдай қалады: мұндағы ереженің бәрі data-ui="pro" ішінде.
+
+   Дереккөздер (бәрі тегін, Pro компоненттер жоқ):
+   - React Bits (MIT + Commons Clause, © David Haz): Aurora фоны, BlurText
+   - Magic UI (MIT): Marquee, Shimmer Button, Text 3D Flip, Number Ticker, Highlighter
+   - Eldora UI (MIT): Animated Badge, Animated Shiny Button, Animated List
+   - Animata (MIT): Slide Arrow Button, Counter
+   - Aceternity UI, тегін компоненттер (Manu Arora): Bento Grid (registry «bento-grid»),
+     Feature Sections → «features-section-demo-2» (hover effects). Aceternity License:
+     сайт/қолданба ішінде қолдануға болады; бастапқы файлдарды бөлек таратуға,
+     сатуға, шаблон ретінде маркетплейске қоюға болмайды (ui.aceternity.com/licence).
+     Logo Clouds — ақылы All-Access блоктары, сондықтан қолданылмады.
+   - Uiverse.io (MIT, © 2023 Uiverse.io): switch — adamgiebl, button — adamgiebl,
+     glow card — csozidev. Әрқайсысының авторы төменде көрсетілген.
+   Түстер: қара фон, бір акцент — #FF6A1A. Алтын түс жоқ.
+   ===================================================================== */
+
+html:root[data-ui="pro"] {
+  --k-acc:#FF6A1A;
+  --k-acc-ink:#0a0a0a;
+  --k-acc-soft:color-mix(in srgb,#FF6A1A 14%,transparent);
+  --k-night:#050505;
+  --k-card:#0b0b0c;
+  --k-edge:#ffffff1a;
+  --k-edge-2:#ffffff2e;
+  --k-zinc:#a1a1aa;
+}
+
+/* Экран оқушыға ғана */
+html:root[data-ui="pro"] .k-sr {
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
+  clip:rect(0,0,0,0); white-space:nowrap; border:0;
+}
+
+/* =====================================================================
+   БАСТЫ БЕТ ҚАҢҚАСЫ
+   ===================================================================== */
+html:root[data-ui="pro"] .k-home { display:grid; gap:clamp(56px,8vw,112px); }
+html:root[data-ui="pro"] .k-home > * { min-width:0; }
+html:root[data-ui="pro"] .k-sec-head { display:flex; align-items:end; justify-content:space-between; gap:16px; margin:0 0 clamp(18px,2.4vw,28px); }
+html:root[data-ui="pro"] .k-sec-head > div { min-width:0; }
+html:root[data-ui="pro"] .k-eyebrow {
+  display:inline-flex; align-items:center; gap:8px; margin:0 0 12px;
+  font:600 .72rem/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--k-acc);
+}
+html:root[data-ui="pro"][data-theme="light"] .k-eyebrow { color:#c2410c; }
+html:root[data-ui="pro"] .k-eyebrow::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+html:root[data-ui="pro"][data-theme] .pg .k-h2 {
+  margin:0; font:800 clamp(1.9rem,4.4vw,3.4rem)/1.02 var(--display); letter-spacing:-.045em; color:var(--ink);
+  text-transform:none; text-wrap:balance;
+}
+html:root[data-ui="pro"] .k-sub-p { margin:12px 0 0; max-width:58ch; color:var(--mute); font-size:clamp(.95rem,1.25vw,1.06rem); line-height:1.6; }
+html:root[data-ui="pro"] .k-more {
+  display:inline-flex; align-items:center; gap:6px; flex:none; color:var(--mute); text-decoration:none;
+  font:600 .74rem/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; padding:8px 0;
+}
+html:root[data-ui="pro"] .k-more:hover { color:var(--ink); }
+html:root[data-ui="pro"] .k-more .ic { width:14px; height:14px; transition:transform .2s ease-out; }
+html:root[data-ui="pro"] .k-more:hover .ic { transform:translateX(3px); }
+
+/* =====================================================================
+   HERO — React Bits «Aurora» фоны + Magic UI «Text 3D Flip» + батырмалар
+   ===================================================================== */
+html:root[data-ui="pro"][data-theme] .k-hero {
+  position:relative; isolation:isolate; overflow:hidden; display:grid; place-items:center;
+  min-height:clamp(540px,82vh,780px); padding:clamp(88px,12vh,140px) clamp(18px,4vw,48px) clamp(64px,9vh,96px);
+  border-radius:clamp(18px,2.4vw,28px); border:1px solid var(--k-edge); background:var(--k-night);
+  color:#f5f5f5; text-align:center;
+  --ink:#f5f5f5; --mute:var(--k-zinc); --line:#1f1f22; --line-strong:#2c2c30; --panel:#0b0b0c; --raised:#161618;
+}
+/* Төменгі жұмсақ өту және жұқа тор: мәтін фоннан анық бөлінеді */
+html:root[data-ui="pro"] .k-hero::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:
+    linear-gradient(to bottom,transparent 45%,var(--k-night) 96%),
+    linear-gradient(#ffffff08 1px,transparent 1px) 0 0/56px 56px,
+    linear-gradient(90deg,#ffffff08 1px,transparent 1px) 0 0/56px 56px;
+  -webkit-mask:radial-gradient(ellipse 70% 60% at 50% 40%,#000 30%,transparent 80%);
+          mask:radial-gradient(ellipse 70% 60% at 50% 40%,#000 30%,transparent 80%);
+}
+html:root[data-ui="pro"] .k-hero-copy { position:relative; z-index:1; display:grid; justify-items:center; gap:clamp(16px,2.4vh,22px); width:min(100%,980px); }
+
+/* React Bits Aurora: контейнер + WebGL2 canvas. WebGL жоқ/жеңіл режим: статикалық CSS-аврора */
+html:root[data-ui="pro"] .k-aurora {
+  position:absolute; inset:0; z-index:-2; overflow:hidden; pointer-events:none;
+  background:
+    radial-gradient(70% 60% at 18% 0%,color-mix(in srgb,var(--k-acc) 78%,transparent),transparent 72%),
+    radial-gradient(60% 55% at 84% 0%,color-mix(in srgb,var(--k-acc) 60%,transparent),transparent 74%),
+    radial-gradient(45% 40% at 50% 0%,#7a2600cc,transparent 78%);
+}
+html:root[data-ui="pro"] .k-aurora.is-on { background:none; }
+html:root[data-ui="pro"] .k-aurora-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; opacity:0; transition:opacity 1.4s ease; }
+html:root[data-ui="pro"] .k-aurora.is-on .k-aurora-canvas { opacity:1; }
+
+/* ---------- Eldora UI · Animated Badge ---------- */
+html:root[data-ui="pro"] .k-badge-link { display:inline-block; text-decoration:none; color:inherit; border-radius:999px; }
+html:root[data-ui="pro"] .k-badge {
+  position:relative; display:flex; align-items:center; justify-content:center; gap:12px; max-width:fit-content;
+  padding:6px 16px; border-radius:999px; border:1px solid #404040cc; background:#000; color:#d4d4d8;
+  transition:color .15s, border-color .15s;
+}
+html:root[data-ui="pro"] .k-badge-link:hover .k-badge { border-color:#525252; color:#fff; }
+html:root[data-ui="pro"] .k-badge-light { position:absolute; left:0; right:0; bottom:100%; height:80px; width:165px; pointer-events:none; }
+html:root[data-ui="pro"] .k-badge-light svg { width:100%; height:100%; display:block; overflow:visible; }
+html:root[data-ui="pro"] .k-badge-orb {
+  offset-anchor:10px 0px; offset-path:path("M 69 49.8 h -30 q -3 0 -3 -3 v -13 q 0 -3 -3 -3 h -23 q -3 0 -3 -3 v -13 q 0 -3 -3 -3 h -50");
+  animation:k-multiline 3s linear infinite;
+}
+@keyframes k-multiline { 0% { offset-distance:0%; } 50% { offset-distance:100%; } 100% { offset-distance:100%; } }
+html:root[data-ui="pro"] .k-badge-dot { position:relative; display:flex; align-items:center; justify-content:center; width:4px; height:4px; border-radius:50%; background:#ff6a1a66; }
+html:root[data-ui="pro"] .k-badge-dot > i { display:flex; width:8px; height:8px; flex:none; border-radius:50%; background:var(--k-acc); animation:k-ping 1s cubic-bezier(0,0,.2,1) infinite; }
+html:root[data-ui="pro"] .k-badge-dot > i > i { display:block; width:8px; height:8px; border-radius:50%; background:var(--k-acc); animation:k-ping 1s cubic-bezier(0,0,.2,1) infinite; }
+html:root[data-ui="pro"] .k-badge-dot > b { position:absolute; top:50%; left:50%; width:4px; height:4px; border-radius:50%; translate:-50% -50%; background:#ff6a1acc; }
+@keyframes k-ping { 75%,100% { transform:scale(2); opacity:0; } }
+html:root[data-ui="pro"] .k-badge-sep { width:1px; height:16px; margin:0 8px; background:#52525bcc; }
+html:root[data-ui="pro"] .k-badge-text { font:500 .75rem/1.35 var(--fh); letter-spacing:.01em; }
+html:root[data-ui="pro"] .k-badge .ic { width:14px; height:14px; margin-left:4px; color:#71717a; transition:transform .2s; }
+html:root[data-ui="pro"] .k-badge-link:hover .k-badge .ic { transform:translateX(2px); }
+
+/* ---------- Magic UI · Text 3D Flip (rotateDirection: top) ---------- */
+html:root[data-ui="pro"][data-theme] .pg .k-title {
+  margin:0; display:grid; justify-items:center; gap:clamp(10px,1.6vh,16px);
+  font-family:var(--display); color:#fff; text-shadow:none;
+}
+html:root[data-ui="pro"][data-theme] .pg .k-word {
+  display:flex; flex-wrap:wrap; justify-content:center; position:relative;
+  font:850 clamp(5.2rem,19vw,13.5rem)/1 var(--display); letter-spacing:-.075em; color:#fff;
+  padding-inline:.04em .1em; cursor:default; user-select:none; -webkit-user-select:none;
+}
+html:root[data-ui="pro"] .k-flip-word { display:inline-flex; }
+html:root[data-ui="pro"] .k-flip-char { display:block; position:relative; transform-style:preserve-3d; transform:translateZ(-.5em); }
+html:root[data-ui="pro"] .k-flip-face { display:block; height:1em; line-height:1; backface-visibility:hidden; -webkit-backface-visibility:hidden; transform:translateZ(.5em); }
+html:root[data-ui="pro"] .k-flip-back { position:absolute; top:0; left:0; transform:rotateX(-90deg) translateZ(.5em); color:var(--k-acc); }
+html:root[data-ui="pro"][data-theme] .pg .k-tagline {
+  display:block; max-width:24ch; font:600 clamp(1.15rem,2.6vw,1.75rem)/1.25 var(--display); letter-spacing:-.025em; color:#e4e4e7; text-wrap:balance;
+}
+html:root[data-ui="pro"] .k-lead { margin:0; max-width:52ch; color:var(--k-zinc); font-size:clamp(.98rem,1.4vw,1.12rem); line-height:1.65; text-wrap:pretty; }
+html:root[data-ui="pro"] .k-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin-top:clamp(6px,1.2vh,12px); }
+
+/* ---------- Magic UI · Highlighter (rough-notation) ---------- */
+/* rough-notation SVG-і осы қорапқа салынады: ата-аналардағы transform/анимация орнын бұзбайды */
+html:root[data-ui="pro"] .k-hl-box { position:relative; display:inline-block; }
+html:root[data-ui="pro"] [data-k-hl] { position:relative; display:inline-block; background:transparent; color:inherit; }
+html:root[data-ui="pro"] .k-hero [data-k-hl] { color:#fff; }
+html:root[data-ui="pro"] .k-hl-fallback { background:linear-gradient(transparent 58%,#ff6a1a5c 58% 92%,transparent 92%); }
+html:root[data-ui="pro"] .rough-annotation { pointer-events:none; }
+
+/* ---------- Magic UI · Shimmer Button ---------- */
+html:root[data-ui="pro"][data-theme] body .k-shimmer {
+  --spread:90deg; --shimmer-color:#ffffff; --radius:100px; --speed:3s; --cut:.05em; --bg:var(--k-acc);
+  position:relative; z-index:0; display:inline-flex; align-items:center; justify-content:center; gap:.55em; overflow:hidden;
+  min-height:48px; padding:12px 26px; border-radius:var(--radius); border:1px solid #ffffff1a; background:var(--bg);
+  color:var(--k-acc-ink); white-space:nowrap; cursor:pointer; text-decoration:none;
+  font:700 1rem/1.1 var(--fh); letter-spacing:-.01em;
+  transform:translateZ(0); transition:transform .3s ease-in-out;
+}
+html:root[data-ui="pro"] body .k-shimmer:active { translate:0 1px; }
+html:root[data-ui="pro"] body .k-shimmer:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+html:root[data-ui="pro"] .k-shimmer .ic { width:18px; height:18px; position:relative; }
+html:root[data-ui="pro"] .k-shimmer > span:not([class]) { position:relative; }
+html:root[data-ui="pro"] .k-shimmer-spark-wrap { position:absolute; inset:0; z-index:-30; overflow:visible; filter:blur(2px); container-type:size; }
+html:root[data-ui="pro"] .k-shimmer-spark { position:absolute; inset:0; height:100cqh; aspect-ratio:1; border-radius:0; animation:k-shimmer-slide var(--speed) ease-in-out infinite alternate; }
+html:root[data-ui="pro"] .k-shimmer-spark::before {
+  content:""; position:absolute; inset:-100%; width:auto; translate:0 0; rotate:0deg;
+  background:conic-gradient(from calc(270deg - (var(--spread) * .5)),transparent 0,var(--shimmer-color) var(--spread),transparent var(--spread));
+  animation:k-spin-around calc(var(--speed) * 2) infinite linear;
+}
+html:root[data-ui="pro"] .k-shimmer-hl {
+  position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  box-shadow:inset 0 -8px 10px #ffffff1f; transition:all .3s ease-in-out;
+}
+html:root[data-ui="pro"] .k-shimmer:hover .k-shimmer-hl { box-shadow:inset 0 -6px 10px #ffffff3f; }
+html:root[data-ui="pro"] .k-shimmer:active .k-shimmer-hl { box-shadow:inset 0 -10px 10px #ffffff3f; }
+html:root[data-ui="pro"] .k-shimmer-bd { position:absolute; inset:var(--cut); z-index:-20; border-radius:var(--radius); background:var(--bg); }
+@keyframes k-shimmer-slide { to { transform:translate(calc(100cqw - 100%),0); } }
+@keyframes k-spin-around {
+  0% { transform:translateZ(0) rotate(0); }
+  15%,35% { transform:translateZ(0) rotate(90deg); }
+  65%,85% { transform:translateZ(0) rotate(270deg); }
+  100% { transform:translateZ(0) rotate(360deg); }
+}
+
+/* ---------- Eldora UI · Animated Shiny Button ---------- */
+@property --k-gradient-angle { syntax:"<angle>"; initial-value:0deg; inherits:false; }
+@property --k-gradient-angle-offset { syntax:"<angle>"; initial-value:0deg; inherits:false; }
+@property --k-gradient-percent { syntax:"<percentage>"; initial-value:5%; inherits:false; }
+@property --k-gradient-shine { syntax:"<color>"; initial-value:white; inherits:false; }
+html:root[data-ui="pro"][data-theme] body .k-shiny {
+  --shiny-cta-bg:#000000; --shiny-cta-bg-subtle:#1a1818; --shiny-cta-fg:#ffffff;
+  --shiny-cta-highlight:#FF6A1A; --shiny-cta-highlight-subtle:#ff9a5c;
+  --animation:k-gradient-angle linear infinite; --duration:3s; --shadow-size:2px;
+  --transition:800ms cubic-bezier(.25,1,.5,1);
+  isolation:isolate; position:relative; overflow:hidden; display:inline-flex; align-items:center; min-height:48px;
+  cursor:pointer; outline-offset:4px; padding:.75rem 1.5rem; text-decoration:none;
+  font:500 1rem/1.2 var(--fh); border:1px solid transparent; border-radius:.5rem; color:var(--shiny-cta-fg);
+  background:
+    linear-gradient(var(--shiny-cta-bg),var(--shiny-cta-bg)) padding-box,
+    conic-gradient(from calc(var(--k-gradient-angle) - var(--k-gradient-angle-offset)),
+      transparent,
+      var(--shiny-cta-highlight) var(--k-gradient-percent),
+      var(--k-gradient-shine) calc(var(--k-gradient-percent) * 2),
+      var(--shiny-cta-highlight) calc(var(--k-gradient-percent) * 3),
+      transparent calc(var(--k-gradient-percent) * 4)) border-box;
+  box-shadow:inset 0 0 0 1px var(--shiny-cta-bg-subtle);
+  transition:var(--transition); transition-property:--k-gradient-angle-offset,--k-gradient-percent,--k-gradient-shine;
+}
+html:root[data-ui="pro"] .k-shiny::before,
+html:root[data-ui="pro"] .k-shiny::after,
+html:root[data-ui="pro"] .k-shiny > span::before {
+  content:""; pointer-events:none; position:absolute; inset-inline-start:50%; inset-block-start:50%; translate:-50% -50%; z-index:-1;
+}
+html:root[data-ui="pro"] .k-shiny:active { translate:0 1px; }
+/* Нүктелер өрнегі */
+html:root[data-ui="pro"] .k-shiny::before {
+  --size:calc(100% - var(--shadow-size) * 3); --position:2px; --space:calc(var(--position) * 2);
+  width:var(--size); height:var(--size);
+  background:radial-gradient(circle at var(--position) var(--position),white calc(var(--position) / 4),transparent 0) padding-box;
+  background-size:var(--space) var(--space); background-repeat:space;
+  -webkit-mask-image:conic-gradient(from calc(var(--k-gradient-angle) + 45deg),black,transparent 10% 90%,black);
+          mask-image:conic-gradient(from calc(var(--k-gradient-angle) + 45deg),black,transparent 10% 90%,black);
+  border-radius:.5rem; opacity:.4; z-index:-1;
+}
+/* Ішкі жарқыл */
+html:root[data-ui="pro"] .k-shiny::after {
+  --animation:k-shiny-rot linear infinite;
+  width:100%; aspect-ratio:1;
+  background:linear-gradient(-50deg,transparent,var(--shiny-cta-highlight),transparent);
+  -webkit-mask-image:radial-gradient(circle at bottom,transparent 40%,black);
+          mask-image:radial-gradient(circle at bottom,transparent 40%,black);
+  opacity:.6;
+}
+html:root[data-ui="pro"] .k-shiny > span { position:relative; z-index:1; display:flex; align-items:center; gap:8px; }
+html:root[data-ui="pro"] .k-shiny > span::before {
+  --size:calc(100% + 1rem); width:var(--size); height:var(--size);
+  box-shadow:inset 0 -1ex 2rem 4px var(--shiny-cta-highlight); opacity:0;
+  transition:opacity var(--transition); animation:calc(var(--duration) * 1.5) k-breathe linear infinite;
+}
+html:root[data-ui="pro"] .k-shiny .ic { width:18px; height:18px; flex:none; }
+html:root[data-ui="pro"] .k-shiny .k-chev { width:16px; height:16px; margin-left:2px; transition:transform .3s ease-out; }
+html:root[data-ui="pro"] .k-shiny:hover .k-chev { transform:translateX(4px); }
+html:root[data-ui="pro"] .k-shiny,
+html:root[data-ui="pro"] .k-shiny::before,
+html:root[data-ui="pro"] .k-shiny::after {
+  animation:var(--animation) var(--duration), var(--animation) calc(var(--duration) / .4) reverse paused;
+  animation-composition:add;
+}
+html:root[data-ui="pro"] .k-shiny:is(:hover,:focus-visible) {
+  --k-gradient-percent:20%; --k-gradient-angle-offset:95deg; --k-gradient-shine:var(--shiny-cta-highlight-subtle);
+}
+html:root[data-ui="pro"] .k-shiny:is(:hover,:focus-visible),
+html:root[data-ui="pro"] .k-shiny:is(:hover,:focus-visible)::before,
+html:root[data-ui="pro"] .k-shiny:is(:hover,:focus-visible)::after { animation-play-state:running; }
+html:root[data-ui="pro"] .k-shiny:is(:hover,:focus-visible) > span::before { opacity:1; }
+@keyframes k-gradient-angle { to { --k-gradient-angle:360deg; } }
+@keyframes k-shiny-rot { to { rotate:360deg; } }
+@keyframes k-breathe { from,to { scale:1; } 50% { scale:1.2; } }
+
+/* =====================================================================
+   Magic UI · Marquee — ойын атаулары
+   ===================================================================== */
+html:root[data-ui="pro"] .k-marquee-wrap { position:relative; display:grid; gap:6px; overflow:hidden; margin-top:calc(-1 * clamp(28px,5vw,72px)); }
+html:root[data-ui="pro"] .k-marquee-wrap::before,
+html:root[data-ui="pro"] .k-marquee-wrap::after {
+  content:""; position:absolute; top:0; bottom:0; z-index:1; width:25%; pointer-events:none;
+}
+html:root[data-ui="pro"] .k-marquee-wrap::before { left:0; background:linear-gradient(to right,var(--bg),transparent); }
+html:root[data-ui="pro"] .k-marquee-wrap::after { right:0; background:linear-gradient(to left,var(--bg),transparent); }
+html:root[data-ui="pro"] .k-marquee { --duration:40s; --gap:1rem; display:flex; gap:var(--gap); overflow:hidden; padding:.5rem; }
+html:root[data-ui="pro"] .k-marquee-row { display:flex; flex-shrink:0; justify-content:space-around; gap:var(--gap); animation:k-marquee var(--duration) linear infinite; }
+html:root[data-ui="pro"] .k-marquee.is-reverse .k-marquee-row { animation-direction:reverse; }
+html:root[data-ui="pro"] .k-marquee.is-pause:hover .k-marquee-row { animation-play-state:paused; }
+@keyframes k-marquee { from { transform:translateX(0); } to { transform:translateX(calc(-100% - var(--gap))); } }
+/* 1-жол: ірі атаулар */
+html:root[data-ui="pro"] .k-mq-word {
+  display:inline-flex; align-items:center; gap:var(--gap); white-space:nowrap;
+  font:800 clamp(2.1rem,5.4vw,4.4rem)/1.05 var(--display); letter-spacing:-.05em; color:var(--ink);
+}
+html:root[data-ui="pro"] .k-mq-word::after { content:""; width:.22em; height:.22em; border-radius:50%; background:var(--k-acc); margin-left:.15em; }
+html:root[data-ui="pro"] .k-mq-word:nth-child(even) { color:transparent; -webkit-text-stroke:1.5px color-mix(in srgb,var(--ink) 55%,transparent); }
+/* 2-жол: Magic UI ReviewCard үлгісіндегі шағын карточкалар */
+html:root[data-ui="pro"] .k-mq-card {
+  display:flex; align-items:center; gap:10px; width:max-content; padding:10px 16px 10px 10px; border-radius:12px;
+  border:1px solid color-mix(in srgb,var(--ink) 10%,transparent); background:color-mix(in srgb,var(--ink) 4%,transparent);
+  transition:background-color .2s;
+}
+html:root[data-ui="pro"] .k-mq-card:hover { background:color-mix(in srgb,var(--ink) 8%,transparent); }
+html:root[data-ui="pro"] .k-mq-card :is(img,.k-ava) { width:32px; height:32px; border-radius:50%; object-fit:cover; flex:none; }
+html:root[data-ui="pro"] .k-mq-card b { display:block; font:600 .9rem/1.2 var(--fh); color:var(--ink); white-space:nowrap; }
+html:root[data-ui="pro"] .k-mq-card small { display:block; font:500 .72rem/1.2 var(--mono); color:var(--mute); white-space:nowrap; }
+html:root[data-ui="pro"] .k-ava {
+  display:grid; place-items:center; width:40px; height:40px; border-radius:50%; flex:none;
+  background:var(--k-acc); color:var(--k-acc-ink); font:700 .85rem/1 var(--fh);
+}
+
+/* =====================================================================
+   Magic UI · Number Ticker / Animata · Counter — нақты сандар
+   ===================================================================== */
+html:root[data-ui="pro"] .k-stats {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px;
+  border:1px solid var(--line); border-radius:clamp(14px,1.6vw,20px); background:var(--line); overflow:hidden;
+}
+html:root[data-ui="pro"] .k-stat {
+  position:relative; display:grid; align-content:space-between; gap:18px; min-width:0; min-height:150px;
+  padding:clamp(16px,2vw,24px); background:var(--panel);
+}
+/* Бірінші сан екі бағанды алады: 7 ұяшық = 4×2 тор. API жауап бермесе (4 ұяшық) — бәрі бірдей */
+html:root[data-ui="pro"] .k-stat.is-lead { grid-column:span 2; background:radial-gradient(120% 140% at 0% 0%,var(--k-acc-soft),transparent 60%),var(--panel); }
+html:root[data-ui="pro"] .k-stats[data-n="4"] .k-stat.is-lead { grid-column:auto; }
+html:root[data-ui="pro"] .k-stat[hidden] { display:none; }
+html:root[data-ui="pro"] .k-stat-label { display:flex; align-items:center; gap:8px; color:var(--mute); font:600 .72rem/1.3 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+html:root[data-ui="pro"] .k-stat-label .ic { width:15px; height:15px; color:var(--k-acc); flex:none; }
+html:root[data-ui="pro"] .k-num {
+  display:block; font:750 clamp(2.4rem,5vw,4rem)/.95 var(--display); letter-spacing:-.06em; color:var(--ink);
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+html:root[data-ui="pro"] .k-stat.is-lead .k-num { color:var(--k-acc); }
+html:root[data-ui="pro"][data-theme="light"] .k-stat.is-lead .k-num { color:#c2410c; }
+html:root[data-ui="pro"] .k-stat.is-wait .k-num::before {
+  content:""; display:block; width:min(120px,70%); height:.8em; border-radius:8px;
+  background:linear-gradient(90deg,var(--raised),color-mix(in srgb,var(--ink) 9%,var(--raised)),var(--raised)) 0 0/200% 100%;
+  animation:k-skel 1.3s linear infinite;
+}
+html:root[data-ui="pro"] .k-stat.is-wait .k-num > * { display:none; }
+@keyframes k-skel { to { background-position:-200% 0; } }
+
+/* =====================================================================
+   Aceternity · Bento Grid — тірі деректі мүмкіндіктер
+   ===================================================================== */
+html:root[data-ui="pro"] .k-bento { display:grid; grid-template-columns:1fr; gap:1rem; }
+@media (min-width:768px) {
+  html:root[data-ui="pro"] .k-bento { grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:minmax(18rem,auto); }
+  html:root[data-ui="pro"] .k-bento .md-col-2 { grid-column:span 2; }
+}
+html:root[data-ui="pro"] .k-bento-item {
+  position:relative; display:flex; flex-direction:column; justify-content:space-between; gap:1rem; min-width:0;
+  padding:1rem; border-radius:.75rem; border:1px solid color-mix(in srgb,var(--ink) 20%,transparent); background:var(--k-card);
+  transition:box-shadow .2s, border-color .2s;
+}
+html:root[data-ui="pro"][data-theme="light"] .k-bento-item { background:#fff; border-color:#e5e5e5; box-shadow:0 0 0 1px #00000008,0 2px 4px #00000008; }
+html:root[data-ui="pro"][data-theme="light"] .k-bento-item:hover { box-shadow:0 20px 25px -5px #0000001a,0 8px 10px -6px #0000001a; }
+html:root[data-ui="pro"] .k-bento-item:hover { border-color:color-mix(in srgb,var(--k-acc) 45%,transparent); }
+html:root[data-ui="pro"] .k-bento-head {
+  position:relative; z-index:1; display:flex; flex:1; flex-direction:column; width:100%; min-height:6rem; overflow:hidden;
+  border-radius:.75rem; background:linear-gradient(to bottom right,#171717,#262626 140%); padding:12px;
+}
+html:root[data-ui="pro"][data-theme="light"] .k-bento-head { background:linear-gradient(to bottom right,#f5f5f5,#e5e5e5); }
+html:root[data-ui="pro"] .k-bento-copy { transition:transform .2s; }
+html:root[data-ui="pro"] .k-bento-item:hover .k-bento-copy { transform:translateX(.5rem); }
+html:root[data-ui="pro"] .k-bento-copy .ic { width:16px; height:16px; color:var(--mute); }
+html:root[data-ui="pro"][data-theme] .pg .k-bento-copy h3 { margin:.5rem 0; font:700 1rem/1.3 var(--fh); letter-spacing:-.01em; color:var(--ink); }
+html:root[data-ui="pro"] .k-bento-copy p { margin:0; font-size:.82rem; line-height:1.5; color:var(--mute); }
+/* Тұтас карточка — бір сілтеме; ішкі сілтемелер үстінде қалады */
+html:root[data-ui="pro"] .k-stretch { color:inherit; text-decoration:none; }
+html:root[data-ui="pro"] .k-stretch::after { content:""; position:absolute; inset:0; z-index:0; border-radius:inherit; }
+html:root[data-ui="pro"] .k-stretch:focus-visible { outline:none; }
+html:root[data-ui="pro"] .k-bento-item:has(.k-stretch:focus-visible) { outline:2px solid var(--k-acc); outline-offset:2px; }
+/* Тақта ішіндегі жолдар */
+html:root[data-ui="pro"] .k-rows { display:grid; gap:6px; }
+html:root[data-ui="pro"] .k-row {
+  position:relative; z-index:1; display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; align-items:center; gap:10px;
+  padding:8px 10px; border-radius:10px; background:#0a0a0acc; border:1px solid #ffffff12; color:#f5f5f5; text-decoration:none;
+  transition:border-color .2s, background-color .2s;
+}
+html:root[data-ui="pro"][data-theme="light"] .k-row { background:#ffffffd9; border-color:#00000012; color:#0a0a0a; }
+html:root[data-ui="pro"] a.k-row:hover { border-color:color-mix(in srgb,var(--k-acc) 55%,transparent); }
+html:root[data-ui="pro"] .k-row .k-rk { font:700 .78rem/1 var(--mono); color:#a1a1aa; min-width:22px; }
+html:root[data-ui="pro"] .k-row:first-child .k-rk { color:var(--k-acc); }
+html:root[data-ui="pro"] .k-row .k-lg { width:28px; height:28px; border-radius:7px; overflow:hidden; display:grid; place-items:center; background:#262626; color:#f5f5f5; font:700 .7rem/1 var(--fh); }
+html:root[data-ui="pro"] .k-row .k-lg img { width:100%; height:100%; object-fit:cover; }
+html:root[data-ui="pro"] .k-row b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:600 .88rem/1.2 var(--fh); }
+html:root[data-ui="pro"] .k-row b small { display:block; margin-top:2px; font:500 .7rem/1.2 var(--mono); color:#a1a1aa; }
+html:root[data-ui="pro"] .k-row .k-pts { font:700 .85rem/1 var(--mono); }
+html:root[data-ui="pro"] .k-row.is-plain { grid-template-columns:minmax(0,1fr) auto; }
+html:root[data-ui="pro"] .k-bento-head > .k-rows:only-child { flex:1; align-content:center; }
+html:root[data-ui="pro"] .k-empty { margin:auto; padding:12px; text-align:center; font-size:.84rem; color:var(--mute); }
+html:root[data-ui="pro"] .k-skel { height:38px; border-radius:10px; background:linear-gradient(90deg,#1f1f22,#2a2a2e,#1f1f22) 0 0/200% 100%; animation:k-skel 1.3s linear infinite; }
+html:root[data-ui="pro"][data-theme="light"] .k-skel { background:linear-gradient(90deg,#eee,#f6f6f6,#eee) 0 0/200% 100%; }
+/* Стрим тақтасы: бұрынғы #cd кері санағы */
+html:root[data-ui="pro"] .k-live-top { display:flex; align-items:center; gap:8px; font:600 .72rem/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:#a1a1aa; }
+html:root[data-ui="pro"] .k-live-top .dot { width:8px; height:8px; border-radius:50%; background:#52525b; flex:none; }
+html:root[data-ui="pro"] .k-live-top .dot.on { background:var(--k-acc); box-shadow:0 0 0 4px #ff6a1a33; }
+html:root[data-ui="pro"] .k-live-title { margin:10px 0 auto; font:700 1.05rem/1.3 var(--fh); color:#f5f5f5; }
+html:root[data-ui="pro"][data-theme="light"] .k-live-title { color:#0a0a0a; }
+html:root[data-ui="pro"] .k-bento .cd { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:12px; }
+html:root[data-ui="pro"][data-theme] .k-bento .cd > div { display:grid; justify-items:center; gap:4px; min-width:0; padding:8px 4px; border-radius:8px; background:#0a0a0acc; border:1px solid #ffffff12; }
+html:root[data-ui="pro"][data-theme="light"] .k-bento .cd > div { background:#fff; border-color:#00000012; }
+html:root[data-ui="pro"] .k-bento .cd b { font:700 1.25rem/1 var(--mono); color:var(--ink); }
+html:root[data-ui="pro"] .k-bento .cd span { font:500 .6rem/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
+html:root[data-ui="pro"] .k-bento .cd > div[style] { grid-column:1/-1; }
+/* Minecraft тақтасы */
+html:root[data-ui="pro"] .k-mc-big { display:flex; align-items:baseline; gap:10px; margin-bottom:10px; color:#f5f5f5; }
+html:root[data-ui="pro"][data-theme="light"] .k-mc-big { color:#0a0a0a; }
+html:root[data-ui="pro"] .k-mc-big .k-num { font-size:clamp(2.2rem,4vw,3rem); }
+html:root[data-ui="pro"] .k-mc-big > span:last-child { font:600 .72rem/1.2 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:#a1a1aa; }
+
+/* =====================================================================
+   Aceternity · Feature Section (hover effects) — бөлімдер навигациясы
+   ===================================================================== */
+html:root[data-ui="pro"] .k-features { position:relative; z-index:1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media (min-width:1024px) { html:root[data-ui="pro"] .k-features { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+html:root[data-ui="pro"] .k-feature {
+  position:relative; display:flex; flex-direction:column; padding:2.5rem 0; color:inherit; text-decoration:none; min-width:0;
+  --k-fl:#262626; --k-fglow:#262626; --k-fbar:#404040; --k-ftext:#d4d4d4;
+}
+html:root[data-ui="pro"][data-theme="light"] .k-feature { --k-fl:#e5e5e5; --k-fglow:#f5f5f5; --k-fbar:#d4d4d4; --k-ftext:#525252; }
+@media (min-width:1024px) {
+  html:root[data-ui="pro"] .k-feature { border-right:1px solid var(--k-fl); }
+  html:root[data-ui="pro"] .k-feature:nth-child(4n+1) { border-left:1px solid var(--k-fl); }
+  html:root[data-ui="pro"] .k-feature:nth-child(-n+4) { border-bottom:1px solid var(--k-fl); }
+}
+html:root[data-ui="pro"] .k-feature-glow { position:absolute; inset:0; height:100%; width:100%; opacity:0; pointer-events:none; transition:opacity .2s; background:linear-gradient(to top,var(--k-fglow),transparent); }
+html:root[data-ui="pro"] .k-feature:nth-child(n+5) .k-feature-glow { background:linear-gradient(to bottom,var(--k-fglow),transparent); }
+html:root[data-ui="pro"] .k-feature:hover .k-feature-glow,
+html:root[data-ui="pro"] .k-feature:focus-visible .k-feature-glow { opacity:1; }
+html:root[data-ui="pro"] .k-feature-icon { position:relative; z-index:10; margin-bottom:1rem; padding:0 2.5rem; color:var(--mute); }
+html:root[data-ui="pro"] .k-feature-icon .ic { width:24px; height:24px; }
+html:root[data-ui="pro"] .k-feature-title { position:relative; z-index:10; margin-bottom:.5rem; padding:0 2.5rem; font:700 1.125rem/1.3 var(--fh); }
+html:root[data-ui="pro"] .k-feature-bar {
+  position:absolute; left:0; top:0; bottom:0; margin-block:auto; width:4px; height:1.5rem;
+  border-radius:0 999px 999px 0; background:var(--k-fbar); transition:all .2s; transform-origin:center;
+}
+html:root[data-ui="pro"] .k-feature:is(:hover,:focus-visible) .k-feature-bar { height:2rem; background:var(--k-acc); }
+html:root[data-ui="pro"] .k-feature-title span { display:inline-block; color:var(--ink); transition:transform .2s; }
+html:root[data-ui="pro"] .k-feature:is(:hover,:focus-visible) .k-feature-title span { transform:translateX(.5rem); }
+html:root[data-ui="pro"] .k-feature p { position:relative; z-index:10; max-width:20rem; margin:0; padding:0 2.5rem; font-size:.875rem; line-height:1.5; color:var(--k-ftext); }
+html:root[data-ui="pro"] .k-feature:focus-visible { outline:2px solid var(--k-acc); outline-offset:-2px; }
+@media (max-width:1023px) {
+  html:root[data-ui="pro"] .k-feature { padding:1.6rem 0; border-bottom:1px solid var(--k-fl); }
+  html:root[data-ui="pro"] .k-feature:nth-child(odd) { border-right:1px solid var(--k-fl); }
+  html:root[data-ui="pro"] .k-feature:nth-last-child(-n+2) { border-bottom:0; }
+}
+@media (max-width:560px) {
+  html:root[data-ui="pro"] :is(.k-feature-icon,.k-feature-title,.k-feature p) { padding:0 1rem; }
+  html:root[data-ui="pro"] .k-feature-title { font-size:1rem; }
+  html:root[data-ui="pro"] .k-feature p { font-size:.8rem; }
+}
+
+/* =====================================================================
+   Eldora UI · Animated List — чат превьюі
+   ===================================================================== */
+html:root[data-ui="pro"] .k-chat { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); align-items:center; gap:clamp(24px,5vw,72px); }
+html:root[data-ui="pro"] .k-chat-copy { display:grid; gap:18px; justify-items:start; }
+html:root[data-ui="pro"] .k-chat-copy .k-sub-p { margin:0; }
+html:root[data-ui="pro"] .k-chat-links { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; }
+html:root[data-ui="pro"] .k-alist {
+  position:relative; height:440px; width:100%; overflow:hidden; border-radius:.75rem;
+  border:1px solid var(--line); background:var(--bg2);
+  background-image:radial-gradient(color-mix(in srgb,var(--ink) 7%,transparent) 1px,transparent 1px); background-size:18px 18px;
+}
+html:root[data-ui="pro"] .k-alist::after { content:""; position:absolute; inset:auto 0 0; height:28%; pointer-events:none; background:linear-gradient(transparent,var(--bg2)); }
+html:root[data-ui="pro"] .k-alist::before { content:""; position:absolute; inset:0 0 auto; height:18%; z-index:1; pointer-events:none; background:linear-gradient(var(--bg2),transparent); }
+/* Стек қораптың ортасынан сәл төмен тұрады — бағанға жайылғанда қорап толық толады */
+html:root[data-ui="pro"] .k-alist-track { position:relative; top:16%; display:flex; align-items:center; width:100%; height:100%; }
+html:root[data-ui="pro"] .k-alist-item { position:absolute; left:0; right:0; display:flex; justify-content:center; width:100%; padding:0 16px; will-change:transform; }
+html:root[data-ui="pro"] .k-msg {
+  display:flex; align-items:center; gap:1rem; width:100%; max-width:350px; padding:1rem; border-radius:1rem;
+  border:1px solid var(--line); background:var(--panel); color:var(--ink); text-decoration:none;
+  box-shadow:0 1px 2px #0000000d; transition:border-color .2s;
+}
+html:root[data-ui="pro"] a.k-msg:hover { border-color:color-mix(in srgb,var(--k-acc) 55%,var(--line)); }
+html:root[data-ui="pro"] .k-msg :is(img.k-ava,.k-ava) { width:40px; height:40px; border-radius:50%; object-fit:cover; flex:none; }
+html:root[data-ui="pro"] .k-msg-body { display:flex; flex:1; flex-direction:column; min-width:0; }
+html:root[data-ui="pro"] .k-msg-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+html:root[data-ui="pro"] .k-msg-line b { font:600 .875rem/1.3 var(--fh); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html:root[data-ui="pro"] .k-msg-line small { flex:none; font-size:.75rem; color:var(--mute); }
+html:root[data-ui="pro"] .k-msg-body > span:not(.k-msg-line) { display:inline-flex; align-items:center; gap:6px; font-size:.875rem; color:var(--mute); }
+html:root[data-ui="pro"] a.k-msg:hover .k-msg-body > span:not(.k-msg-line) { color:var(--k-acc); }
+html:root[data-ui="pro"] .k-msg-body > span:not(.k-msg-line) .ic { width:13px; height:13px; }
+/* Қозғалыссыз режим: қарапайым тізім */
+html:root[data-ui="pro"] .k-alist.is-static { height:auto; max-height:none; overflow:visible; }
+html:root[data-ui="pro"] .k-alist.is-static::before,
+html:root[data-ui="pro"] .k-alist.is-static::after { display:none; }
+html:root[data-ui="pro"] .k-alist.is-static .k-alist-track { top:0; display:flex; flex-direction:column-reverse; gap:10px; height:auto; padding:16px 0; }
+html:root[data-ui="pro"] .k-alist.is-static .k-alist-item { position:static; transform:none !important; opacity:1 !important; will-change:auto; }
+/* JS іске қосылғанша (немесе жоқ болса) — соңғы карточка ғана ортада */
+html:root[data-ui="pro"] .k-alist:not(.is-live):not(.is-static) .k-alist-item:not(:last-child) { opacity:0; }
+
+/* ---------- Animata · Slide Arrow Button ---------- */
+html:root[data-ui="pro"][data-theme] body .k-slide {
+  position:relative; display:inline-flex; align-items:center; height:3rem; padding:.25rem; border-radius:999px;
+  border:1px solid var(--line-strong); background:var(--panel); color:var(--ink); text-decoration:none;
+  font:600 .875rem/1 var(--fh);
+}
+html:root[data-ui="pro"] .k-slide-fill {
+  position:absolute; top:.25rem; bottom:.25rem; left:.25rem; display:flex; align-items:center; justify-content:flex-end;
+  width:2.5rem; border-radius:999px; background:var(--k-acc); transition:all .2s ease-in-out;
+}
+html:root[data-ui="pro"] .k-slide-fill .ic { width:1rem; height:1rem; margin-right:.75rem; color:var(--k-acc-ink); transition:all .2s ease-in-out; }
+html:root[data-ui="pro"] .k-slide-text { position:relative; left:1rem; z-index:10; padding:0 2rem; white-space:nowrap; transition:all .2s ease-in-out; }
+html:root[data-ui="pro"] .k-slide:is(:hover,:focus-visible) .k-slide-fill { width:calc(100% - .5rem); }
+html:root[data-ui="pro"] .k-slide:is(:hover,:focus-visible) .k-slide-text { left:-.75rem; color:var(--k-acc-ink); }
+
+/* ---------- Байланыс ---------- */
+html:root[data-ui="pro"] .k-contact {
+  position:relative; overflow:hidden; display:flex; flex-wrap:wrap; align-items:center; gap:clamp(16px,2.4vw,28px);
+  padding:clamp(20px,3vw,32px); border-radius:clamp(14px,1.6vw,20px); border:1px solid var(--line); background:var(--panel);
+}
+html:root[data-ui="pro"] .k-contact .owner-cover { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.12; z-index:0; filter:grayscale(1); }
+html:root[data-ui="pro"] .k-contact > :not(.owner-cover) { position:relative; z-index:1; }
+html:root[data-ui="pro"] .k-contact > div { flex:1 1 320px; min-width:0; }
+html:root[data-ui="pro"] .k-contact > .owner-photo { flex:none; }
+html:root[data-ui="pro"] .k-contact .owner-photo { width:64px; height:64px; border-radius:50%; object-fit:cover; box-shadow:0 0 0 2px var(--k-acc); }
+html:root[data-ui="pro"][data-theme] .pg .k-contact h2 { margin:0 0 6px; font:800 clamp(1.3rem,2.4vw,1.8rem)/1.1 var(--display); letter-spacing:-.035em; text-transform:none; }
+html:root[data-ui="pro"] .k-contact p { margin:0; max-width:60ch; }
+
+/* ---------- Ұтыс / модпак бөлімдері ---------- */
+html:root[data-ui="pro"] .k-split { display:grid; grid-template-columns:1fr 1fr; gap:clamp(24px,3vw,40px); }
+html:root[data-ui="pro"] .k-split .grid { grid-template-columns:1fr; }
+html:root[data-ui="pro"][data-theme] .pg .k-split .k-h2 { font-size:clamp(1.6rem,2.8vw,2.4rem); }
+@media (min-width:641px) { html:root[data-ui="pro"] .k-split .k-sec-head { align-items:center; } }
+
+/* =====================================================================
+   Uiverse.io компоненттері — сайттың барлық бетінде
+   ===================================================================== */
+/* From Uiverse.io by adamgiebl — switch (MIT). Бастапқы input бүкіл белгіні жабады: басу аймағы үлкен */
+html:root[data-ui="pro"][data-theme] .switch { font-size:15px; position:relative; display:inline-block; width:3.5em; height:2em; flex:none; }
+html:root[data-ui="pro"][data-theme] .switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; z-index:1; cursor:pointer; }
+html:root[data-ui="pro"][data-theme] .switch .slider,
+html:root[data-ui="pro"][data-theme] .switch input + span {
+  position:absolute; inset:0; width:auto; height:auto; cursor:pointer; border:0;
+  background:#3f3f46; border-radius:30px; transition:.4s;
+}
+html:root[data-ui="pro"][data-theme="light"] .switch input + span { background:#d4d4d8; }
+html:root[data-ui="pro"][data-theme] .switch input + span::before {
+  position:absolute; content:""; height:1.4em; width:1.4em; margin:0; border-radius:20px;
+  left:.3em; bottom:.3em; background:#fff; transition:.4s;
+}
+html:root[data-ui="pro"][data-theme] .switch input:checked + span { background:var(--k-acc); }
+html:root[data-ui="pro"][data-theme] .switch input:focus + span { box-shadow:0 0 1px var(--k-acc); }
+html:root[data-ui="pro"][data-theme] .switch input:focus-visible + span { outline:2px solid var(--k-acc); outline-offset:3px; }
+html:root[data-ui="pro"][data-theme] .switch input:checked + span::before { transform:translateX(1.5em); background:#fff; }
+
+/* From Uiverse.io by adamgiebl — button «rude-bear-14» (MIT): ішкі көлеңкемен толатын жиекті батырма */
+html:root[data-ui="pro"][data-theme] body .btn.ghost {
+  position:relative; color:var(--ink); background:transparent;
+  border:1px solid color-mix(in srgb,var(--k-acc) 60%,var(--line-strong));
+  box-shadow:inset 0 0 0 0 var(--k-acc); transition:ease-out .5s;
+}
+html:root[data-ui="pro"][data-theme] body .btn.ghost:hover:not(:disabled) {
+  color:var(--k-acc-ink); background:transparent; border-color:var(--k-acc); box-shadow:inset 0 -100px 0 0 var(--k-acc);
+}
+html:root[data-ui="pro"][data-theme] body .btn.ghost:active:not(:disabled) { transform:scale(.9); }
+html:root[data-ui="pro"][data-theme] body .btn.ghost:disabled { border-color:var(--line); }
+
+/* From Uiverse.io by csozidev — glow card «bad-chipmunk-3» (MIT): градиент жиек + жарқыл. Чаттар беті */
+html:root[data-ui="pro"][data-theme] body .pg .chat-card {
+  position:relative; border:0; border-radius:22px; isolation:isolate;
+  background:linear-gradient(137deg,#FF6A1A 0%,#2a0f02 100%);
+  transition:.3s ease;
+}
+html:root[data-ui="pro"][data-theme] body .pg .chat-card::after {
+  content:""; position:absolute; z-index:1; inset:2px; border-radius:20px; background:#0c0c0d; transition:.3s ease;
+}
+html:root[data-ui="pro"][data-theme="light"] body .pg .chat-card::after { background:#fff; }
+html:root[data-ui="pro"][data-theme] body .pg .chat-card > * { position:relative; z-index:2; }
+html:root[data-ui="pro"][data-theme] body .pg .chat-card .chat-cover { margin:2px 2px 0; border-radius:20px 20px 0 0; overflow:hidden; }
+@media (hover:hover) {
+  html:root[data-ui="pro"][data-theme] body .pg .chat-card { filter:drop-shadow(0 0 30px rgba(255,106,26,.16)); }
+  html:root[data-ui="pro"][data-theme] body .pg .chat-card:hover { filter:drop-shadow(0 0 30px rgba(255,106,26,.55)); transform:none; background:linear-gradient(137deg,#FF6A1A 0%,#2a0f02 100%); }
+}
+html:root[data-ui="pro"][data-theme] body .pg .chat-card .chat-open { color:var(--mute); }
+html:root[data-ui="pro"][data-theme] body .pg .chat-card:hover .chat-open { color:var(--k-acc); }
+
+/* =====================================================================
+   Қозғалыссыз / жеңіл режим
+   prefers-reduced-motion, сайттағы «Анимация» өшірулі (body.calm), data-perf="lite"
+   ===================================================================== */
+@media (prefers-reduced-motion:reduce) {
+  html:root[data-ui="pro"] :is(.k-marquee-row,.k-shimmer-spark,.k-shimmer-spark::before,.k-badge-orb,.k-badge-dot i,.k-shiny,.k-shiny::before,.k-shiny::after,.k-shiny > span::before,.k-skel,.k-stat .k-num::before) { animation:none !important; }
+  html:root[data-ui="pro"] .k-shimmer-spark-wrap { display:none; }
+  html:root[data-ui="pro"] :is(.k-bento-copy,.k-feature-title span,.k-slide-fill,.k-slide-text,.btn.ghost) { transition:none !important; }
+}
+html:root[data-ui="pro"] body.calm :is(.k-marquee-row,.k-shimmer-spark,.k-shimmer-spark::before,.k-badge-orb,.k-badge-dot i,.k-shiny,.k-shiny::before,.k-shiny::after,.k-shiny > span::before),
+html:root[data-ui="pro"][data-perf="lite"] :is(.k-marquee-row,.k-shimmer-spark,.k-shimmer-spark::before,.k-badge-orb,.k-badge-dot i,.k-shiny,.k-shiny::before,.k-shiny::after,.k-shiny > span::before) { animation:none !important; }
+html:root[data-ui="pro"] body.calm .k-shimmer-spark-wrap,
+html:root[data-ui="pro"][data-perf="lite"] .k-shimmer-spark-wrap { display:none; }
+/* Қозғалмайтын Marquee: атаулар қатарға оралып, толық көрінеді */
+@media (prefers-reduced-motion:reduce) {
+  html:root[data-ui="pro"] .k-marquee { flex-wrap:wrap; justify-content:center; }
+  html:root[data-ui="pro"] .k-marquee-row { flex-shrink:1; flex-wrap:wrap; justify-content:center; }
+  html:root[data-ui="pro"] .k-marquee-row[aria-hidden] { display:none; }
+  html:root[data-ui="pro"] .k-marquee-wrap::before,
+  html:root[data-ui="pro"] .k-marquee-wrap::after { display:none; }
+}
+html:root[data-ui="pro"] body.calm .k-marquee,
+html:root[data-ui="pro"][data-perf="lite"] .k-marquee { flex-wrap:wrap; justify-content:center; }
+html:root[data-ui="pro"] body.calm .k-marquee-row,
+html:root[data-ui="pro"][data-perf="lite"] .k-marquee-row { flex-shrink:1; flex-wrap:wrap; justify-content:center; }
+html:root[data-ui="pro"] body.calm .k-marquee-row[aria-hidden],
+html:root[data-ui="pro"][data-perf="lite"] .k-marquee-row[aria-hidden] { display:none; }
+html:root[data-ui="pro"] body.calm .k-marquee-wrap::before, html:root[data-ui="pro"] body.calm .k-marquee-wrap::after,
+html:root[data-ui="pro"][data-perf="lite"] .k-marquee-wrap::before, html:root[data-ui="pro"][data-perf="lite"] .k-marquee-wrap::after { display:none; }
+html:root[data-ui="pro"][data-perf="lite"] body .pg .chat-card { filter:none !important; }
+
+/* =====================================================================
+   ТЕЛЕФОН
+   ===================================================================== */
+@media (max-width:900px) {
+  html:root[data-ui="pro"] .k-chat { grid-template-columns:1fr; }
+  html:root[data-ui="pro"] .k-split { grid-template-columns:1fr; }
+  html:root[data-ui="pro"] .k-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:640px) {
+  html:root[data-ui="pro"] .k-home { gap:64px; }
+  html:root[data-ui="pro"][data-theme] .k-hero { min-height:clamp(560px,86svh,720px); padding:96px 16px 56px; border-radius:18px; }
+  html:root[data-ui="pro"] .k-actions { flex-direction:column; align-items:stretch; width:min(100%,340px); }
+  html:root[data-ui="pro"] .k-actions > * { justify-content:center; }
+  html:root[data-ui="pro"] .k-badge { padding:6px 12px; gap:8px; }
+  html:root[data-ui="pro"] .k-badge-sep { margin:0 4px; }
+  html:root[data-ui="pro"] .k-sec-head { flex-direction:column; align-items:flex-start; }
+  html:root[data-ui="pro"] .k-stat { min-height:118px; gap:12px; }
+  html:root[data-ui="pro"] .k-alist { height:400px; }
+  html:root[data-ui="pro"] .k-marquee-wrap { margin-top:-36px; }
+}
