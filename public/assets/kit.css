@@ -7,7 +7,11 @@
    - Magic UI (MIT): Marquee, Shimmer Button, Text 3D Flip, Number Ticker, Highlighter
    - Eldora UI (MIT): Animated Badge, Animated Shiny Button, Animated List
    - Animata (MIT): Slide Arrow Button, Counter
-   - Aceternity UI (тегін бөлім): Bento Grid, Feature Section with hover effects
+   - Aceternity UI, тегін компоненттер (Manu Arora): Bento Grid (registry «bento-grid»),
+     Feature Sections → «features-section-demo-2» (hover effects). Aceternity License:
+     сайт/қолданба ішінде қолдануға болады; бастапқы файлдарды бөлек таратуға,
+     сатуға, шаблон ретінде маркетплейске қоюға болмайды (ui.aceternity.com/licence).
+     Logo Clouds — ақылы All-Access блоктары, сондықтан қолданылмады.
    - Uiverse.io (MIT, © 2023 Uiverse.io): switch — adamgiebl, button — adamgiebl,
      glow card — csozidev. Әрқайсысының авторы төменде көрсетілген.
    Түстер: қара фон, бір акцент — #FF6A1A. Алтын түс жоқ.
@@ -398,15 +402,16 @@ html:root[data-ui="pro"] .k-features { position:relative; z-index:1; display:gri
 @media (min-width:1024px) { html:root[data-ui="pro"] .k-features { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 html:root[data-ui="pro"] .k-feature {
   position:relative; display:flex; flex-direction:column; padding:2.5rem 0; color:inherit; text-decoration:none; min-width:0;
-  --k-fl:color-mix(in srgb,var(--ink) 14%,transparent);
+  --k-fl:#262626; --k-fglow:#262626; --k-fbar:#404040; --k-ftext:#d4d4d4;
 }
+html:root[data-ui="pro"][data-theme="light"] .k-feature { --k-fl:#e5e5e5; --k-fglow:#f5f5f5; --k-fbar:#d4d4d4; --k-ftext:#525252; }
 @media (min-width:1024px) {
   html:root[data-ui="pro"] .k-feature { border-right:1px solid var(--k-fl); }
   html:root[data-ui="pro"] .k-feature:nth-child(4n+1) { border-left:1px solid var(--k-fl); }
   html:root[data-ui="pro"] .k-feature:nth-child(-n+4) { border-bottom:1px solid var(--k-fl); }
 }
-html:root[data-ui="pro"] .k-feature-glow { position:absolute; inset:0; height:100%; width:100%; opacity:0; pointer-events:none; transition:opacity .2s; background:linear-gradient(to top,color-mix(in srgb,var(--ink) 10%,transparent),transparent); }
-html:root[data-ui="pro"] .k-feature:nth-child(n+5) .k-feature-glow { background:linear-gradient(to bottom,color-mix(in srgb,var(--ink) 10%,transparent),transparent); }
+html:root[data-ui="pro"] .k-feature-glow { position:absolute; inset:0; height:100%; width:100%; opacity:0; pointer-events:none; transition:opacity .2s; background:linear-gradient(to top,var(--k-fglow),transparent); }
+html:root[data-ui="pro"] .k-feature:nth-child(n+5) .k-feature-glow { background:linear-gradient(to bottom,var(--k-fglow),transparent); }
 html:root[data-ui="pro"] .k-feature:hover .k-feature-glow,
 html:root[data-ui="pro"] .k-feature:focus-visible .k-feature-glow { opacity:1; }
 html:root[data-ui="pro"] .k-feature-icon { position:relative; z-index:10; margin-bottom:1rem; padding:0 2.5rem; color:var(--mute); }
@@ -414,12 +419,12 @@ html:root[data-ui="pro"] .k-feature-icon .ic { width:24px; height:24px; }
 html:root[data-ui="pro"] .k-feature-title { position:relative; z-index:10; margin-bottom:.5rem; padding:0 2.5rem; font:700 1.125rem/1.3 var(--fh); }
 html:root[data-ui="pro"] .k-feature-bar {
   position:absolute; left:0; top:0; bottom:0; margin-block:auto; width:4px; height:1.5rem;
-  border-radius:0 999px 999px 0; background:color-mix(in srgb,var(--ink) 25%,transparent); transition:all .2s; transform-origin:center;
+  border-radius:0 999px 999px 0; background:var(--k-fbar); transition:all .2s; transform-origin:center;
 }
 html:root[data-ui="pro"] .k-feature:is(:hover,:focus-visible) .k-feature-bar { height:2rem; background:var(--k-acc); }
 html:root[data-ui="pro"] .k-feature-title span { display:inline-block; color:var(--ink); transition:transform .2s; }
 html:root[data-ui="pro"] .k-feature:is(:hover,:focus-visible) .k-feature-title span { transform:translateX(.5rem); }
-html:root[data-ui="pro"] .k-feature p { position:relative; z-index:10; max-width:20rem; margin:0; padding:0 2.5rem; font-size:.875rem; line-height:1.5; color:var(--mute); }
+html:root[data-ui="pro"] .k-feature p { position:relative; z-index:10; max-width:20rem; margin:0; padding:0 2.5rem; font-size:.875rem; line-height:1.5; color:var(--k-ftext); }
 html:root[data-ui="pro"] .k-feature:focus-visible { outline:2px solid var(--k-acc); outline-offset:-2px; }
 @media (max-width:1023px) {
   html:root[data-ui="pro"] .k-feature { padding:1.6rem 0; border-bottom:1px solid var(--k-fl); }

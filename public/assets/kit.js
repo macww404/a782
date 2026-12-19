@@ -16,6 +16,8 @@
    - Counter — Animata (github.com/codse/animata, MIT, Copyright (c) Animata).
    - Highlighter сызуы — rough-notation 0.5.1 (MIT, Copyright (c) 2020 Preet Shihn),
      /assets/vendor/rough-notation.js, тек керек кезде жүктеледі.
+   - Bento Grid, Feature Section (CSS-те) — Aceternity UI тегін компоненттері,
+     Aceternity License: сайт ішінде қолдануға болады, бастапқы файлдарды бөлек таратуға болмайды.
    Pro (ақылы) компоненттер қолданылған жоқ.
 
    Қозғалыс ережесі: prefers-reduced-motion, сайттағы «Анимация» баптауы және
