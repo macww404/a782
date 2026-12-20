@@ -4711,7 +4711,7 @@ function render(keep){
   $("#main").innerHTML=`${memberRail()}<section class="pg${changed?" page-enter":""}" data-page="${pageKey}">${fn()}</section>`;
   const tabTitle=$("#main h1")?.innerText?.replace(/\s+/g," ").trim();
   document.title=key==="home" ? tabTitle || t("htitle") : tabTitle ? `${brandName()} · ${tabTitle}` : brandName();
-  if(titleEntrance) revealTitleWords($("#main h1"));
+  if(titleEntrance && !$("#main h1")?.closest(".fa-hero")) revealTitleWords($("#main h1"));
   scrollTo(0,keep?y:0);
   bindPage(key);
   maybeVipReveal();

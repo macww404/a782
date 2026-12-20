@@ -128,7 +128,7 @@
     const to = Number(el.dataset.faCount); if (!Number.isFinite(to)) return;
     if (calm() || to === 0) { el.textContent = fmt(to); return; }
     const t0 = performance.now(), dur = 1400 + Math.min(900, to * 4);
-    const tick = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.textContent = fmt(Math.round(to * e)); if (k < 1 && el.isConnected) requestAnimationFrame(tick); };
+    const tick = now => { const k = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 4); el.textContent = fmt(Math.round(to * e)); if (k < 1 && el.isConnected) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }
 
