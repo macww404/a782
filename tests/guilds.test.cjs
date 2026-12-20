@@ -53,7 +53,10 @@ test.after(async () => { if (s) await s.stop(); if (ready) pg.dropDb(DB); });
 test("каталог ашық: бос, кейін иесі құрған гильдия көрінеді; фильтр мен іздеу; Telegram ID жоқ", opts, async () => {
   const empty = await s.call("GET", "/api/guilds");
   assert.deepEqual(empty.body.guilds, []); assert.equal(empty.body.game.slug, "free-fire", "әдепкі бөлім — Free Fire");
-  assert.deepEqual(empty.body.games.map(g => g.slug), ["free-fire", "brawl-stars", "roblox", "minecraft", "clash-of-clans", "standoff-2"]);
+  // Негізгі үш ойын (lib/game-presets.js) бірінші, қалғаны дерекқордағы ретімен
+  assert.deepEqual(empty.body.games.map(g => g.slug), ["free-fire", "standoff-2", "brawl-stars", "roblox", "minecraft", "clash-of-clans"]);
+  assert.deepEqual(empty.body.games.filter(g => g.featured).map(g => [g.slug, g.roster.min, g.roster.max, g.roster.subs]),
+    [["free-fire", 4, 4, 2], ["standoff-2", 5, 5, 1], ["brawl-stars", 3, 3, 1]]);
   assert.equal((await s.call("POST", "/api/admin/guild-games", { slug: "free-fire", name: "Free Fire" }, admin)).status, 409, "негізгі ойын бұрыннан бар");
   assert.equal((await s.call("POST", "/api/admin/guild-games", { slug: "test-game", name: "Test Game", sortOrder: 900 }, admin)).status, 200, "жаңа ойын архитектураны өзгертпей қосылады");
   const r = await s.call("POST", "/api/admin/guilds", { slug: "alpha-squad", name: "Alpha Squad", game: "Free Fire", leaderTelegramId: 111, leaderName: "Leader A", accentColor: "#E11D48" }, admin);
