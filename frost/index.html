@@ -2668,7 +2668,7 @@ html:root[data-theme] :is(.section-link,.chat-card .chat-open) { transition:colo
 body.calm .pass-turn { transition:none; }
 @media (prefers-reduced-motion:reduce) { .pass-turn { transition:none; } .skip-link { transition:none; } }
 </style>
-<link rel="stylesheet" href="assets/ui.css?v=mxvndsrw">
+<link rel="stylesheet" href="assets/ui.css?v=mxvnixgx">
 </head>
 <body>
 <a class="skip-link" href="#main">Негізгі мазмұнға өту</a>
@@ -3215,6 +3215,8 @@ function chrome(){
 }
 const footer=()=>`<footer class="rv"><div class="links"><a href="${esc(D.owner.tiktok)}" target="_blank" rel="noopener">TikTok ${esc(D.owner.handle)}</a><a href="${esc(D.owner.telegram)}" target="_blank" rel="noopener">${t("tg")}</a><a href="#giveaways">${t("gw")}</a><a href="#minecraft">${t("mc")}</a><a href="#streams">${t("st")}</a>${VIP_PUBLIC?`<a href="#vip">VIP</a>`:""}</div><span>© 2026 ${esc(brandName())}</span></footer>`;
 
+const FA_CHAT_MARK={ff:["FF","var(--g-ff)","free-fire"],so2:["SO2","var(--g-so2)","standoff-2"],brawl:["BS","var(--g-bs)","brawl-stars"],
+  mc:["MC","#5fd068",""],coc:["CoC","#f5b53d",""],roblox:["RB","#dfe6f3",""],blackrussia:["BR","#9aa8c4",""]};
 function gameCard(game,index){
   const name=esc(game.name);
   const cover=siteArt(game.banner,"chat-cover-img",true);
@@ -3222,9 +3224,12 @@ function gameCard(game,index){
   const open=game.link
     ? `<a class="chat-open" href="${esc(game.link)}" target="_blank" rel="noopener noreferrer" aria-label="${name} — ${t("openChat")}">${t("openChat")} ${ic("ext")}</a>`
     : `<span class="mute">${t("soon")}</span>`;
-  return `<article class="chat-card rv" style="--d:${index*45}ms">
+  // FROST ARENA: ойынның қысқа белгісі мен түсі (ресми логотип емес, тек әріптер)
+  const mark=FA_CHAT_MARK[game.id]||[gdInit(game.name),"var(--acc)",""];
+  const hub=mark[2]?`<a class="fa-chat-hub" href="${gdHubHref(mark[2],"tournaments")}">${ic("trophy")} ${tri("Турнирлер","Турниры","Tournaments")}</a>`:"";
+  return `<article class="chat-card rv fa-spot" style="--d:${index*45}ms;--c:${mark[1]};--spot:${mark[1]}">
     ${cover?`<div class="chat-cover" aria-hidden="true">${cover}</div>`:""}
-    <div class="chat-details">${avatar}<h2>${name}</h2>${open}</div>
+    <div class="chat-details">${avatar||`<span class="fa-mono" aria-hidden="true">${esc(mark[0])}</span>`}<h2>${name}</h2>${open}${hub}</div>
   </article>`;
 }
 
@@ -7642,8 +7647,8 @@ document.addEventListener("submit",e=>{
 PAGES.guilds=pGuilds;
 </script>
 
-<link rel="stylesheet" href="assets/arena.css?v=mxvndsrw">
-<script src="assets/arena.js?v=mxvndsrw" defer></script>
+<link rel="stylesheet" href="assets/arena.css?v=mxvnixgx">
+<script src="assets/arena.js?v=mxvnixgx" defer></script>
 <div id="pv-note" role="status" style="position:fixed;bottom:96px;left:12px;right:12px;margin-inline:auto;width:fit-content;max-width:560px;z-index:2147483000;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:12px;background:#08101e;border:1px solid #7fe7ff66;color:#eef4ff;font:500 13px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px #0008"><span>Превью · FROST ARENA. Гильдия, турнир және рейтинг деректері тест базасынан, нақты емес. Кіру, чат, бот және төлем мұнда жұмыс істемейді.</span><button type="button" aria-label="Жабу" onclick="this.parentNode.remove()" style="flex:none;width:40px;height:40px;border:0;border-radius:10px;background:#7fe7ff;color:#03111c;font:700 18px/1 system-ui;cursor:pointer">×</button></div>
 </body>
 </html>
