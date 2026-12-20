@@ -219,7 +219,8 @@ html:root[data-ui="pro"] .fa-word {
   background:linear-gradient(180deg,#ffffff 0%,#d8f6ff 45%,#7fe7ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
   filter:drop-shadow(0 10px 40px #2fa8ff55);
 }
-html:root[data-ui="pro"] .fa-word .fa-ch { display:inline-block; min-width:.55em; text-align:center; }
+html:root[data-ui="pro"] .fa-word { white-space:nowrap; }
+html:root[data-ui="pro"] .fa-word .fa-ch { display:inline-block; text-align:center; overflow:hidden; vertical-align:bottom; }
 html:root[data-ui="pro"] .fa-word .fa-ch.scr { color:#7fe7ff; -webkit-text-fill-color:#7fe7ff; opacity:.85; }
 html:root[data-ui="pro"] .fa-subtitle { font:700 clamp(1.25rem,2.6vw,2rem)/1.15 var(--display); color:#cfe9ff; letter-spacing:.01em; }
 html:root[data-ui="pro"] .fa-lead { margin:0; max-width:56ch; color:#b8c8e6; font-size:clamp(1rem,1.3vw,1.12rem); line-height:1.6; }

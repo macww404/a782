@@ -53,7 +53,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) auroras.forEach(f => f()); });
 
   /* ---------- 2. DecryptedText: әріптер шифрдан ашылады ---------- */
-  const GLYPHS = "A7820X#ΞΔ◆▲ҚӨҰ";
+  const GLYPHS = "A78201X3KZQ5";
   function decrypt(el) {
     const final = el.dataset.faDecrypt || el.textContent;
     const paint = (shown, done) => {
@@ -64,18 +64,27 @@
         return s;
       }));
     };
+    // Әр әріптің енін соңғы күйінен өлшеп бекітеміз, сонда шифр кезінде сөз секірмейді
+    paint([...final], final.length);
+    let widths = [];
+    const measure = () => { [...el.children].forEach(c => { c.style.width = ""; }); widths = [...el.children].map(c => c.getBoundingClientRect().width + "px"); };
+    const paintFixed = (shown, done) => { paint(shown, done); [...el.children].forEach((c, i) => { c.style.width = widths[i]; }); };
+    let busy = false;
     const run = () => {
-      if (calm()) { paint([...final], final.length); return; }
+      if (busy) return;
+      paint([...final], final.length); measure();
+      if (calm()) { paintFixed([...final], final.length); return; }
+      busy = true;
       let frame = 0; const total = final.length * 5 + 8;
       const tick = () => {
-        if (!el.isConnected) return;
+        if (!el.isConnected) { busy = false; return; }
         const done = Math.max(0, Math.floor((frame - 8) / 5));
-        paint([...final].map(() => GLYPHS[Math.random() * GLYPHS.length | 0]), done);
-        if (++frame <= total) setTimeout(tick, 42); else paint([...final], final.length);
+        paintFixed([...final].map(() => GLYPHS[Math.random() * GLYPHS.length | 0]), done);
+        if (++frame <= total) setTimeout(tick, 42); else { paintFixed([...final], final.length); busy = false; }
       };
       tick();
     };
-    run();
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { if (el.isConnected) run(); });
     if (!el.__faHover) { el.__faHover = 1; el.addEventListener("pointerenter", () => { if (fine.matches) run(); }); }
     const again = setInterval(() => { if (!el.isConnected) return clearInterval(again); if (!document.hidden) run(); }, 9000);
   }
