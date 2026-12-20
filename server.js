@@ -475,7 +475,7 @@ const pubUser = u => ({
   id: u.id, isOwner: isOwnerAccount(u), vip: activeVip(u), vipPrefs: u.vipPrefs || {}, library: publicLibrary(u),
   libraryLimit: vipCaps(u).limit,
   vipTrialUsed: !!u.vipTrialUsed || db.orders.some(o => o.type === "vip-trial" && o.userId === u.id),
-  nick: u.nick, mc: u.mc, ff: u.ff, so2: u.so2, tg: u.tg, bio: u.bio,
+  nick: u.nick, mc: u.mc, ff: u.ff, so2: u.so2, bs: u.bs || "", tg: u.tg, bio: u.bio,
   avatar: u.avatar, banner: u.banner, icon: u.icon,
   tickets: u.tickets, tokens: u.tokens, diamonds: u.diamonds, wins: u.wins
 });
@@ -1082,6 +1082,7 @@ async function route(req, url, user, body) {
         mc: "",
         ff: "",
         so2: "",
+        bs: "",
         tg: "",
         bio: "",
         avatar: "",
@@ -1122,7 +1123,7 @@ async function route(req, url, user, body) {
     if (ADMIN_EMAIL && email === ADMIN_EMAIL) fail(403, "owner_registration_disabled");
     const salt = crypto.randomBytes(16).toString("hex");
     const u = {
-      id: uid(), email, salt, pass: hashPw(pw, salt), nick, mc: "", ff: "", so2: "", tg: "", bio: "",
+      id: uid(), email, salt, pass: hashPw(pw, salt), nick, mc: "", ff: "", so2: "", bs: "", tg: "", bio: "",
       avatar: "", banner: "", icon: "user", tickets: 3, tokens: 0, diamonds: 0, wins: [], codes: {}, lastDaily: 0
     };
     db.users.push(u);
@@ -1160,6 +1161,7 @@ async function route(req, url, user, body) {
     const b = body;
     u.nick = str(b.nick, 24) || u.nick;
     u.mc = str(b.mc, 32); u.ff = str(b.ff, 32); u.so2 = str(b.so2, 32); u.tg = str(b.tg, 40); u.bio = str(b.bio, 200);
+    if (b.bs !== undefined) u.bs = str(b.bs, 32); // Brawl Stars тегі (ескі клиент жібермесе, өзгермейді)
     if (b.avatar !== undefined) u.avatar = b.avatar === "" ? "" : ((await imgField(b.avatar, "users/" + u.id)) || u.avatar);
     if (b.banner !== undefined) u.banner = b.banner === "" ? "" : ((await imgField(b.banner, "users/" + u.id)) || u.banner);
     if (AVATARS.includes(b.icon)) u.icon = b.icon;
@@ -1646,7 +1648,7 @@ async function adminRoute(req, m, p, body) {
 const html = fs.readFileSync(indexFile);
 const gzip = require("node:zlib").gzipSync(html);
 // Дизайн жүйесінің файлдары: тек осы тізімдегі файлдар (жол сырттан алынбайды), іске қосылғанда жадқа оқылады
-const ASSETS = new Map([["/assets/ui.css", "text/css; charset=utf-8"]].map(([url, type]) => {
+const ASSETS = new Map([["/assets/ui.css", "text/css; charset=utf-8"], ["/assets/arena.css", "text/css; charset=utf-8"], ["/assets/arena.js", "text/javascript; charset=utf-8"]].map(([url, type]) => {
   const body = fs.readFileSync(path.join(path.dirname(indexFile), url.slice(1)));
   return [url, { type, body, gz: require("node:zlib").gzipSync(body), etag: '"' + crypto.createHash("sha256").update(body).digest("hex").slice(0, 16) + '"' }];
 }));
@@ -1758,7 +1760,7 @@ const pubImg = v => typeof v === "string" && v.length <= 600 && (/^https:\/\/[^\
 const siteProfile = legacyId => {
   const u = db.users.find(x => x.id === legacyId); if (!u) return null;
   return { nick: str(u.nick, 24), avatar: pubImg(u.avatar), banner: pubImg(u.banner), bio: str(u.bio, 200),
-    icon: AVATARS.includes(u.icon) ? u.icon : null, games: { mc: str(u.mc, 32), ff: str(u.ff, 32), so2: str(u.so2, 32) },
+    icon: AVATARS.includes(u.icon) ? u.icon : null, games: { mc: str(u.mc, 32), ff: str(u.ff, 32), so2: str(u.so2, 32), bs: str(u.bs, 32) },
     tg: (/^@?([A-Za-z][A-Za-z0-9_]{3,31})$/.exec(str(u.tg, 40)) || [])[1] || null }; // ойыншы өзі ашық жазған Telegram username (тек дұрыс пішім)
 };
 const guildApi = createGuildApi({ supabase, supabaseUrl: process.env.SUPABASE_URL, userFrom, isAdmin, clientIp, tooMany, count, readJson: readBody, renameSiteUser, siteProfile });

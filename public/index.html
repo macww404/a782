@@ -10,7 +10,7 @@
 const u=q.get("ui");if(u==="classic"||u==="pro")ls.setItem("a782-ui",u);
 if(ls.getItem("a782-ui")==="classic")r.dataset.ui="classic";
 /* Басты бет preview: ?home=v2 — жаңа нұсқа, ?home=v1 — қазіргі. Мақұлданғанша әдепкі v1. */
-const hv=q.get("home");if(hv==="v1"||hv==="v2")ls.setItem("a782-home",hv);if(ls.getItem("a782-home")==="v2")r.dataset.home="v2";
+const hv=q.get("home");if(hv==="v1"||hv==="v2")ls.setItem("a782-home",hv);const hs=ls.getItem("a782-home");if(hs==="v2"||hs==="v1")r.dataset.home=hs;
 const p=q.get("perf");if(p==="lite"||p==="full")ls.setItem("a782-perf",p);
 const saved=ls.getItem("a782-perf");
 const ios=/iP(hone|od|ad)/.test(n.userAgent)||(n.platform==="MacIntel"&&n.maxTouchPoints>1);
@@ -26,7 +26,7 @@ if(saved==="lite"||saved==="auto-lite"||(saved!=="full"&&weak))r.dataset.perf="l
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&family=Onest:wght@400;500;600;700;800&family=Tektur:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style>
 /* A782 DIGITAL — New Year. Shared colors, layout and motion (hues remapped from the former winter palette). */
 :root {
@@ -3320,8 +3320,164 @@ async function hv2Arena(){
       :`<div class="gd-state">${tri("Турнир жоқ. Анонсты күт.","Турниров нет. Следи за анонсами.","No tournaments. Watch for announcements.")}</div>`);
   }catch{put("hv2-top3",`<div class="gd-state">${tri("Жүктелмеді. Қайта көр.","Не загрузилось. Повтори.","Failed to load. Retry.")}</div>`);put("hv2-tlist","")}
 }
+// =====================================================================
+// FROST ARENA басты беті (data-ui="pro"). Бұрынғы басты беттің барлық бөлімі сақталады,
+// үстіне hero, ойындар жолағы, «Үш арена» және «Қалай қатысамын» қосылады.
+// Сандар тек сайттың өз API-інен: /api/games, /api/games/{slug}/rating, /api/games/{slug}/tournaments.
+// API жауап бермесе, сан жасырылады ("0" деп көрсетілмейді).
+// =====================================================================
+const FA_HOME={at:0,games:null,rating:{},tours:{}};
+const faGameColor=g=>g&&/^#[0-9A-Fa-f]{6}$/.test(g.accent||"")?g.accent:"var(--acc)";
+const faChatOf=g=>(D.games||[]).find(x=>x.id===g?.chat);
+const faRoster=g=>g?.roster?`${g.roster.min===g.roster.max?g.roster.min:g.roster.min+"–"+g.roster.max} + ${g.roster.subs} ${tri("қосалқы","запасных","subs")}`:"";
+function faArenaCard(g,i){
+  const c=faGameColor(g),chat=faChatOf(g);
+  return `<article class="fa-arena fa-spot fa-beam fa-reveal" style="--c:${esc(c)};--d:${i*90}ms" data-fa-game="${esc(g.slug)}">
+    <header class="fa-arena-head"><span class="fa-mono" aria-hidden="true">${esc(g.short||gdInit(g.name))}</span>
+      <div><h3>${esc(g.name)}</h3><p>${esc(L(g.mode))}</p></div><span class="fa-live">${tri("Белсенді","Активна","Live")}</span></header>
+    <div class="fa-nums">
+      <div><b data-fa-slot="guilds">—</b><span>${tri("гильдия","гильдий","guilds")}</span></div>
+      <div><b data-fa-slot="tours">—</b><span>${tri("турнир","турниров","tournaments")}</span></div>
+      <div><b>${esc(String(g.roster?.min??"—"))}</b><span>${tri("командада","в команде","per team")}</span></div>
+    </div>
+    <ol class="fa-top" data-fa-slot="top" aria-label="${esc(tri("Рейтингтің үздік үштігі","Топ-3 рейтинга","Top 3"))}"><li class="fa-skel" style="height:34px"></li><li class="fa-skel" style="height:34px"></li><li class="fa-skel" style="height:34px"></li></ol>
+    <div data-fa-slot="next"></div>
+    <div class="fa-arena-links">
+      <a class="pri" href="${gdHubHref(g.slug,"tournaments")}">${ic("trophy")} ${tri("Турнирлер","Турниры","Tournaments")}</a>
+      <a href="${gdHubHref(g.slug,"rating")}">${ic("star")} ${tri("Рейтинг","Рейтинг","Ranking")}</a>
+      <a href="${gdHubHref(g.slug,"guilds")}">${ic("shield")} ${tri("Гильдиялар","Гильдии","Guilds")}</a>
+      ${chat&&chat.link?`<a href="${esc(chat.link)}" target="_blank" rel="noopener noreferrer">${ic("send")} ${tri("Чат","Чат","Chat")}</a>`:""}
+    </div>
+  </article>`;
+}
+async function faHomeLoad(){
+  const box=document.getElementById("fa-arenas");if(!box)return;
+  const put=(sel,html)=>box.querySelectorAll(sel).forEach(el=>{el.innerHTML=html});
+  try{
+    if(!FA_HOME.games||Date.now()-FA_HOME.at>60e3){FA_HOME.games=(await api("GET","/api/games")).games||[];FA_HOME.at=Date.now();FA_HOME.rating={};FA_HOME.tours={}}
+  }catch{box.innerHTML=`<div class="gd-state">${tri("Ойындар жүктелмеді. Бетті жаңартып көр.","Игры не загрузились. Обнови страницу.","Games failed to load. Refresh the page.")}</div>`;return}
+  const all=FA_HOME.games,featured=all.filter(g=>g.featured);
+  if(!document.getElementById("fa-arenas"))return;
+  box.innerHTML=featured.map(faArenaCard).join("")||`<div class="gd-state">${tri("Ойындар тізімі бос","Список игр пуст","No games yet")}</div>`;
+  const others=all.filter(g=>!g.featured),more=document.getElementById("fa-more");
+  if(more)more.innerHTML=others.length?`<span>${tri("Жақында қосылады:","Скоро добавим:","Coming next:")}</span>${others.map(g=>`<a href="${gdHubHref(g.slug,"guilds")}">${esc(g.name)}</a>`).join("")}`:"";
+  // Hero сандары: барлық ойын бойынша гильдия мен турнир
+  const sum=k=>all.reduce((s,g)=>s+(Number(g[k])||0),0);
+  for(const [id,val] of [["fa-k-guilds",sum("guilds")],["fa-k-tours",sum("tournaments")]]){const el=document.getElementById(id);if(el){el.dataset.faCount=val;el.closest("li").hidden=false}}
+  for(const g of featured){
+    const card=box.querySelector(`[data-fa-game="${CSS.escape(g.slug)}"]`);if(!card)continue;
+    const one=(slot,html)=>{const el=card.querySelector(`[data-fa-slot="${slot}"]`);if(el)el.innerHTML=html};
+    one("guilds",`<span data-fa-count="${Number(g.guilds)||0}">0</span>`);one("tours",`<span data-fa-count="${Number(g.tournaments)||0}">0</span>`);
+    const [rt,ts]=await Promise.all([
+      FA_HOME.rating[g.slug]||api("GET",`/api/games/${encodeURIComponent(g.slug)}/rating`).catch(()=>null),
+      FA_HOME.tours[g.slug]||api("GET",`/api/games/${encodeURIComponent(g.slug)}/tournaments`).then(r=>r.tournaments||[]).catch(()=>null)]);
+    FA_HOME.rating[g.slug]=rt;FA_HOME.tours[g.slug]=ts;
+    const top=(rt&&rt.entries||[]).slice(0,3);
+    one("top",top.length?top.map((e,i)=>`<li><i>${i+1}</i><span>${esc(e.name)}</span><em>${fmt(e.points)}</em></li>`).join("")
+      :`<li class="fa-empty">${rt?tri("Рейтинг әлі бос. Бірінші турнирден кейін толады.","Рейтинг пока пуст. Заполнится после первого турнира.","No ranking yet. It fills after the first tournament."):tri("Рейтинг жүктелмеді","Рейтинг не загрузился","Ranking failed to load")}</li>`);
+    const next=(ts||[]).filter(t=>["registration","ongoing"].includes(t.status)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at))[0];
+    one("next",next?`<a class="fa-next" href="#guilds/t/${esc(next.slug)}"><span class="gd-tst st-${esc(next.status)}">${gdTStatus(next.status)}</span><span><b>${esc(next.title)}</b><small>${gdDate(next.starts_at)}${next.max_guilds?` · ${Number(next.approved)||0}/${Number(next.max_guilds)}`:""}</small></span>${ic("arrow")}</a>`
+      :`<div class="fa-next" style="pointer-events:none"><span><b>${tri("Жақын турнир жоқ","Ближайших турниров нет","No upcoming tournaments")}</b><small>${tri("Анонс Telegram арнасында шығады","Анонс выйдет в Telegram-канале","Announcements go to the Telegram channel")}</small></span></div>`);
+    window.FA&&FA.mount(card);
+  }
+  window.FA&&FA.mount(box.closest(".pg")||document);
+}
+function pHomeArena(){
+  const ultraHome=!!ME?.vip && (ME.vip.visualTier||ME.vip.tier)==="VIP-ULTRA";
+  const giveaways=D.giveaways.filter(g=>!g.winner);
+  const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);
+  const sections=[['store','bag',t('store')],['minecraft','cube',t('bmc')],['streams','radio',t('st')],['giveaways','gift',t('gw')]];
+  const totals=[[giveaways.length,t('sgw')],[D.modpacks.length,t('smp')],[downloads,t('sdl')]];
+  const title=siteCopy("homeTitle",t("htitle")),prefix="A782 — ";
+  const sub=title.startsWith(prefix)?title.slice(prefix.length):title;
+  const lead=L(siteAppearance().copy?.homeLead)||t("hlead");
+  const all=tri('Барлығын көру','Смотреть все','View all');
+  // Hero-дағы үш тақта: алдын ала белгілі ойындар (preset), сандарсыз
+  const heroGames=[["FF","Free Fire","var(--g-ff)",tri("Отряд 4×4","Отряд 4×4","Squad 4v4"),"free-fire",78],["SO2","Standoff 2","var(--g-so2)","5×5 · Defuse","standoff-2",64],["BS","Brawl Stars","var(--g-bs)","3×3 · Gem Grab","brawl-stars",52]];
+  const marquee=[...(D.games||[]).map(g=>g.name),tri("Турнирлер","Турниры","Tournaments"),tri("Рейтинг","Рейтинг","Ranking"),tri("Гильдиялар","Гильдии","Guilds")];
+  const hot=new Set(["Free Fire","Standoff 2","Brawl Stars"]);
+  const mq=marquee.map(n=>`<span class="${hot.has(n)?"hot":""}">${esc(n)}</span>`).join("");
+  queueMicrotask(faHomeLoad);
+  return `<section class="fa-hero" aria-labelledby="homeTitle">
+    <canvas class="fa-aurora" data-fa-aurora aria-hidden="true"></canvas>
+    <div class="fa-hero-copy">
+      <a class="fa-badge" href="#guilds"><b>2.0</b>${tri("Гильдиялар · Турнирлер · Рейтинг","Гильдии · Турниры · Рейтинг","Guilds · Tournaments · Ranking")} ${ic("arrow")}</a>
+      <h1 id="homeTitle"><span class="fa-word"><span class="fa-sr">A782</span><span data-fa-decrypt="A782" aria-hidden="true">A782</span></span><span class="fa-subtitle">${esc(sub)}</span></h1>
+      <p class="fa-lead">${esc(lead)}</p>
+      <div class="fa-actions">
+        <a class="fa-btn fa-btn-pri" href="#chats">${t('chooseChat')} ${ic('arrow')}</a>
+        <a class="fa-btn fa-btn-ghost" href="#guilds">${ic('trophy')} ${tri("Турнирлер","Турниры","Tournaments")}</a>
+        <a class="fa-btn fa-btn-ghost" href="#minecraft">${ic('cube')} ${t('bmc')}</a>
+      </div>
+      <ul class="fa-kpis">
+        <li><b data-fa-count="${(D.games||[]).length}">0</b><span>${tri("ойын чаты","игровых чатов","game chats")}</span></li>
+        <li hidden><b id="fa-k-guilds">0</b><span>${tri("гильдия","гильдий","guilds")}</span></li>
+        <li hidden><b id="fa-k-tours">0</b><span>${tri("турнир","турниров","tournaments")}</span></li>
+      </ul>
+    </div>
+    <div class="fa-stack">${heroGames.map(([s,n,c,m,slug,w])=>`<a class="fa-chip" href="${gdHubHref(slug,"tournaments")}" style="--c:${c}"><span class="fa-chip-top"><span class="fa-mono" aria-hidden="true">${s}</span><span><b>${n}</b><small>${m}</small></span></span><span class="fa-chip-meter" aria-hidden="true"><i style="--w:${w}%"></i></span></a>`).join("")}</div>
+  </section>
+  <div class="fa-marquee" aria-hidden="true"><div class="fa-marquee-track">${mq}${mq}${mq}${mq}</div></div>
+  ${ultraHome?`<div class="ultra-workspace">${homeVipDesk()}${ultraShelf()}</div>`:""}
+  <section class="fa-sec" aria-labelledby="fa-arenas-h">
+    <header class="fa-sec-head fa-reveal"><div><p class="fa-eyebrow">${tri("A782 2.0","A782 2.0","A782 2.0")}</p><h2 id="fa-arenas-h">${tri("Үш ойын — <span class=\"fa-grad\">бір жүйе</span>","Три игры — <span class=\"fa-grad\">одна система</span>","Three games — <span class=\"fa-grad\">one system</span>")}</h2>
+      <p>${tri("Әр ойынның өз гильдиялары, өз рейтингі және өз турнирлері бар. Команда өлшемі ойынның форматына сай қойылады.","У каждой игры свои гильдии, свой рейтинг и свои турниры. Размер команды задан по формату игры.","Each game has its own guilds, ranking and tournaments. Team size follows the game's format.")}</p></div>
+      <a class="fa-btn fa-btn-ghost" href="#guilds">${all} ${ic('arrow')}</a></header>
+    <div class="fa-arenas" id="fa-arenas">${[0,1,2].map(()=>`<div class="fa-skel" style="height:420px;border-radius:22px"></div>`).join("")}</div>
+    <div class="fa-more-games" id="fa-more"></div>
+  </section>
+  <section class="fa-sec" aria-labelledby="fa-steps-h">
+    <header class="fa-sec-head fa-reveal"><div><p class="fa-eyebrow">${tri("Қалай қатысамын","Как участвовать","How to join")}</p><h2 id="fa-steps-h">${tri("Төрт қадам","Четыре шага","Four steps")}</h2></div></header>
+    <div class="fa-steps">
+      <div class="fa-step fa-spot fa-reveal" style="--d:0ms"><h3>${tri("Кір","Войди","Sign in")}</h3><p>${tri("Профильге Telegram арқылы кір және ойын ID-іңді жаз.","Войди в профиль через Telegram и укажи игровой ID.","Sign in with Telegram and add your game ID.")}</p></div>
+      <div class="fa-step fa-spot fa-reveal" style="--d:90ms"><h3>${tri("Гильдия","Гильдия","Guild")}</h3><p>${tri("Өз гильдияңды аш не бар гильдияға өтініш жібер. Бір ойында бір гильдия.","Создай гильдию или подай заявку в существующую. Одна гильдия на игру.","Start a guild or apply to one. One guild per game.")}</p></div>
+      <div class="fa-step fa-spot fa-reveal" style="--d:180ms"><h3>${tri("Турнир","Турнир","Tournament")}</h3><p>${tri("Басшы гильдияны тіркеп, құрамды таңдайды. Турнирлер тегін.","Лидер регистрирует гильдию и выбирает состав. Турниры бесплатные.","The leader registers the guild and picks the roster. Tournaments are free.")}</p></div>
+      <div class="fa-step fa-spot fa-reveal" style="--d:270ms"><h3>${tri("Рейтинг","Рейтинг","Ranking")}</h3><p>${tri("Жеңіс пен орын үшін ұпай жинап, ойын рейтингінде көтеріл.","Набирай очки за победы и места и поднимайся в рейтинге игры.","Earn points for wins and places and climb your game's ranking.")}</p></div>
+    </div>
+  </section>
+  <section class="home-section home-chat-preview">
+    <header class="section-heading"><h2>${t('chats')}</h2><a class="section-link" href="#chats">${all} ${ic('arrow')}</a></header>
+    <div class="chat-grid">${(D.games||[]).slice(0,3).map(gameCard).join('')||`<div class="empty">${t('nores')}</div>`}</div>
+  </section>
+  <nav class="home-directory rv" aria-label="${tri('A782 бөлімдері','Разделы A782','A782 sections')}">
+    ${sections.map(([route,icon,title])=>`<a href="#${route}" class="fa-spot"><span class="directory-icon">${ic(icon)}</span>${ic('arrow','directory-arrow')}<b>${title}</b></a>`).join('')}
+  </nav>
+  <div class="stats rv">${totals.map(([count,label])=>`<div class="glass stat fa-spot"><b data-count="${count}">${fmt(count)}</b><span>${label}</span></div>`).join('')}</div>
+  ${ME?.vip?`<a class="home-vip-beacon rv" href="#me">
+    <span class="home-vip-emblem">${ic('crown')}</span>
+    <span><b class="home-vip-title">${esc(premiumDesign(premiumTier(ME.vip)).title)}</b>
+      <small class="home-vip-sub">${tri('VIP профилін ашу','Открыть VIP-профиль','Open VIP profile')}</small></span>
+    <span class="home-vip-arr">${ic('arrow')}</span>
+  </a>`:''}
+  ${!ultraHome?homeVipDesk():""}
+  <a class="home-stream glass rv fa-spot" href="#streams">
+    <span class="dot ${D.stream.live?'on':''}"></span>
+    <span class="home-stream-title"><b>${esc(L(D.stream.title))}</b><small>${D.stream.live?t('live'):t('next')}</small></span>
+    <div class="cd" id="cd"></div>${ic('arrow')}
+  </a>
+  <section class="home-section">
+    <header class="section-heading"><h2>${t('secgw')}</h2><a class="section-link" href="#giveaways">${all} ${ic('arrow')}</a></header>
+    <div class="grid">${giveaways.slice(0,2).map(gwCard).join('')||`<div class="empty">${t('nores')}</div>`}</div>
+  </section>
+  <section class="home-section">
+    <header class="section-heading"><h2>${t('secmp')}</h2><a class="section-link" href="#minecraft">${all} ${ic('arrow')}</a></header>
+    <div class="grid">${D.modpacks.slice(0,2).map(mpCard).join('')||`<div class="empty">${t('nores')}</div>`}</div>
+  </section>
+  <section class="glass home-contact rv">
+    ${siteArt(D.owner.banner,"owner-cover",true)}
+    <div class="row owner-contact-heading">
+      ${siteArt(D.owner.avatar,"owner-photo",true)}
+      <div><h2>${t('ct')}</h2></div>
+    </div>
+    <p class="mute">${esc(L(D.owner.bio)||t('cp'))}</p>
+    <a class="btn" href="${esc(D.owner.telegram)}" target="_blank" rel="noopener" style="margin-top:14px">${ic('send')} ${t('ctg')}</a>
+  </section>
+  ${footer()}`;
+}
 function pHome(){
   if(document.documentElement.dataset.home==="v2"&&document.documentElement.dataset.ui==="pro")return pHomeV2();
+  // Жаңа FROST ARENA басты беті: data-ui="pro" әдепкі. ?home=v1 — бұрынғы басты бет (салыстыру үшін)
+  if(document.documentElement.dataset.ui==="pro"&&document.documentElement.dataset.home!=="v1")return pHomeArena();
   const ultraHome=!!ME?.vip && (ME.vip.visualTier||ME.vip.tier)==="VIP-ULTRA";
   const giveaways=D.giveaways.filter(g=>!g.winner);
   const downloads=D.modpacks.reduce((total,m)=>total+m.downloads,0);
@@ -3698,6 +3854,7 @@ function maybeVipReveal(){
         <label class="field">${t("mcn")}<input name="mc" value="${esc(u.mc)}"></label>
         <label class="field">${t("ffid")}<input name="ff" value="${esc(u.ff)}"></label>
         <label class="field">${t("so2")}<input name="so2" value="${esc(u.so2)}"></label>
+        <label class="field">${tri("Brawl Stars тегі","Тег Brawl Stars","Brawl Stars tag")}<input name="bs" value="${esc(u.bs||"")}" maxlength="13" placeholder="#2PPLQ8Y" autocapitalize="characters" spellcheck="false"></label>
         <label class="field">${t("tgn")}<input name="tg" value="${esc(u.tg)}"></label>
       </div>
       <label class="field">${t("bio")}<textarea name="bio" rows="3">${esc(u.bio)}</textarea></label>
@@ -4531,12 +4688,13 @@ function render(keep){
   $("#main").innerHTML=`${memberRail()}<section class="pg${changed?" page-enter":""}" data-page="${pageKey}">${fn()}</section>`;
   const tabTitle=$("#main h1")?.innerText?.replace(/\s+/g," ").trim();
   document.title=key==="home" ? tabTitle || t("htitle") : tabTitle ? `${brandName()} · ${tabTitle}` : brandName();
-  if(titleEntrance) revealTitleWords($("#main h1"));
+  if(titleEntrance && !$("#main h1")?.closest(".fa-hero")) revealTitleWords($("#main h1"));
   scrollTo(0,keep?y:0);
   bindPage(key);
   maybeVipReveal();
   $$(".grid > .glass, .grid > article.glass, .stats .glass").forEach(el=>el.classList.add("tilt-card"));
   if(changed && key!=="admin")reveal($("#main"));
+  window.FA&&FA.mount($("#main")); // FROST ARENA анимациялары (arena.js)
 }
 function bindPage(key){
   if(key==="gw"){syncSpinButton();requestAnimationFrame(initPrizeReel);}
@@ -5742,7 +5900,7 @@ document.addEventListener("submit",async e=>{
         return;
       }
       case "profForm":{
-        const r=await api("PUT","/api/me",{nick:o.nick,mc:o.mc,ff:o.ff,so2:o.so2,tg:o.tg,bio:o.bio,avatar:editedImage(f,"avatar",ME.avatar),banner:editedImage(f,"banner",ME.banner),icon:pendingIcon||ME.icon});
+        const r=await api("PUT","/api/me",{nick:o.nick,mc:o.mc,ff:o.ff,so2:o.so2,bs:o.bs,tg:o.tg,bio:o.bio,avatar:editedImage(f,"avatar",ME.avatar),banner:editedImage(f,"banner",ME.banner),icon:pendingIcon||ME.icon});
         ME=r.user;pendingIcon=null;toast(t("saved"));render(true);return;
       }
       case "mcForm":{MC.q=$("#mcQ").value.trim();MC.version=$("#fVer").value.trim();searchMC();return}
@@ -6706,7 +6864,7 @@ function pGuilds(){
   queueMicrotask(()=>gdLoad());
   return `<div id="gd-root">${r.view==="hub"?gdHubHtml():`<div class="gd-skel" style="height:240px"></div>`}</div>`;
 }
-function gdPaint(html){const el=document.getElementById("gd-root");if(el){el.innerHTML=html;if(el.querySelector(".gd-bk"))requestAnimationFrame(gdBkInit)}}
+function gdPaint(html){const el=document.getElementById("gd-root");if(el){el.innerHTML=html;window.FA&&queueMicrotask(()=>FA.mount(el));if(el.querySelector(".gd-bk"))requestAnimationFrame(gdBkInit)}}
 async function gdLoadTab(game,tab,force){
   if(!game)return;
   if(tab==="guilds"&&(!GD.byGame[game]||force))GD.byGame[game]=(await api("GET",`/api/games/${encodeURIComponent(game)}/guilds`)).guilds;
@@ -6771,10 +6929,18 @@ function gdHubHtml(){
   if(GD.err&&!games.length)return head+`<div class="gd-state">${gdT.err()}<p><button class="gd-btn" data-gd="reload">${gdT.retry()}</button></p></div>`;
   if(!GD.games)return head+`<div class="gd-skel" style="height:48px;margin-bottom:14px"></div><div class="gd-grid">${"<div class='gd-skel'></div>".repeat(3)}</div>`;
   if(!games.length)return head+`<div class="gd-state">${tri("Ойындар тізімі бос","Список игр пуст","No games yet")}</div>`;
-  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,GD.tab)}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${gdInit(g.name)}</b><span>${esc(g.name)}</span></a>`).join("")}</nav>`;
+  const gc=g=>/^#[0-9A-Fa-f]{6}$/.test(g.accent||"")?` style="--gc:${g.accent}"`:"";
+  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,GD.tab)}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${gc(g)}${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${esc(g.short||gdInit(g.name))}</b><span>${esc(g.name)}</span>${g.featured?"":`<small class="fa-soon">${tri("жақында","скоро","soon")}</small>`}</a>`).join("")}</nav>`;
+  // Ойын туралы жолақ: формат, команда өлшемі, ойын ID-і, чат (тек негізгі ойындарда)
+  const chat=gm&&(D.games||[]).find(x=>x.id===gm.chat);
+  const bar=gm&&gm.featured?`<div class="fa-gamebar"${gc(gm).replace("--gc","--c")}><span class="fa-mono" aria-hidden="true" style="--c:${esc(gm.accent)}">${esc(gm.short)}</span><dl>
+    <div><dt>${tri("Формат","Формат","Format")}</dt><dd>${esc(L(gm.mode))}</dd></div>
+    <div><dt>${tri("Команда","Команда","Team")}</dt><dd>${gm.roster.min===gm.roster.max?gm.roster.min:gm.roster.min+"–"+gm.roster.max} + ${gm.roster.subs} ${tri("қосалқы","запасных","subs")}</dd></div>
+    <div><dt>${tri("Ойын ID","Игровой ID","Game ID")}</dt><dd>${esc(L(gm.idLabel))}</dd></div></dl>
+    ${chat&&chat.link?`<a class="gd-btn" href="${esc(chat.link)}" target="_blank" rel="noopener noreferrer">${tri("Ойын чаты","Чат игры","Game chat")} ↗</a>`:""}</div>`:"";
   const tabs=`<div class="gd-tabs" role="tablist">${[["guilds",gdT.title()],["rating",gdT.rating()],["tournaments",gdT.tours()]].map(([k,l])=>`<a role="tab" aria-selected="${GD.tab===k}" class="${GD.tab===k?"on":""}" href="${gdHubHref(game,k)}" data-gd-tab="${k}">${l}</a>`).join("")}</div>`;
   const body=GD.tab==="rating"?gdRatingHtml():GD.tab==="tournaments"?gdToursHtml():gdGuildsHtml(gm);
-  return head+sw+`<div class="gd-hubbar"><h2>${esc(gm?.name||"")}</h2>${tabs}</div>`+body;
+  return head+sw+`<div class="gd-hubbar"><h2>${esc(gm?.name||"")}</h2>${tabs}</div>`+bar+body;
 }
 // Owner (сервер растаған) PIN енгізбеген болса — басқару орнына PIN формасы. PIN тексерісі серверде.
 const gdAdminLost=e=>{if(!(e?.status===403&&["admin_required","forbidden"].includes(e.code)))return false;clearAdminSession();return true}; // тек admin сұраныстарында: 403 = токен ескірген (сервер қайта қосылды/12 сағ)
@@ -7155,7 +7321,10 @@ function gdTourAdminHtml(a){
   return `<div class="gd-box" style="margin-top:22px"><h2>${tri("Иесі: турнирлер","Владелец: турниры","Owner: tournaments")}</h2>
   <form id="gd-t-new" class="gd-form"><div class="gd-row"><input name="title" required minlength="3" maxlength="100" placeholder="${tri("Атауы","Название","Title")}"><input name="slug" required pattern="[a-z0-9][a-z0-9\\-]{1,58}[a-z0-9]" placeholder="slug"></div>
    <div class="gd-row"><label>${tri("Басталуы","Начало","Starts")}<input name="startsAt" ${dt} required></label><label>${tri("Тіркеу ашылады","Регистрация с","Registration opens")}<input name="registrationOpensAt" ${dt}></label><label>${tri("Тіркеу жабылады","Регистрация до","Registration closes")}<input name="registrationClosesAt" ${dt}></label></div>
-   <div class="gd-row"><label>${tri("Ең көп гильдия","Макс. гильдий","Max guilds")}<input name="maxGuilds" type="number" min="2" max="256"></label></div>
+   <div class="gd-row"><label>${tri("Ең көп гильдия","Макс. гильдий","Max guilds")}<input name="maxGuilds" type="number" min="2" max="256"></label>
+     ${(()=>{const p=(GD.games||[]).find(x=>x.slug===g)?.roster||{};const v=n=>n!=null?` value="${Number(n)}"`:"";
+       return `<label>${tri("Негізгі құрам: ең аз","Основной состав: мин.","Main roster: min")}<input name="rosterMin" type="number" min="1" max="50"${v(p.min)} style="width:80px"></label><label>${tri("ең көп","макс.","max")}<input name="rosterMax" type="number" min="1" max="50"${v(p.max)} style="width:80px"></label><label>${tri("Қосалқы","Запасные","Subs")}<input name="substitutesMax" type="number" min="0" max="20"${v(p.subs)} style="width:80px"></label>`})()}</div>
+   <p class="gd-sub">${tri("Команда өлшемі ойынның форматынан алынды, керек болса өзгертіңіз.","Размер команды взят из формата игры, при необходимости измените.","Team size comes from the game's format; change it if needed.")}</p>
    <textarea name="description" rows="2" maxlength="4000" placeholder="${tri("Сипаттама","Описание","Description")}"></textarea><textarea name="rules" rows="3" maxlength="8000" placeholder="${tri("Ереже (ойыншы санын осында жазыңыз)","Правила (укажите здесь число игроков)","Rules (state the player count here)")}"></textarea><input name="prizes" maxlength="2000" placeholder="${tri("Жүлде (міндетті емес)","Призы (необязательно)","Prizes (optional)")}">
    <button class="gd-btn pri">${tri("Турнир құру (жоба)","Создать турнир (черновик)","Create tournament (draft)")}</button></form>
   <ul class="gd-list" style="margin-top:14px">${(a.tournaments||[]).map(tRow).join("")||`<li>${tri("Турнир жоқ","Турниров нет","No tournaments")}</li>`}</ul>
@@ -7216,7 +7385,7 @@ function gdPlayerHtml(id){
   const {player:pl,canEdit}=GD.player[id],st=pl.stats||{},gl=pl.guilds||[],tl=pl.tournaments||[],hist=pl.history||[];
   const stat=(val,lab)=>`<div><b>${val}</b><span>${lab}</span></div>`;
   const glogo=g=>{const l=gdImg(g.logo_url);return `<span class="gd-pava sq">${l?`<img src="${esc(l)}" alt="" loading="lazy">`:gdInit(g.name)}</span>`};
-  const ban=gdAva(pl.banner),gm=pl.games||{},gids=[["Free Fire",gm.ff],["Minecraft",gm.mc],["Standoff 2",gm.so2]].filter(x=>x[1]);
+  const ban=gdAva(pl.banner),gm=pl.games||{},gids=[["Free Fire",gm.ff],["Standoff 2",gm.so2],["Brawl Stars",gm.bs],["Minecraft",gm.mc]].filter(x=>x[1]);
   return `<p><a class="gd-btn" href="${gl[0]?`#guilds/${esc(gl[0].slug)}`:"#guilds"}">← ${gl[0]?esc(gl[0].name):gdT.title()}</a></p>
   <div class="gd-prof gd-player${ban?" has-ban":""}">${ban?`<div class="gd-pban" style="background-image:url('${esc(ban)}')"></div>`:""}<div class="gd-phead gd-plhead">${gdPAva(pl,"gd-plogo gd-pava")}
    <div class="gd-ptitle"><h1>${esc(pl.name)}</h1><div class="gd-chips">${gl.map(g=>`<span class="gd-chip">${esc(g.game)}</span>`).join("")}<span class="gd-chip gd-mono">${tri("Тіркелген","С нами с","Since")} ${new Date(pl.since).getFullYear()}</span></div></div>
@@ -7450,5 +7619,7 @@ document.addEventListener("submit",e=>{
 PAGES.guilds=pGuilds;
 </script>
 
+<link rel="stylesheet" href="/assets/arena.css">
+<script src="/assets/arena.js" defer></script>
 </body>
 </html>
