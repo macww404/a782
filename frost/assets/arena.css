@@ -434,3 +434,30 @@ html:root[data-ui="pro"] .fa-chat-hub {
 }
 html:root[data-ui="pro"] .fa-chat-hub:hover { background:color-mix(in srgb,var(--c) 22%,transparent); }
 html:root[data-ui="pro"] .fa-chat-hub svg { width:14px; height:14px; }
+
+/* ------------------------------ РУЛЕТКА: «мұз сейф» ------------------------------ */
+html:root[data-ui="pro"] body #reelPanel {
+  position:relative; overflow:hidden; border-radius:24px; border:1px solid var(--glass-line);
+  background:radial-gradient(90% 70% at 50% -10%, color-mix(in srgb,var(--acc-2) 22%,transparent), transparent 60%), linear-gradient(180deg,#0a1226,#070b16);
+}
+html:root[data-ui="pro"][data-theme="light"] body #reelPanel { --ink:#eef4ff; --mute:#9fb0cf; --line:#1a2540; --panel:#0b1020; --raised:#121a2e; --bg:#05070d; --bg2:#080b14; }
+html:root[data-ui="pro"] body #reelPanel .reel-machine { border-radius:18px; border-color:#9fdcff26; background:#04070fcc; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li) { --rarity:#93a3c4; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Rare"] { --rarity:#5fd0ff; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Epic"] { --rarity:#a98bff; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Legendary"] { --rarity:#ffd23f; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Mythic"] { --rarity:#ff4d6a; }
+html:root[data-ui="pro"] body #reelPanel .reel-prize {
+  border-radius:14px; border:1px solid color-mix(in srgb,var(--rarity) 30%,transparent); border-top:2px solid var(--rarity);
+  background:radial-gradient(120% 80% at 50% 0%, color-mix(in srgb,var(--rarity) 18%,transparent), transparent 65%), #0b1226;
+}
+html:root[data-ui="pro"] body #reelPanel .reel-prize-icon { border-radius:12px; border-color:color-mix(in srgb,var(--rarity) 40%,transparent); }
+html:root[data-ui="pro"] body #reelPanel .selection-window { border:2px solid var(--acc); border-radius:16px; box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 12%,transparent), 0 0 40px -6px var(--acc); }
+html:root[data-ui="pro"] body #reelPanel .selection-window::before, html:root[data-ui="pro"] body #reelPanel .selection-window::after { background:var(--acc); box-shadow:0 0 14px var(--acc); }
+html:root[data-ui="pro"] body #reelPanel .reel-prize.is-selected { box-shadow:0 0 0 2px var(--rarity), 0 0 40px -4px var(--rarity); }
+html:root[data-ui="pro"][data-theme] body #reelPanel .reel-spin-btn:not(.ghost) { background:var(--grad); border-radius:14px; box-shadow:0 10px 30px -12px var(--acc); }
+html:root[data-ui="pro"] .pg > :is(section,div) > header h1, html:root[data-ui="pro"] .pg h1 { line-height:1.08; padding-bottom:.04em; }
+html:root[data-ui="pro"] .title-rise-word { display:inline-block; }
+@media (max-width: 560px) {
+  html:root[data-ui="pro"] .fa-hero, html:root[data-ui="pro"] .fa-marquee, html:root[data-ui="pro"] .fa-sec { width:calc(100% + 12px); margin-inline:-6px; }
+}

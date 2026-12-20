@@ -2668,7 +2668,7 @@ html:root[data-theme] :is(.section-link,.chat-card .chat-open) { transition:colo
 body.calm .pass-turn { transition:none; }
 @media (prefers-reduced-motion:reduce) { .pass-turn { transition:none; } .skip-link { transition:none; } }
 </style>
-<link rel="stylesheet" href="assets/ui.css?v=mxvnixgx">
+<link rel="stylesheet" href="assets/ui.css?v=mxvnl5ub">
 </head>
 <body>
 <a class="skip-link" href="#main">Негізгі мазмұнға өту</a>
@@ -7245,6 +7245,7 @@ function gdTourHtml(slug){
   <div class="gd-cols"><div class="gd-box"><div class="gd-kv"><span>${tri("Басталуы","Начало","Starts")}</span><b>${gdDate(t.starts_at)}</b>
     <span>${tri("Тіркеу","Регистрация","Registration")}</span><b>${gdDate(t.registration_opens_at)} → ${gdDate(t.registration_closes_at)}</b>
     <span>${tri("Гильдия саны","Гильдий","Guilds")}</span><b>${(t.guilds||[]).length}${t.max_guilds?" / "+Number(t.max_guilds):""}</b>
+    ${t.roster_max?`<span>${tri("Команда құрамы","Состав команды","Team roster")}</span><b>${Number(t.roster_min)===Number(t.roster_max)?Number(t.roster_max):Number(t.roster_min)+"–"+Number(t.roster_max)} ${tri("ойыншы","игроков","players")}${Number(t.substitutes_max)?` + ${Number(t.substitutes_max)} ${tri("қосалқы","запасных","subs")}`:""}</b>`:""}
     ${t.meta?`<span>${tri("Кешіккен гильдияны күту","Ожидание опоздавших","Late team wait")}</span><b>${Number(t.meta.late_wait_minutes)} ${tri("мин (кейін Owner шешеді)","мин (дальше решает владелец)","min (then the owner decides)")}</b>
     <span>${tri("Нәтиже жіберу мерзімі","Срок отправки результата","Result deadline")}</span><b>${Number(t.meta.report_deadline_minutes)} ${tri("мин","мин","min")}</b>`:""}</div>
     ${t.description?`<h2 style="margin-top:16px">${tri("Сипаттама","Описание","About")}</h2><div class="gd-desc">${esc(t.description)}</div>`:""}
@@ -7647,8 +7648,8 @@ document.addEventListener("submit",e=>{
 PAGES.guilds=pGuilds;
 </script>
 
-<link rel="stylesheet" href="assets/arena.css?v=mxvnixgx">
-<script src="assets/arena.js?v=mxvnixgx" defer></script>
+<link rel="stylesheet" href="assets/arena.css?v=mxvnl5ub">
+<script src="assets/arena.js?v=mxvnl5ub" defer></script>
 <div id="pv-note" role="status" style="position:fixed;bottom:96px;left:12px;right:12px;margin-inline:auto;width:fit-content;max-width:560px;z-index:2147483000;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:12px;background:#08101e;border:1px solid #7fe7ff66;color:#eef4ff;font:500 13px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px #0008"><span>Превью · FROST ARENA. Гильдия, турнир және рейтинг деректері тест базасынан, нақты емес. Кіру, чат, бот және төлем мұнда жұмыс істемейді.</span><button type="button" aria-label="Жабу" onclick="this.parentNode.remove()" style="flex:none;width:40px;height:40px;border:0;border-radius:10px;background:#7fe7ff;color:#03111c;font:700 18px/1 system-ui;cursor:pointer">×</button></div>
 </body>
 </html>
