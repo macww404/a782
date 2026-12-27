@@ -1002,6 +1002,53 @@ async function route(req, url, user, body) {
     if (!supabase) fail(503, "telegram_unavailable");
     return [200, await telegramStats(String(telegramId))];
   }
+  if (m === "POST" && p === "/api/signin") {
+    let identity;
+    try { identity = signIn.consume(req,body.ticket); } catch { fail(401,"invalid_login"); }
+    const {telegramId,subject,username,display} = identity;
+    let u=db.users.find(x=>telegramId ? String(x.telegramId||"")===telegramId : x.providerSubject===subject);
+    if (!u) {
+      const salt = crypto.randomBytes(16).toString("hex");
+
+      u = {
+        id: uid(),
+        ...(telegramId ? {telegramId} : {providerSubject:subject}),
+        email: telegramId ? `${telegramId}@telegram.invalid` : `${subject}@identity.invalid`,
+        salt,
+        pass: hashPw(
+          crypto.randomBytes(32).toString("hex"),
+          salt
+        ),
+        nick: str(
+          display || username || "Player",
+          24
+        ),
+        mc: "",
+        ff: "",
+        so2: "",
+        tg: "",
+        bio: "",
+        avatar: "",
+        banner: "",
+        icon: "user",
+        tickets: 0,
+        tokens: 0,
+        diamonds: 0,
+        wins: [],
+        codes: {},
+        lastDaily: 0
+      };
+
+      db.users.push(u);
+    }
+
+
+    if(telegramId) u.tg=str(username || telegramId,40);
+    const token=createSession(u);
+    saveDB();
+    return [200,{token,user:pubUser(u)}];
+  }
+
   // TELEGRAM AUTHORIZATION
   if (m === "POST" && p === "/api/telegram/login") {
     if (!supabase) fail(503, "telegram_unavailable");
@@ -1686,6 +1733,7 @@ if (process.env.BOT_TOKEN) {
   catch (e) { console.error("Telegram бот өшірулі:", String(e && e.message || e).split(process.env.BOT_TOKEN).join("[жасырын]")); }
 }
 
+const signIn = require("./lib/signin");
 const server = http.createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -1698,6 +1746,7 @@ const server = http.createServer(async (req, res) => {
   let url;
   try { url = new URL(req.url, "http://localhost"); } catch { return send(res, 400, { error: "invalid" }); }
   // Telegram жаңа хабарламаларды осы адреске әкеледі (құпия белгіні бот өзі тексереді)
+  if(url.pathname.startsWith("/auth/")) return signIn.handle(req,res,url);
   if (telegramBot && url.pathname === telegramBot.WEBHOOK_PATH) return telegramBot.handleWebhook(req, res);
   // Ботның күйі: пингер не Render осы адрес арқылы тексере алады
   if (telegramBot && url.pathname === "/bot/health") {
