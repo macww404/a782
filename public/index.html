@@ -3064,6 +3064,40 @@ html[data-theme=light] #main #reelPanel .reel-prize-icon{color:var(--acc)!import
 #main .compact h1{overflow-wrap:anywhere}
 #main .spread h2 a{color:var(--ink)}
 #main .spread h2 a:hover{color:var(--acc)}
+#main .end .langs{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+#main .end .langs button{min-width:44px}
+#main .end .game-links a{padding:7px 0}
+#main #reelPanel,#main #winterReel,#main #reelPanel .selection-window,#main #reelPanel .reel-prize{border-radius:22px!important}
+#main .guild-start{background:var(--panel);padding:clamp(22px,4vw,48px);border-radius:22px;display:flex;justify-content:space-between;align-items:center;gap:24px;margin:28px 0}
+#main .guild-start h2{margin:0;font-size:clamp(22px,3vw,36px)}
+#main .guild-start p{max-width:58ch;margin:12px 0 0;line-height:1.55;color:var(--mute)}
+#main .guild-start .action{flex:none}
+#main .crew,.trade{display:grid;align-items:center;gap:20px;padding:24px 0;border-bottom:1px solid var(--line)}
+#main .crew{grid-template-columns:56px minmax(0,1fr) auto}
+#main .crew-logo{width:56px;aspect-ratio:1;display:grid;place-items:center;border-radius:16px;overflow:hidden;background:var(--panel);color:var(--acc);font-weight:700}
+.crew-logo img{width:100%;height:100%;object-fit:cover}
+#main .crew h3{margin:0 0 5px;overflow-wrap:anywhere}
+#main .crew h3 a{font-size:20px;font-weight:700;display:inline;padding:0;color:var(--ink);border:none}
+#main .crew .action{width:auto;border:0;font-size:14px;padding:12px 19px;color:#091725;background:var(--tone)}
+#main .crew p{margin:8px 0 0;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:15px}
+#main .crew p:empty{display:none}
+#main .crew small,.trade small{color:var(--mute);font-size:14px}
+#main .swap{margin-top:36px}
+.trade{grid-template-columns:1fr auto 1.35fr auto}
+.trade b{display:block;font:700 clamp(17px,2vw,24px) Montserrat,sans-serif;letter-spacing:-.04em;margin-top:6px}
+.trade>span,.trade>div:nth-child(3) b{color:var(--acc)}
+.trade>span{font-size:26px}
+#main .trade .btn{padding-inline:26px}
+@media(max-width:720px){
+ #main .guild-start{align-items:stretch;flex-direction:column}
+ #main .crew{grid-template-columns:48px 1fr;gap:12px}
+ #main .crew-logo{width:48px}
+ #main .crew>:last-child{grid-column:2;justify-self:start}
+ .trade{grid-template-columns:1fr auto 1fr;gap:14px}
+ .trade button{grid-column:1/-1}
+ .trade>div:nth-child(3){text-align:right}
+}
+body .skip-link:not(:focus-visible){clip-path:inset(100%);pointer-events:none}
 </style>
 </head>
 <body>
@@ -3666,45 +3700,55 @@ function scene(){
 }
 function pHome(){
  const faq=[
- [tri("A782 деген не?","Что такое A782?","What is A782?"),tagline()],
- [tri("Серікті қайдан табамын?","Где найти напарника?","Where can I find teammates?"),tri("Ойынды таңдап, оның Telegram чатына жаз.","Выбери игру и напиши в её Telegram-чат.","Pick a game and post in its Telegram chat.")],
- [tri("Таңдауым сақтала ма?","Запомнится ли выбор?","Is my selection saved?"),tri("Иә, осы браузерде сақталады.","Да, в этом браузере.","Yes, in this browser.")],
- [tri("Гильдияларды қалай көремін?","Как найти гильдии?","How do I find guilds?"),tri("Ойынның гильдиялары жарияланса, олар чаттың астында көрінеді.","Опубликованные гильдии видны под чатом игры.","Published guilds appear below the game chat.")],
- [tri("Тілді қалай ауыстырамын?","Где сменить язык?","How can I switch language?"),tri("Беттің төменгі жағынан KZ, RU немесе EN таңда.","Выбери KZ, RU или EN внизу страницы.","Choose KZ, RU or EN in the footer.")]];
+ [tri("A782 тегін бе?","A782 бесплатный?","Is A782 free?"),tri("Ойындарды көру және чатқа өту тегін. Дүкендегі өнімдер бөлек сатылады.","Смотреть игры и переходить в чаты можно бесплатно. Товары в магазине продаются отдельно.","Browsing games and opening chats is free. Store items are sold separately.")],
+ [tri("Сайт қазақша ма?","Есть казахский язык?","Is Kazakh available?"),tri("Иә. Беттің соңында қазақ, орыс немесе ағылшын тілін таңдауға болады.","Да. Внизу страницы можно выбрать казахский, русский или английский.","Yes. Choose Kazakh, Russian or English in the footer.")],
+ [tri("Бірге ойнайтын серікті қалай табамын?","Как найти напарника?","How do I find a teammate?"),tri("Ойынды таңда да, «Чатқа кіру» батырмасын бас. Telegram-да қай режимде, қай уақытта ойнайтыныңды жаз.","Выбери игру и нажми «Войти в чат». Напиши в Telegram, в каком режиме и когда хочешь играть.","Pick a game, select “Join chat” and post your preferred mode and play time in Telegram.")],
+ [tri("Гильдия не береді?","Что даёт гильдия?","Why join a guild?"),tri("Тұрақты құраммен ойнай аласың. Гильдия бетінде мүшелерді және команданың жинаған ұпайын көресің.","Можно играть постоянным составом. На странице гильдии видны участники и очки команды.","Play with a regular team and see its members and points on the guild page.")],
+ [tri("Қандай ойындар бар?","Какие игры доступны?","Which games are available?"),games().map(g=>esc(g.name)).join(", ")+"."]];
+
+
+
+
  return `<section class="summit">${scene()}<div><h1>${emblem}<span>A782</span></h1><p>${tagline()}</p><a class="action" href="#games">${currentGame()?esc(currentGame().name):tri("Ойын таңдау","Выбрать игру","Choose a game")} ${ic("arrow")}</a></div></section>
  <section class="spread"><h2>${tri("Ойын таңда","Выбери игру","Choose a game")}</h2>${selector()}</section>
  <section class="spread"><h2>${tri("Неге A782?","Почему A782?","Why A782?")}</h2><div>${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>
  <section class="studio"><div><h2>${t("ct")}</h2><p>${t("cp")}</p></div><a class="action" href="${esc(D.owner.telegram)}" target="_blank" rel="noopener">${t("ctg")} ↗</a></section>`;
 }
-const footer=()=>`<footer class="end"><div><strong>${emblem} A782 DIGITAL</strong><p>${tagline()}</p></div><div><b>${gamesLabel()}</b><a href="#games">${gamesLabel()}</a><a href="#giveaways">${t("gw")}</a><a href="#me">${profileLabel()}</a></div><div><b>A782</b><a href="#store">${t("store")}</a><a href="#streams">${t("st")}</a><a href="#settings">${t("lang")}</a>${VIP_PUBLIC?'<a href="#vip">VIP</a>':""}</div><div><b>${tri("Байланыс","Контакты","Contact")}</b><a href="${esc(D.owner.telegram)}">Telegram ↗</a><a href="${esc(D.owner.tiktok)}">TikTok ↗</a><div class="langs">${$("#lang").innerHTML}</div></div></footer>`;
+const footer=()=>`<footer class="end"><div><strong>${emblem} A782 DIGITAL</strong><p>${tagline()}</p></div><div class="game-links"><b>${gamesLabel()}</b>${games().map(g=>`<a href="#games/${encodeURIComponent(g.id)}">${esc(g.name)}</a>`).join("")}</div><div><b>A782</b><a href="#giveaways">${t("gw")}</a><a href="#me">${profileLabel()}</a><a href="#store">${t("store")}</a><a href="#streams">${t("st")}</a><a href="#settings">${t("lang")}</a>${VIP_PUBLIC?'<a href="#vip">VIP</a>':""}</div><div><b>${tri("Байланыс","Контакты","Contact")}</b><a href="${esc(D.owner.telegram)}">Telegram ↗</a><a href="${esc(D.owner.tiktok)}">TikTok ↗</a><div class="langs">${$("#lang").innerHTML}</div></div></footer>`;
 function pGames(){
  const g=currentGame();
  if(!g)return `<h1>${gamesLabel()}</h1>${selector()}`;
  queueMicrotask(()=>gameSections(g));
  return `<section class="summit compact">${scene()}<div><h1>${gameIcon(g)} ${esc(g.name)}</h1><p>${esc(gameCopy(g))}</p>
- ${g.link?`<a class="action" href="${esc(g.link)}" target="_blank" rel="noopener">${t("openChat")} ↗</a>`:""}</div></section><div id="sections"></div>
+ ${g.link?`<a class="action" href="${esc(g.link)}" target="_blank" rel="noopener">${tri("Чатқа кіру","Войти в чат","Join chat")} ↗</a>`:""}</div></section><div id="sections"></div>
  ${g.id==="mc"?pMc().replace(/<header[\s\S]*?<\/header>/,""):""}`;
 }
 const norm=v=>String(v||"").toLowerCase().replace(/[\s_-]/g,"");
 const matches=(g,a)=>[norm(g.name),norm(g.id)].some(k=>k===norm(a.name)||k===norm(a.slug));
+function guildStart(g,confirmed){
+ const title=confirmed?tri("Алғашқы гильдияны аш","Создай первую гильдию","Start the first guild"):tri("Гильдия аш","Создай гильдию","Start a guild");
+ const invite=g.link?tri("Чатқа кіріп, бірге ойнайтын серік тап.","Зайди в чат и найди напарников.","Join the chat to find teammates."):"";
+ return `<section class="guild-start"><div><h2>${title}</h2><p>${invite} ${tri("Гильдия ашу үшін Telegram арқылы сайтқа кір. Ботқа /guild жіберіп, ойынды таңда.","Войди на сайт через Telegram. Отправь боту /guild и выбери игру.","Sign in with Telegram, send /guild to the bot and select the game.")}</p></div><a class="action" href="https://t.me/ibutux_bot?text=%2Fguild" target="_blank" rel="noopener noreferrer">${tri("Ботта ашу","Открыть бота","Open bot")} ↗</a></section>`;
+}
 async function gameSections(g){
  const box=$("#sections");
  if(!box)return;
  try{
   GD.games ||= (await api("GET","/api/games")).games;
   const game=GD.games.find(a=>matches(g,a));
-  if(!game)return;
+  if(!game){box.innerHTML=guildStart(g,true);return}
   const slug=game.slug;
   const tabs=["guilds","rating",...(norm(g.name)==="freefire"?["tournaments"]:[])];
-  await Promise.allSettled(tabs.map(tab=>gdLoadTab(slug,tab,true)));
+  const [guildResult]=await Promise.allSettled(tabs.map(tab=>gdLoadTab(slug,tab,true)));
   if(!box.isConnected)return;
   const list=GD.byGame[slug]||[],rank=GD.rating[slug]?.entries||[],tour=GD.tours[slug]||[];
   const section=(title,tab,rows,renderRow)=>!rows.length?"":`<section class="spread"><h2><a href="${gdHubHref(slug,tab)}">${title} ↗</a></h2><div class="board">${rows.slice(0,5).map(renderRow).join("")}</div></section>`;
   const manage=ownerView()?`<nav class="signed"><a class="btn ghost" href="${gdHubHref(slug,"guilds")}">${tri("Гильдияларды басқару","Управление гильдиями","Manage guilds")}</a>${tabs.includes("tournaments")?`<a class="btn ghost" href="${gdHubHref(slug,"tournaments")}">${tri("Турнирлерді басқару","Управление турнирами","Manage tournaments")}</a>`:""}</nav>`:"";
-  box.innerHTML=manage+section(gdT.title(),"guilds",list,x=>`<a href="#guilds/${esc(x.slug)}">${esc(x.name)} ↗</a>`)
+  box.innerHTML=manage+(list.length?section(gdT.title(),"guilds",list,gdCard):guildStart(g,guildResult.status==="fulfilled"))
    +section(gdT.rating(),"rating",rank,x=>`<a href="${gdHubHref(slug,"rating")}">${esc(x.name||x.guild_name)} <b>${Number(x.points)||0}</b></a>`)
    +(tabs.includes("tournaments")?section(gdT.tours(),"tournaments",tour,x=>`<a href="#guilds/t/${esc(x.slug)}">${esc(x.title)} ↗</a>`):"");
- }catch{if(gdOwner())box.innerHTML='<a href="#guilds/game/'+encodeURIComponent(g.id)+'">'+gdT.title()+'</a>'}
+  describeGuilds(box);
+ }catch{box.innerHTML=guildStart(g,false)}
 }
 
 
@@ -3830,10 +3874,15 @@ function pGw(){
     </div>
   </section>
   ${ME?`<div class="row rv reel-wallet"><span class="tag">${t('tokens')} <b id="reelTokens">${fmt(ME.tokens)}</b></span><span class="tag">${t('diamonds')} <b id="reelDiamonds">${fmt(ME.diamonds)}</b></span></div>`:`<p class="notice bl rv">${t('login')}</p>`}
-  <section class="bl">
+  <section class="bl swap">
     <h3 class="rv">${t('exch')}</h3>
-    <div class="glass ex"><span>${t('ex1')}</span><button class="btn ghost sm" data-ex="ticket">${ic('refresh')}</button></div>
-    <div class="glass ex"><span>${t('ex2')}</span><button class="btn ghost sm" data-ex="coupon">${ic('refresh')}</button></div>
+    ${["ticket","coupon"].map((kind,i)=>{
+      const [cost,reward]=t(i?"ex2":"ex1").split(" → ");
+      return `<div class="trade"><div><small>${tri("Бересің","Отдаёшь","You give")}</small><b>${cost}</b></div>
+        <span aria-hidden="true">→</span><div><small>${tri("Аласың","Получаешь","You get")}</small><b>${reward}</b></div>
+        <button class="btn" type="button" data-ex="${kind}">${tri("Айырбастау","Обменять","Exchange")}</button></div>`
+    }).join("")}
+
   </section>
 
 
@@ -4849,6 +4898,11 @@ function revealTitleWords(heading){
 function render(keep){
   if(!D)return;
   let r=(location.hash.slice(1)||"home").split("/")[0];
+  if(r==="games"&&location.hash.startsWith("#games/")){
+    const linked=games().find(g=>encodeURIComponent(g.id)===location.hash.slice(7));
+    if(linked)choose(linked.id);
+    history.replaceState(null,"","#games");
+  }
   if(["minecraft","mc"].includes(r)) choose("mc");
   if(["chats","minecraft","mc"].includes(r)||location.hash==="#guilds"){
     r="games";history.replaceState(null,"","#games");
@@ -7083,7 +7137,7 @@ function pGuilds(){
   queueMicrotask(()=>gdLoad());
   return `<div id="gd-root">${r.view==="hub"?gdHubHtml():`<div class="gd-skel" style="height:240px"></div>`}</div>`;
 }
-function gdPaint(html){const el=document.getElementById("gd-root");if(el){el.innerHTML=html;if(el.querySelector(".gd-bk"))requestAnimationFrame(gdBkInit)}}
+function gdPaint(html){const el=document.getElementById("gd-root");if(el){el.innerHTML=html;describeGuilds(el);if(el.querySelector(".gd-bk"))requestAnimationFrame(gdBkInit)}}
 async function gdLoadTab(game,tab,force){
   if(!game)return;
   if(tab==="guilds"&&(!GD.byGame[game]||force))GD.byGame[game]=(await api("GET",`/api/games/${encodeURIComponent(game)}/guilds`)).guilds;
@@ -7139,14 +7193,43 @@ async function gdSwitch(game,tab){
   if(GD.game===game&&GD.tab===tab)gdPaint(gdHubHtml());
 }
 function gdCard(g){
-  const ga=gdColor(g.accent_color),ban=gdImg(g.banner_url),logo=gdImg(g.logo_url);
-  return `<a class="gd-card rv" href="#guilds/${esc(g.slug)}" style="${ga?`--ga:${ga}`:""}">
-    <div class="gd-cover" style="${ban?`background-image:url('${esc(ban)}')`:""}"></div>
-    <div class="gd-body"><div class="gd-logo">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:gdInit(g.name)}</div>
-    <div class="gd-meta"><h3>${esc(g.name)}</h3><div class="gd-chips">
-    <span>${Number(g.member_count)||0} ${gdT.members()}</span><span>${Number(g.points)||0} ${gdT.points()}</span>
-    ${g.status==="suspended"?`<span class="gd-chip warn">${gdT.suspended()}</span>`:""}</div></div></div></a>`;
+ const logo=gdImg(g.logo_url),link="#guilds/"+encodeURIComponent(g.slug);
+ const members=g.member_count==null?"":`<small>${esc(String(g.member_count))} ${gdT.members()}</small>`;
+ const join=tri("Қосылу","Вступить","Join");
+ return `<article class="crew">
+ <div class="crew-logo">${logo?`<img alt="" loading="lazy" src="${esc(logo)}">`:gdInit(g.name)}</div>
+ <div><h3><a href="${link}">${esc(g.name)}</a></h3>${members}
+ ${g.points!=null?`<small> · ${esc(String(g.points))} ${gdT.points()}</small>`:""}
+ <p data-guild-info="${esc(g.slug)}">${esc(g.description||"")}</p></div>
+ ${g.status==="active"&&g.in_alliance!==false?`<a class="action" href="${link}" aria-label="${join} · ${esc(g.name)}">${join}</a>`:g.status==="suspended"?`<small>${gdT.suspended()}</small>`:""}</article>`;
 }
+const briefCache=new Map();
+function describeGuilds(root){
+ const rows=root.querySelectorAll("[data-guild-info]:empty");
+ if(!rows.length)return;
+ const visible=new IntersectionObserver(entries=>{
+   for(const entry of entries){
+     if(!entry.isIntersecting)continue;
+     const el=entry.target.querySelector("[data-guild-info]"),slug=el.dataset.guildInfo;
+     visible.unobserve(entry.target);
+     const saved=briefCache.get(slug);
+     if(!saved||Date.now()-saved.time>30000){
+       const text=api("GET","/api/guilds/"+encodeURIComponent(slug)).then(r=>r.guild?.description||"").catch(()=>"");
+       briefCache.set(slug,{time:Date.now(),text});
+     }
+     briefCache.get(slug).text.then(value=>{if(el.isConnected)el.textContent=value});
+   }
+ },{rootMargin:"120px"});
+ rows.forEach(el=>visible.observe(el.closest(".crew")));
+}
+
+
+
+
+
+
+
+
 function gdHubHtml(){
   const games=GD.games||[],game=GD.game,gm=games.find(g=>g.slug===game);
   const head=`<div class="gd-head"><h1>${gamesLabel()}</h1></div>`;
@@ -7203,7 +7286,7 @@ function gdGuildsHtml(gm){
   let body;
   if(!list)body=`<div class="gd-grid">${"<div class='gd-skel'></div>".repeat(4)}</div>`;
   else{const q=GD.q.toLowerCase(),f=list.filter(g=>!q||String(g.name).toLowerCase().includes(q));
-    body=!list.length?`<div class="gd-state">${gdT.empty()}</div>`:!f.length?`<div class="gd-state">${gdT.nores()}</div>`:`<div class="gd-grid">${f.map(gdCard).join("")}</div>`}
+    body=!list.length?`<div class="gd-state">${gdT.empty()}</div>`:!f.length?`<div class="gd-state">${gdT.nores()}</div>`:`<div class="crew-list">${f.map(gdCard).join("")}</div>`}
   return mine+search+body+(GD.admin?gdAdminHtml(gm):gdPinBox());
 }
 const gdCrown=`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 8.5l4.2 3.3L12 5l4.8 6.8L21 8.5l-1.9 9.5H4.9z"/><rect x="5" y="19.2" width="14" height="1.8" rx=".9" fill="currentColor"/></svg>`;
