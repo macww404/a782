@@ -2646,6 +2646,55 @@ body.calm .pass-turn { transition:none; }
 @media (prefers-reduced-motion:reduce) { .pass-turn { transition:none; } .skip-link { transition:none; } }
 </style>
 <link rel="stylesheet" href="/assets/ui.css">
+<style id="quiet-arena">
+html:root[data-theme][data-finish="summit"][data-palette="cobalt"]{
+ --bg:#101113;--bg2:#18191b;--panel:#1c1d20;--ink:#f6f7f8;--mute:#acb1b8;--line:#33363a;--acc:#86bfff;--acc2:#9abbd7;--acc3:#97c9c3
+}
+html:root[data-theme="light"][data-finish="summit"][data-palette="cobalt"]{
+ --bg:#fafafa;--bg2:#f1f3f5;--panel:white;--ink:#17191b;--mute:#585f68;--line:#d9dde2;--acc:#005ebc;--acc2:#285782;--acc3:#246660
+}
+html:root[data-theme] body:has(#homeTitle){background:var(--bg)}
+#main .hero:has(#homeTitle){isolation:isolate;overflow:hidden;background:#142129;border:0;border-radius:24px;box-shadow:none;min-height:0;height:auto}
+#main .hero:has(#homeTitle) :is(.winter-sky,.ridge),#main .hero:has(#homeTitle)::before,#main .hero:has(#homeTitle)::after,
+#main .chat-card::before,#main .chat-card::after{display:none}
+#main .hero .landscape{position:absolute;inset:0;background:none;display:block;pointer-events:none}
+#main .landscape .winter-banner{opacity:.24}
+#main .landscape::after{background:linear-gradient(90deg,#142129,transparent)}
+#main .contours{position:absolute;right:-3%;top:50%;width:49%;transform:translateY(-50%);color:#a8dfdd;opacity:.58;z-index:2}
+#main #homeTitle{font:600 clamp(2rem,4.6vw,4.6rem)/1.06 system-ui;letter-spacing:-.05em;text-shadow:none;overflow-wrap:anywhere}
+#homeTitle :is(.hero-wordmark,.hero-subtitle){background:none;color:white;-webkit-text-fill-color:currentColor;text-shadow:none}
+#main .hero-actions{flex-wrap:wrap;gap:10px}
+#main .hero-actions .btn{background:#f5f8fa;color:#142129;border:0;border-radius:99px;min-height:46px;box-shadow:none}
+#main .hero-actions .ghost{background:#22333e;color:white;border:1px solid #657781}
+#main .chat-grid{display:block;border-top:1px solid var(--line)}
+#main .chat-grid .chat-card{display:flex;flex-flow:row nowrap;align-items:center;gap:clamp(8px,2vw,26px);padding:14px 0;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;min-height:0;transform:none;--channel:var(--acc)}
+.game-index{font:500 13px ui-monospace,monospace;color:var(--mute)}
+#main .chat-grid .chat-card .chat-cover{display:block;position:relative;width:16%;height:64px;aspect-ratio:auto;border-radius:11px;overflow:hidden}
+#main .chat-cover img{object-fit:cover;width:100%;height:100%}
+#main .chat-details{display:flex;flex:1;min-width:0;flex-direction:row;align-items:center;text-align:left;padding:0;gap:12px;min-height:0}
+#main .chat-details .channel-avatar{position:static;transform:none;width:40px;height:40px;margin:0;border-radius:12px}
+#main .chat-details h2{flex:1;min-width:0;font:600 clamp(1rem,2vw,1.45rem)/1.2 system-ui;letter-spacing:-.025em;overflow-wrap:anywhere;margin:0}
+#main .chat-details .chat-open{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:0;color:var(--acc);background:none;box-shadow:none}
+#main .gd-games{display:flex;flex-wrap:wrap;gap:6px}
+#main .gd-games a{flex:1 1 130px;min-height:44px;justify-content:center}
+#main .gd-tabs{flex-wrap:wrap}
+@media(max-width:680px){
+ #main .chat-grid .chat-card .chat-cover{display:none}
+ #main .chat-details{gap:8px;flex-wrap:wrap}
+ #main .chat-details .chat-open{font-size:.8rem;padding:0 4px;max-width:43%;white-space:normal}
+ #main .hero .hero-copy{width:100%;padding:26px 18px}
+ #main .contours{opacity:.19;width:76%;right:-28%}
+ #main .hero-actions .btn{flex:auto;white-space:normal;padding:10px 14px}
+ #main .hero .landscape::after{opacity:.55}
+}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-perf="lite"]) .contours{animation:trace-in 1.1s ease-out both}
+ @keyframes trace-in{from{transform:translateY(-45%) rotate(-9deg);opacity:0}}
+ #main .chat-open svg{transition:transform .24s ease}
+ #main .chat-open:is(:hover,:focus-visible) svg{transform:translate(2px,-2px)}
+}
+@media(prefers-reduced-motion:reduce){#main .rv{opacity:1;transform:none;animation:none;transition:none}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#main">Негізгі мазмұнға өту</a>
@@ -3200,6 +3249,7 @@ function gameCard(game,index){
     ? `<a class="chat-open" href="${esc(game.link)}" target="_blank" rel="noopener noreferrer" aria-label="${name} — ${t("openChat")}">${t("openChat")} ${ic("ext")}</a>`
     : `<span class="mute">${t("soon")}</span>`;
   return `<article class="chat-card rv" style="--d:${index*45}ms">
+    <span class="game-index" aria-hidden="true">${String(index+1).padStart(2,"0")}</span>
     ${cover?`<div class="chat-cover" aria-hidden="true">${cover}</div>`:""}
     <div class="chat-details">${avatar}<h2>${name}</h2>${open}</div>
   </article>`;
@@ -3261,6 +3311,9 @@ function pHomeV2(){
   queueMicrotask(hv2Arena);
   return `<section class="hero hv2-hero" aria-labelledby="homeTitle">
     <div class="landscape" aria-hidden="true">
+      <svg class="contours" viewBox="0 0 400 360" fill="none" stroke="currentColor">
+        ${Array.from({length:19},(_,i)=>`<ellipse cx="212" cy="180" rx="${46+i*8}" ry="${30+i*6}" transform="rotate(${i*4-68} 212 180)"/>`).join("")}
+      </svg>
       <div class="winter-sky"><span class="moon"></span><span class="moon-orbit"></span></div>
       <div class="ridge ridge-far"></div><div class="ridge ridge-middle"></div><div class="ridge ridge-near"></div>
       ${siteArt(siteAppearance().heroImage || D.owner.banner,"winter-banner")}
@@ -3280,7 +3333,7 @@ function pHomeV2(){
   <div class="hv2-arena">
     <section class="hv2-panel hv2-rank" aria-labelledby="hv2r"><header class="hv2-h"><h2 id="hv2r">${tri('Рейтинг','Рейтинг','Ranking')} <small id="hv2-game"></small></h2><a class="section-link" href="#guilds" id="hv2-rlink">${all} ${ic('arrow')}</a></header>
       <div id="hv2-top3"><div class="gd-skel" style="height:150px"></div></div></section>
-    <section class="hv2-panel hv2-tours" aria-labelledby="hv2t"><header class="hv2-h"><h2 id="hv2t">${tri('Турнирлер','Турниры','Tournaments')}</h2><a class="section-link" href="#guilds" id="hv2-tlink">${all} ${ic('arrow')}</a></header>
+    <section class="hv2-panel hv2-tours" aria-labelledby="hv2t"><header class="hv2-h"><h2 id="hv2t">Free Fire · ${tri('Турнирлер','Турниры','Tournaments')}</h2><a class="section-link" href="#guilds" id="hv2-tlink">${all} ${ic('arrow')}</a></header>
       <div id="hv2-tlist"><div class="gd-skel" style="height:150px"></div></div></section>
   </div>
   <section class="home-section hv2-chats"><header class="section-heading"><h2>${t('chats')}</h2><a class="section-link" href="#chats">${all} ${ic('arrow')}</a></header>
@@ -3307,13 +3360,15 @@ async function hv2Arena(){
   const put=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
   try{
     if(!GD.games)GD.games=(await api("GET","/api/games")).games;
-    const games=(GD.games||[]).slice(0,6);
-    const rated=await Promise.all(games.map(g=>api("GET",`/api/games/${encodeURIComponent(g.slug)}/rating`).then(d=>({g,d})).catch(()=>({g,d:null}))));
+    const games=GD.games||[], ff=games.find(isFreeFire);
+    const tourLink=document.getElementById("hv2-tlink");
+    if(tourLink && ff) tourLink.href=gdHubHref(ff.slug,"tournaments");
+    const rated=await Promise.all(games.slice(0,6).map(g=>api("GET",`/api/games/${encodeURIComponent(g.slug)}/rating`).then(d=>({g,d})).catch(()=>({g,d:null}))));
     const hit=rated.find(x=>x.d&&(x.d.entries||[]).length)||rated[0];
     if(hit){GD.rating[hit.g.slug]=hit.d;put("hv2-game",esc(hit.g.name));const l=document.getElementById("hv2-rlink");if(l)l.href=gdHubHref(hit.g.slug,"rating");}
     const top=(hit&&hit.d&&hit.d.entries||[]).slice(0,3);
     put("hv2-top3",top.length?gdTop3Html(top):`<div class="gd-state">${tri("Рейтинг бос","Рейтинг пуст","No rankings yet")}</div>`);
-    const tours=(await Promise.all(games.map(g=>api("GET",`/api/games/${encodeURIComponent(g.slug)}/tournaments`).then(r=>(r.tournaments||[]).map(t=>({...t,game:g.name}))).catch(()=>[])))).flat()
+    const tours=(await Promise.all((ff?[ff]:[]).map(g=>api("GET",`/api/games/${encodeURIComponent(g.slug)}/tournaments`).then(r=>(r.tournaments||[]).map(t=>({...t,game:g.name}))).catch(()=>[])))).flat()
       .filter(t=>["registration","ongoing"].includes(t.status)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at)).slice(0,4);
     put("hv2-tlist",tours.length?tours.map(t=>`<a class="hv2-trow" href="#guilds/t/${esc(t.slug)}"><span class="gd-tst st-${esc(t.status)}">${gdTStatus(t.status)}</span>
       <b>${esc(t.title)}</b><small>${esc(t.game)} · ${gdDate(t.starts_at)}</small><span class="hv2-slots">${Number(t.approved)||0}${t.max_guilds?"/"+Number(t.max_guilds):""}</span></a>`).join("")
@@ -3334,6 +3389,9 @@ function pHome(){
   const prefix="A782 — ";
   return `<section class="hero" aria-labelledby="homeTitle">
     <div class="landscape" aria-hidden="true">
+      <svg class="contours" viewBox="0 0 400 360" fill="none" stroke="currentColor">
+        ${Array.from({length:19},(_,i)=>`<ellipse cx="212" cy="180" rx="${46+i*8}" ry="${30+i*6}" transform="rotate(${i*4-68} 212 180)"/>`).join("")}
+      </svg>
       <div class="winter-sky"><span class="moon"></span><span class="moon-orbit"></span></div>
       <div class="ridge ridge-far"></div><div class="ridge ridge-middle"></div><div class="ridge ridge-near"></div>
       ${siteArt(siteAppearance().heroImage || D.owner.banner,"winter-banner")}
@@ -3350,7 +3408,7 @@ function pHome(){
   ${ultraHome?`<div class="ultra-workspace">${homeVipDesk()}${ultraShelf()}</div>`:""}
   <section class="home-section home-chat-preview">
     <header class="section-heading"><h2>${t('chats')}</h2><a class="section-link" href="#chats">${tri('Барлығын көру','Смотреть все','View all')} ${ic('arrow')}</a></header>
-    <div class="chat-grid">${D.games.slice(0,3).map(gameCard).join('')||`<div class="empty">${t('nores')}</div>`}</div>
+    <div class="chat-grid">${D.games.map(gameCard).join('')||`<div class="empty">${t('nores')}</div>`}</div>
   </section>
   <nav class="home-directory rv" aria-label="${tri('A782 бөлімдері','Разделы A782','A782 sections')}">
     ${sections.map(([route,icon,title])=>`<a href="#${route}">
@@ -6659,7 +6717,7 @@ body.calm .gd-prim::before,body.calm .gd-pod.p1 .gd-pface::after,body.calm .gd-p
 const GD={player:{},games:null,game:"",tab:"guilds",byGame:{},rating:{},tours:{},tour:{},adminT:{},err:null,mine:null,prof:{},manage:{},admin:null,adminGames:null,q:""};
 const gdT={
   title:()=>tri("Гильдиялар","Гильдии","Guilds"),
-  sub:()=>tri("Ойын бойынша: гильдиялар · рейтинг · турнирлер","По играм: гильдии · рейтинг · турниры","By game: guilds · ranking · tournaments"),
+  sub:()=>tri("Гильдиялар · Рейтинг · Free Fire турнирлері","Гильдии · Рейтинг · Турниры Free Fire","Guilds · Ranking · Free Fire tournaments"),
   search:()=>tri("Атауы бойынша іздеу","Поиск по названию","Search by name"),
   members:()=>tri("мүше","участн.","members"), points:()=>tri("ұпай","очков","pts"),
   empty:()=>tri("Гильдия жоқ. Бірінші бол.","Гильдий нет. Будь первым.","No guilds yet. Be the first."),
@@ -6698,6 +6756,12 @@ function gdRoute(){const p=(location.hash.slice(1)||"").split("/");
   if(p[1]==="p"&&/^[0-9a-f-]{36}$/i.test(p[2]||""))return {view:"player",pid:p[2].toLowerCase()};
   if(p[1])return {view:"guild",slug:p[1],sub:p[2]||""};
   return {view:"hub",game:"",tab:"guilds"}}
+function isFreeFire(g){
+  return [g?.slug,g?.name].some(v=>/^(?:ff|(?:garena)?freefire)$/i.test(String(v||"").replace(/[\s_-]/g,"")));
+}
+function arenaTab(game,tab){
+  return tab==="tournaments" && !isFreeFire(GD.games?.find(g=>g.slug===game)) ? "guilds" : tab;
+}
 const gdGame=s=>{const l=GD.games||[];return l.some(g=>g.slug===s)?s:(l[0]?.slug||"")}; // әдепкі — ең кіші sort_order (Free Fire)
 const gdGameOf=name=>(GD.games||[]).find(g=>g.name===name)?.slug||"";
 const gdHubHref=(game,tab)=>`#guilds/game/${esc(game)}${tab&&tab!=="guilds"?"/"+tab:""}`;
@@ -6723,14 +6787,16 @@ async function gdLoad(force){
   try{
     if(!GD.games||force){GD.games=(await api("GET","/api/games")).games;GD.err=null}
     if(r.view==="hub"){
-      const game=gdGame(r.game);GD.game=game;GD.tab=r.tab;
+      const game=gdGame(r.game);
+      r.tab=arenaTab(game,r.tab);
+      GD.game=game;GD.tab=r.tab;
       if(gdRoute().view==="hub")gdPaint(gdHubHtml());
       await gdLoadTab(game,r.tab,force);
       if(TOKEN&&(r.tab==="guilds"||r.tab==="rating")&&(GD.mine===null||force)){try{GD.mine=(await api("GET","/api/guilds/mine")).guilds}catch{GD.mine=[]}}
       if(r.tab==="guilds"){
         if(gdOwner()&&(GD.admin===null||force)){try{GD.admin=(await api("GET","/api/admin/guilds",null,true)).guilds;GD.adminGames=(await api("GET","/api/admin/guild-games",null,true)).games}catch(e){GD.admin=gdAdminLost(e)?null:false}}
       }
-      const now=gdRoute();if(now.view==="hub"&&gdGame(now.game)===game&&now.tab===r.tab)gdPaint(gdHubHtml());
+      const now=gdRoute();if(now.view==="hub"&&gdGame(now.game)===game&&arenaTab(game,now.tab)===r.tab)gdPaint(gdHubHtml());
       return;
     }
     if(r.view==="player"){
@@ -6751,6 +6817,7 @@ async function gdLoad(force){
 }
 // Ойын не бет ауыстыру: бүкіл сайт қайта сызылмайды, тек осы бөлім жаңарады
 async function gdSwitch(game,tab){
+  tab=arenaTab(game,tab);
   const href=gdHubHref(game,tab);if(location.hash!==href)history.pushState(null,"",href);
   GD.game=game;GD.tab=tab;GD.q="";gdPaint(gdHubHtml());
   try{await gdLoadTab(game,tab)}catch(e){toast(gdErr(e),true)}
@@ -6771,8 +6838,8 @@ function gdHubHtml(){
   if(GD.err&&!games.length)return head+`<div class="gd-state">${gdT.err()}<p><button class="gd-btn" data-gd="reload">${gdT.retry()}</button></p></div>`;
   if(!GD.games)return head+`<div class="gd-skel" style="height:48px;margin-bottom:14px"></div><div class="gd-grid">${"<div class='gd-skel'></div>".repeat(3)}</div>`;
   if(!games.length)return head+`<div class="gd-state">${tri("Ойындар тізімі бос","Список игр пуст","No games yet")}</div>`;
-  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,GD.tab)}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${gdInit(g.name)}</b><span>${esc(g.name)}</span></a>`).join("")}</nav>`;
-  const tabs=`<div class="gd-tabs" role="tablist">${[["guilds",gdT.title()],["rating",gdT.rating()],["tournaments",gdT.tours()]].map(([k,l])=>`<a role="tab" aria-selected="${GD.tab===k}" class="${GD.tab===k?"on":""}" href="${gdHubHref(game,k)}" data-gd-tab="${k}">${l}</a>`).join("")}</div>`;
+  const sw=`<nav class="gd-games" aria-label="${esc(tri("Ойынды таңдау","Выбор игры","Choose a game"))}">${games.map(g=>`<a href="${gdHubHref(g.slug,arenaTab(g.slug,GD.tab))}" data-gd-game="${esc(g.slug)}" class="${g.slug===game?"on":""}"${g.slug===game?' aria-current="page"':""}><b class="gd-gi">${gdInit(g.name)}</b><span>${esc(g.name)}</span></a>`).join("")}</nav>`;
+  const tabs=`<div class="gd-tabs" role="tablist">${[["guilds",gdT.title()],["rating",gdT.rating()],["tournaments",gdT.tours()]].filter(([k])=>arenaTab(game,k)===k).map(([k,l])=>`<a role="tab" aria-selected="${GD.tab===k}" class="${GD.tab===k?"on":""}" href="${gdHubHref(game,k)}" data-gd-tab="${k}">${l}</a>`).join("")}</div>`;
   const body=GD.tab==="rating"?gdRatingHtml():GD.tab==="tournaments"?gdToursHtml():gdGuildsHtml(gm);
   return head+sw+`<div class="gd-hubbar"><h2>${esc(gm?.name||"")}</h2>${tabs}</div>`+body;
 }
@@ -7033,6 +7100,8 @@ function gdStandHtml(t){
 }
 function gdTourHtml(slug){
   const {tournament:t}=GD.tour[slug];const my=t.my,hasBk=(t.fixtures||[]).some(f=>f.br);
+  if(!isFreeFire(GD.games?.find(g=>g.slug===t.game_slug))&&!isFreeFire({slug:t.game_slug,name:t.game}))
+    return '<a class="gd-btn" href="#guilds">← '+esc(gdT.title())+'</a>';
   const back=`<p><a class="gd-btn" href="${gdHubHref(t.game_slug,"tournaments")}">← ${esc(t.game)} · ${gdT.tours()}</a></p>`;
   const res=(t.results||[]).length?`<ul class="gd-list">${t.results.map(r=>`<li><a href="#guilds/${esc(r.slug)}" class="gd-link"><span class="gd-place p${Math.min(Number(r.place),4)}">${Number(r.place)}</span> ${esc(r.name)}</a></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Нәтиже әлі жоқ","Результатов пока нет","No results yet")}</p>`;
   const guilds=(t.guilds||[]).length?`<ul class="gd-list">${t.guilds.map(g=>`<li><a href="#guilds/${esc(g.slug)}" class="gd-link">${esc(g.name)}</a></li>`).join("")}</ul>`:`<p class="gd-sub">${tri("Расталған гильдия жоқ","Подтверждённых гильдий нет","No confirmed guilds")}</p>`;
