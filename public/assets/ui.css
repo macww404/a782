@@ -9,18 +9,19 @@
 /* ------------------------------ ТОКЕНДЕР ------------------------------ */
 html:root[data-ui="pro"][data-theme][data-palette][data-finish] {
   color-scheme: dark;
-  --bg:#0d0f12; --bg2:#101317; --panel:#14171c; --raised:#1a1e24; --input:#0f1216;
-  --line:#22262e; --line-strong:#2e333d; --ink:#eceef1; --mute:#8b919c; --faint:#5a606b;
-  --acc:#c8f135;
+  /* UI kit: қара фон, бір акцент — #FF6A1A (алтын жоқ) */
+  --bg:#050505; --bg2:#0a0a0a; --panel:#0e0e10; --raised:#161618; --input:#0b0b0c;
+  --line:#1f1f22; --line-strong:#2c2c30; --ink:#f5f5f5; --mute:#a1a1aa; --faint:#63636b;
+  --acc:#FF6A1A;
   --acc2:color-mix(in srgb,var(--acc) 62%,var(--bg));
   --acc3:color-mix(in srgb,var(--acc) 78%,#fff);
   --ok:#3ecf8e; --bad:#f2617a; --warn:#e0a84a;
-  --action:var(--acc); --action-ink:#0d0f12; --accent-ink:#0d0f12;
+  --action:var(--acc); --action-ink:#0a0a0a; --accent-ink:#0a0a0a;
   --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,"Roboto Mono",monospace;
   --tone-store:var(--acc); --tone-minecraft:var(--acc); --tone-giveaways:var(--acc);
   --tone-streams:var(--acc); --tone-premium:var(--acc);
-  --sky1:#101119; --sky2:#0b0c10;
-  --gold:#d4b26a; --silver:#b9bec8; --bronze:#c08a5e;
+  --sky1:#0a0a0a; --sky2:#050505;
+  --gold:var(--acc); --silver:#b9bec8; --bronze:#c08a5e;
   --glow:none; --shadow:0 1px 0 #0000, 0 12px 32px -20px #000c;
   --radius:6px; --radius-sm:4px;
   --ease:cubic-bezier(.2,.7,.2,1);
@@ -36,20 +37,20 @@ html:root[data-ui="pro"][data-theme="light"][data-palette][data-finish] {
   color-scheme: light;
   --bg:#f4f5f7; --bg2:#fafbfc; --panel:#ffffff; --raised:#eef0f3; --input:#ffffff;
   --line:#dfe2e7; --line-strong:#cdd1d8; --ink:#0d0f12; --mute:#5b616c; --faint:#979ca6;
-  --acc:#4d7a00;
+  --acc:#c2410c;
   --ok:#0f8a5a; --bad:#cc2f4c; --warn:#a86a06;
   --action:var(--ink); --action-ink:#ffffff; --accent-ink:#ffffff;
   --sky1:#1a1b24; --sky2:#111219;
-  --gold:#9a7426; --silver:#6b717c; --bronze:#8f5a33;
+  --gold:var(--acc); --silver:#6b717c; --bronze:#8f5a33;
   --shadow:0 12px 30px -22px #1a1d3a55;
   --card-wash:var(--panel);
 }
 /* Owner/VIP «фон түсі» енді тек акцентті ауыстырады — беттер бейтарап қалады */
-html:root[data-ui="pro"][data-theme][data-palette][data-finish="maple"] { --acc:#e8a04e; }
+html:root[data-ui="pro"][data-theme][data-palette][data-finish="maple"] { --acc:#ff4d2e; }
 html:root[data-ui="pro"][data-theme][data-palette][data-finish="grove"] { --acc:#3ecf8e; }
 html:root[data-ui="pro"][data-theme][data-palette][data-finish="plum"]  { --acc:#c784f0; }
 html:root[data-ui="pro"][data-theme][data-palette][data-finish="slate"] { --acc:#6cb6ff; }
-html:root[data-ui="pro"][data-theme="light"][data-palette][data-finish="maple"] { --acc:#b8650c; }
+html:root[data-ui="pro"][data-theme="light"][data-palette][data-finish="maple"] { --acc:#c0301a; }
 html:root[data-ui="pro"][data-theme="light"][data-palette][data-finish="grove"] { --acc:#0f8a5a; }
 html:root[data-ui="pro"][data-theme="light"][data-palette][data-finish="plum"]  { --acc:#9b3fd0; }
 html:root[data-ui="pro"][data-theme="light"][data-palette][data-finish="slate"] { --acc:#1f6fc0; }
@@ -330,7 +331,7 @@ html:root[data-ui="pro"][data-theme] .chat-details { min-height:0; }
 html:root[data-ui="pro"][data-theme] .pg .hero.hero { border-radius:var(--radius); min-height:clamp(280px,26vw,400px); }
 /* Hero суреті акцентке боялмайды — бейтарап сұр тау, акцент тек батырмада */
 html:root[data-ui="pro"][data-theme] .pg .hero { --acc:#8e96a3; --acc2:#3a404a; --acc3:#c9ced6; }
-html:root[data-ui="pro"][data-theme] body .pg .hero .hero-actions .btn:not(.ghost):not(.red) { background:#c8f135; color:#0d0f12; }
+html:root[data-ui="pro"][data-theme] body .pg .hero .hero-actions .btn:not(.ghost):not(.red) { background:#FF6A1A; color:#0a0a0a; }
 html:root[data-ui="pro"][data-theme="light"] body .pg .hero .hero-actions .btn:not(.ghost):not(.red) { background:#fff; color:#0d0f12; }
 html:root[data-ui="pro"][data-theme] .cd > div { border-radius:4px; min-width:46px; padding:6px; }
 
@@ -426,7 +427,7 @@ html:root[data-ui="pro"] .gd-logo { width:44px; height:44px; background:var(--pa
 
 /* Ұтыс лентасы — неонсыз: графит панель, сирек түс тек жұқа жиекте */
 html:root[data-ui="pro"] body #reelPanel {
-  --ink:#eceef1; --mute:#8b919c; --line:#22262e; --panel:#14171c; --bg2:#101317; --input:#0f1216; --bg:#0d0f12; --raised:#1a1e24;
+  --ink:#f5f5f5; --mute:#a1a1aa; --line:#1f1f22; --panel:#0e0e10; --bg2:#0a0a0a; --input:#0b0b0c; --bg:#050505; --raised:#161618;
   --rz1:var(--line-strong); --rz2:var(--acc); --rz3:var(--panel);
   background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:none;
 }
@@ -439,10 +440,11 @@ html:root[data-ui="pro"] body #reelPanel .reel-machine {
 }
 html:root[data-ui="pro"] body #reelPanel .reel-viewport::after { background:linear-gradient(90deg,var(--bg),transparent 12% 88%,var(--bg)); }
 html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li) { --rarity:#8b919c; }
-html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Rare"] { --rarity:#5fa8c8; }
-html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Epic"] { --rarity:#9a86c8; }
-html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Legendary"] { --rarity:#d4a94a; }
-html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Mythic"] { --rarity:#d0677a; }
+/* Сиректік шкаласы бір түс ішінде: сұр → ақ → ашық қызғылт сары → #FF6A1A → қызыл-қызғылт сары */
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Rare"] { --rarity:#d4d4d8; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Epic"] { --rarity:#ffa66b; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Legendary"] { --rarity:#FF6A1A; }
+html:root[data-ui="pro"] body #reelPanel :is(.reel-prize,.rarity-key li)[data-rarity="Mythic"] { --rarity:#ff3d1f; }
 html:root[data-ui="pro"] body #reelPanel .reel-prize {
   border-radius:var(--radius-sm); color:var(--ink); background:var(--raised);
   border:1px solid var(--line); border-top:2px solid var(--rarity); box-shadow:none;

@@ -48,5 +48,8 @@ globalThis.fetch = async (url, options = {}) => {
     }
     return new Response(JSON.stringify({ record: JSON.parse(fs.readFileSync(bin(), "utf8")) }), { status: 200 });
   }
+  // Google/Apple ашық кілттері: тест өз кілтін TEST_JWKS арқылы береді
+  if (process.env.TEST_JWKS && (u === "https://www.googleapis.com/oauth2/v3/certs" || u === "https://appleid.apple.com/auth/keys"))
+    return new Response(process.env.TEST_JWKS, { status: 200 });
   return new Response("{}", { status: 503 });
 };
