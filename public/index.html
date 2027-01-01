@@ -4344,7 +4344,7 @@ async function buyVip(id){
  }catch(e){toast(errMsg(e),true)}
 }
 function pSettings(){
-  const sw=(k,l,d)=>`<div class="set"><div><b>${l}</b><small class="mute" style="display:block">${d}</small></div><label class="switch"><input type="checkbox" id="mo" aria-label="${esc(String(l).replace(/<[^>]*>/g,""))}" ${S.motion?"checked":""}><span class="slider" aria-hidden="true"></span></label></div>`;
+  const sw=(k,l,d)=>`<div class="set"><div><b>${l}</b><small class="mute" style="display:block">${d}</small></div><label class="switch"><input type="checkbox" id="mo" aria-label="${esc(String(l).replace(/<[^>]*>/g,"").replace(/[<>]/g,""))}" ${S.motion?"checked":""}><span class="slider" aria-hidden="true"></span></label></div>`;
   return `<header class="ph rv"><h1>${t("setl")}</h1></header>
   <section class="glass rv"><h3>${t("lang")}</h3><div class="seg">${[["kk","Қазақша"],["ru","Русский"],["en","English"]].map(([k,l])=>`<button class="${LANG===k?"on":""}" data-lang="${k}">${l}</button>`).join("")}</div></section>
   <section class="glass rv bl"><h3>${t("theme")}</h3><div class="seg">${[["dark",t("dark")],["light",t("light")]].map(([k,l])=>`<button class="${currentTheme()===k?"on":""}" data-theme="${k}">${l}</button>`).join("")}</div></section>
